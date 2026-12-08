@@ -1,0 +1,13 @@
+# project scratch / temp — everything temporary lives here, never OS temp
+tmp/
+.cache/
+__pycache__/
+*.pyc
+.venv/
+# renders and scratch iterations
+.claude/renders/
+_t_*
+_test_*
+exports/*.3mf
+*.mp4
+*.mov

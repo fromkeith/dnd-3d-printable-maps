@@ -1,0 +1,161 @@
+"""Dwarven Vault tile set - single parameter surface (R8.2).
+
+All dimensions are millimetres. Derived values are computed here and imported
+everywhere else; never re-type a number in a builder. Each value carries the
+one-line reason it is what it is (R2.5).
+"""
+
+# ---- grid / OpenForge-compatible envelope (docs/RESEARCH.md) -------------
+GRID = 25.4               # 1 inch battle grid
+TILE = 2 * GRID           # 50.8 mm = 2x2 OpenForge footprint
+BASE_H = 6.0              # OpenForge-compatible base height
+TILE_GAP = 0.25           # assembled edge gap so tiles never fuse (R2.1)
+WALL_T = 12.7             # 0.5 in OpenForge wall thickness
+WALL_H = 25.4             # wall height above the base (1 in)
+WALL_CAP = 0.8            # 45 deg top cap chamfer (printable, R1.2)
+WALL_TOTAL = BASE_H + WALL_H
+
+# ---- magnet coupling (magnetic-only v1, docs/RESEARCH.md) ---------------
+# Nominal magnet we design for (4 mm discs are in the OpenForge flex set).
+# FDM bores print undersize, so the pocket is deliberately a little larger:
+# radial clearance 0.2 mm/side, depth clearance 0.3 mm behind the magnet.
+MAGNET_D = 4.0
+MAGNET_H = 3.0
+MAG_CLEAR_RADIAL = 0.2    # per side; R1.4 (holes print undersize)
+MAG_CLEAR_DEPTH = 0.3     # room behind the magnet for glue
+MAG_DIA = MAGNET_D + 2 * MAG_CLEAR_RADIAL   # 4.4
+MAG_R = MAG_DIA / 2
+MAG_DEPTH = MAGNET_H + MAG_CLEAR_DEPTH      # 3.3
+MAG_Z = BASE_H / 2        # centred in the base so floor and wall magnets align
+MAG_CLEAN = 1.0           # cutter over-travel past the face for a clean cut
+
+# ---- clearance policy for parts that slide / slot in -------------------
+CLEAR = 0.3               # slip clearance per side (doors, wheels)
+CLEAR_MIN = 0.1           # hard minimum verified for any sliding fit
+
+# ---- stone surface relief (printable, R1.1) -----------------------------
+# Two-level joint: a wide shallow bevel (BW x BD) plus a narrow deep groove
+# (W x D). The ~45 deg step reads as a chamfered stone edge and prints clean.
+MORTAR_W = 0.8            # deep groove width (>= 0.6)
+MORTAR_D = 0.8            # deep groove depth
+MORTAR_BEVEL_W = 1.6      # wide bevel width
+MORTAR_BEVEL_D = 0.35     # shallow bevel depth
+ASH_COURSE = 6.0          # ashlar course height on wall faces
+CRACK_W = 0.9             # cracked-floor crack width
+
+# ---- doorway: a drop-in leaf that lifts out the top (DM opens/closes) ----
+# A pointed opening of constant profile physically cannot pass a same-shape leaf
+# straight up, so the leaf rides in a 3.6 mm central channel between front/back
+# arch plates; the pointed look is preserved and the leaf is removable upward.
+DOOR_W = 30.0             # clear opening width (leaves 10.4 mm jambs)
+DOOR_CUT_BOTTOM = 4.5     # cutter reaches below the base top for a threshold
+DOOR_LEAF_T = 3.0         # door leaf thickness (body)
+DOOR_LEAF_DECOR = 1.4     # raised bands/rivets proud of the body
+DOOR_APEX = WALL_TOTAL + 1.0          # arch apex breaks through the wall top
+DOOR_SPRING = DOOR_APEX - DOOR_W / 2  # 45 deg gable sides (R1.2)
+# slot must clear the decorated leaf + slip clearance on both faces
+DOOR_CHANNEL = DOOR_LEAF_T + DOOR_LEAF_DECOR + 2 * 0.3   # 5.0 mm
+# single-width door: 1 in wall segment, narrow opening + narrow leaf
+DOOR_SINGLE_LEN = GRID    # 25.4 mm wall run
+DOOR_SINGLE_W = 14.0      # clear opening width
+DOOR_TAB_W = 8.0          # grab tab width above the arch
+DOOR_TAB_TOP = WALL_TOTAL + 5.0       # grab tab top (protrudes for fingers)
+
+# ---- frieze recess (accepts a separate accent-colour insert) -------------
+FRIEZE_X = 40.0
+FRIEZE_Z0 = 15.0
+FRIEZE_Z1 = 19.0
+FRIEZE_DEPTH = 0.8
+
+# ---- column prop ---------------------------------------------------------
+COL_PLINTH = 24.0
+COL_SHAFT_R = 10.0
+COL_SHAFT_H = 18.0
+COL_CAP_H = 3.0
+
+# ---- straight stair ------------------------------------------------------
+STAIR_STEPS = 6
+STAIR_H = 25.4            # rises one story above the base top
+
+# ---- dais (raised vault platform) ---------------------------------------
+DAIS_H = 12.7             # one 0.5 in tier above the floor
+DAIS_CHAMFER = 2.0        # 45 deg top edge
+DAIS_INSET = 6.0          # rune-border groove inset from the edge
+DAIS_RECESS_R = 11.0      # central token recess
+DAIS_RECESS_D = 0.8
+
+# ---- round vault door ----------------------------------------------------
+# Frame prints lying on its back so the bore is a vertical hole (no overhang).
+VAULT_BORE = 25.0         # clear bore diameter (keeps a thick lintel above)
+VAULT_Z = 15.5            # bore centre height
+VAULT_LIP = 19.5          # smaller back bore -> retaining lip for the wheel
+VAULT_LIP_D = 2.5         # lip thickness at the back
+VAULT_DISC_T = 8.0        # wheel thickness
+VAULT_CLEAR = CLEAR       # wheel-to-bore running clearance per side
+
+# ---- nature kit (Phase 2/3/6) -------------------------------------------
+NATURE_PITCH = 0.45       # voxel pitch for metaball/marching-cubes organics
+
+# ---- periodic floor-tile patterns (all repeat on the 50.8 mm tile) ------
+DIRT_GRID = 96            # heightfield samples per tile edge
+DIRT_BASE_RELIEF = 0.45   # fBm relief above the 6 mm base
+DIRT_GRAIN = 0.28         # high-frequency grain contribution
+DIRT_CLODS = 30           # wrapped dirt clods per tile
+DIRT_CLOD_R = (1.2, 3.8)  # clod radius range
+DIRT_CLOD_H = 0.75        # clod height contribution
+DIRT_EXTRA_CLODS = 12     # separate raised clod meshes
+DIRT_EXTRA_CLOD_R = (1.8, 3.6)
+DIRT_CRACK_CUTS = 4       # explicit V-groove crack segments
+DIRT_RUT_DEPTH = 0.40     # wheel/foot rut
+DIRT_RUT_W = 1.3          # rut Gaussian width
+DIRT_CRACK_DEPTH = 0.45   # crack groove depth
+DIRT_CRACK_W = 0.85       # crack groove width
+
+MOSS_TILE_CLUMPS = 40     # moss cushions per tile
+MOSS_TILE_R = (1.8, 4.0)  # cushion radius range
+MOSS_TILE_SQUASH = 0.55   # cushion z squash
+MOSS_TILE_SPACING = 5.5   # jittered-grid spacing
+
+MAPLE_UNDER = 14          # large underlayer maple leaves per tile
+MAPLE_UNDER_R = (4.5, 7.0)
+MAPLE_TOP = 24            # smaller top-layer maple leaves per tile
+MAPLE_TOP_R = (3.2, 5.8)
+MAPLE_SMALL = 10          # small fill leaves
+MAPLE_SMALL_R = (2.2, 3.2)
+MAPLE_T = 0.50            # leaf thickness
+MAPLE_MAT_H = 0.30        # leaf-coloured mat under the pile
+
+GRAVEL_TILE_COUNT = 24    # pebbles per tile
+GRAVEL_TILE_R = (0.8, 2.6)  # pebble radius range
+
+TUFT_BASE_R = 2.6         # grass root plug radius
+TUFT_BASE_H = 1.4         # root plug height
+TUFT_BLADES = 8           # flat blades per clump (readable at 28 mm)
+TUFT_BLADE_W0 = 1.8       # blade width at the root
+TUFT_BLADE_W1 = 0.8       # blade width at the tip (>= 0.6 mm feature floor)
+TUFT_BLADE_T = 0.8        # blade thickness
+TUFT_SOCKET_D = 2.6       # tuft socket diameter
+TUFT_SOCKET_DEPTH = 1.2   # blind socket depth
+
+BUSH_R = 11.0             # bush envelope radius
+BUSH_H = 18.0             # bush height
+BUSH_LOBES = 12           # overlapping lobe spheres
+
+LOG_L = 38.0              # log length
+LOG_R = 5.0               # log radius (half-log height 5 mm)
+
+TREE_TRUNK_H = 40.0       # trunk height (canopy sits here)
+TREE_TRUNK_R = 2.8        # trunk radius
+TREE_ROOT_D = 10.0        # root flare footprint
+TREE_ROOT_H = 4.0         # root flare height (self-supporting)
+TREE_BRANCH_R = 1.3       # branch radius
+TREE_BRANCH_L = 10.0      # branch length
+TREE_PEG_D = 3.0          # canopy peg diameter
+TREE_PEG_H = 5.0          # canopy peg height
+TREE_SOCKET_D = 3.4       # canopy socket diameter (0.2 mm/side clearance)
+TREE_SOCKET_DEPTH = 5.2   # blind canopy socket depth
+TREE_CANOPY_R = 13.0      # canopy envelope radius
+TREE_CANOPY_H = 22.0      # canopy height
+
+# ---- build layout (viewer only) -----------------------------------------
+CATALOG_GAP = 12.0        # empty space between pieces in the inspection scene

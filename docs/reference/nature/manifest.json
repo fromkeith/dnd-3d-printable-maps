@@ -1,0 +1,12 @@
+{
+  "note": "Drop 2-4 licensed reference photos per material here. Name them <material>_<nn>.<jpg|png> and add the filenames to the matching list. The validator uses them by eye; verify_nature.py uses palette.json for colour metrics. If you want SSIM reference scoring, render or crop the photo to the same camera/framing and pass it with --ref.",
+  "photos": {
+    "moss": [],
+    "dirt": [],
+    "stone": [],
+    "wood": [],
+    "metal": [],
+    "gold": [],
+    "cloth": []
+  }
+}

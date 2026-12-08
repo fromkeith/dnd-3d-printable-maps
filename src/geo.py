@@ -1,0 +1,1167 @@
+"""Geometry helpers for the Dwarven Vault tile kit (trimesh + manifold3d).
+
+Every part is built in its PRINT orientation, bed at z=0. The viewer re-poses
+parts into the assembled layout; export is already print-ready. All boolean
+work goes through the manifold engine; inputs must be watertight volumes.
+"""
+import numpy as np
+import trimesh
+from scipy.spatial import Voronoi
+from shapely.geometry import Polygon, LineString
+from trimesh.boolean import union, difference, intersection
+
+import params as P
+
+
+# ---------------------------------------------------------------- primitives
+def box(x0, x1, y0, y1, z0, z1):
+    m = trimesh.creation.box(extents=[x1 - x0, y1 - y0, z1 - z0])
+    m.apply_translation([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2])
+    return m
+
+
+def cyl(radius, z0, z1, center=(0.0, 0.0), sections=48):
+    m = trimesh.creation.cylinder(radius=radius, height=z1 - z0, sections=sections)
+    m.apply_translation([center[0], center[1], (z0 + z1) / 2])
+    return m
+
+
+def cyl_y(radius, y0, y1, zc, xc=0.0, sections=64):
+    """Cylinder with its axis along Y, spanning y0..y1 at height zc."""
+    m = trimesh.creation.cylinder(radius=radius, height=y1 - y0, sections=sections)
+    m.apply_transform(trimesh.transformations.rotation_matrix(-np.pi / 2, [1, 0, 0]))
+    m.apply_translation([xc, (y0 + y1) / 2, zc])
+    return m
+
+
+def cyl_axis(axis, radius, z0, z1, center=(0.0, 0.0), sections=40):
+    """Cylinder whose axis is X or Y and whose length spans z0..z1."""
+    m = trimesh.creation.cylinder(radius=radius, height=z1 - z0, sections=sections)
+    if axis.upper() == "X":
+        m.apply_transform(trimesh.transformations.rotation_matrix(np.pi / 2, [0, 1, 0]))
+    elif axis.upper() == "Y":
+        m.apply_transform(trimesh.transformations.rotation_matrix(np.pi / 2, [1, 0, 0]))
+    else:
+        raise ValueError(axis)
+    m.apply_translation([center[0], center[1], 0])
+    # the rotation put the cylinder length along the axis around origin;
+    # re-centre its length on z of the mid-value passed in center[2] if given
+    return m
+
+
+def rect_pts(sx, sy, z, cx=0.0, cy=0.0):
+    return np.array([
+        [cx + sx / 2, cy + sy / 2, z],
+        [cx - sx / 2, cy + sy / 2, z],
+        [cx - sx / 2, cy - sy / 2, z],
+        [cx + sx / 2, cy - sy / 2, z],
+    ])
+
+
+def frustum(sx0, sy0, z0, sx1, sy1, z1, cx=0.0, cy=0.0):
+    pts = np.vstack([rect_pts(sx0, sy0, z0, cx, cy),
+                     rect_pts(sx1, sy1, z1, cx, cy)])
+    return trimesh.convex.convex_hull(pts)
+
+
+def prism_xz(poly_pts, y0, y1):
+    """Extrude a polygon given in the (x,z) plane through y0..y1."""
+    poly = Polygon(poly_pts)
+    if not poly.is_valid:
+        poly = poly.buffer(0)
+    h = y1 - y0
+    m = trimesh.creation.extrude_polygon(poly, height=h)
+    # extrude is (x, z_profile) in XY, thickness in Z. Map profile-Y -> world Z,
+    # thickness-Z -> world Y, centred on y=0.
+    R = trimesh.transformations.rotation_matrix(np.pi / 2, [1, 0, 0])
+    m.apply_transform(R)
+    m.apply_translation([0, y1, 0])       # put the span at y0..y1
+    return m
+
+
+# ------------------------------------------------------------- magnet pockets
+def magnet_cutters(sx, sy, edges=("+x", "-x", "+y", "-y"), z=P.MAG_Z):
+    """Blind cylindrical pockets opening on each named edge, axis normal to it."""
+    cuts = []
+    r, depth, cl = P.MAG_R, P.MAG_DEPTH, P.MAG_CLEAN
+    length = depth + cl
+    if "+x" in edges:
+        c = cyl_axis("X", r, -length, 0)
+        c.apply_translation([sx / 2 - depth + length / 2, 0, z])
+        cuts.append(c)
+    if "-x" in edges:
+        c = cyl_axis("X", r, -length, 0)
+        c.apply_translation([-(sx / 2 - depth + length / 2), 0, z])
+        cuts.append(c)
+    if "+y" in edges:
+        c = cyl_axis("Y", r, -length, 0)
+        c.apply_translation([0, sy / 2 - depth + length / 2, z])
+        cuts.append(c)
+    if "-y" in edges:
+        c = cyl_axis("Y", r, -length, 0)
+        c.apply_translation([0, -(sy / 2 - depth + length / 2), z])
+        cuts.append(c)
+    return cuts
+
+
+# ------------------------------------------------------------------- floors
+def _floor_flagstones(cuts):
+    """Running-bond flagstones with beveled two-level mortar joints."""
+    zt = P.BASE_H
+    W, BW, D, BD = P.MORTAR_W, P.MORTAR_BEVEL_W, P.MORTAR_D, P.MORTAR_BEVEL_D
+
+    def gx(y, x0, x1):
+        cuts.append(box(x0, x1, y - BW / 2, y + BW / 2, zt - BD, zt + 1))
+        cuts.append(box(x0, x1, y - W / 2, y + W / 2, zt - D, zt + 1))
+
+    def gy(x, y0, y1):
+        cuts.append(box(x - BW / 2, x + BW / 2, y0, y1, zt - BD, zt + 1))
+        cuts.append(box(x - W / 2, x + W / 2, y0, y1, zt - D, zt + 1))
+
+    edges = np.linspace(-P.TILE / 2, P.TILE / 2, 4)
+    for j in (1, 2):
+        gx(edges[j], -P.TILE / 2 - 1, P.TILE / 2 + 1)
+    for i in range(3):
+        ylo, yhi = edges[i] + BW / 2 + 0.3, edges[i + 1] - BW / 2 - 0.3
+        offset = (i % 2) * (P.TILE / 4)
+        xs = np.arange(-P.TILE / 2 + P.TILE / 4 + offset, P.TILE / 2, P.TILE / 2)
+        for x in xs:
+            if abs(x) > P.TILE / 2 - BW:
+                continue
+            gy(x, ylo, yhi)
+
+
+def _floor_wear(cuts):
+    """Recess a few flagstones so the floor surface isn't perfectly flat."""
+    spots = [(-14, -10, 7, 4), (6, 4, 8, 4), (-4, 14, 6, 3.5),
+             (16, -14, 5, 4), (-18, 8, 5, 3)]
+    for x, y, w, h in spots:
+        cuts.append(box(x - w / 2, x + w / 2, y - h / 2, y + h / 2,
+                        P.BASE_H - 0.5, P.BASE_H + 1))
+
+
+def floor_tile(cracked=False):
+    body = box(-P.TILE / 2, P.TILE / 2, -P.TILE / 2, P.TILE / 2, 0, P.BASE_H)
+    cuts = magnet_cutters(P.TILE, P.TILE)
+    _floor_flagstones(cuts)
+    _floor_wear(cuts)
+    if cracked:
+        # a jagged crack and one sunken broken slab
+        pts = [(-18, -22), (-9, -10), (-13, -2), (-2, 4), (-4, 13), (6, 22)]
+        crack = LineString(pts).buffer(P.CRACK_W / 2, cap_style=2)
+        cm = trimesh.creation.extrude_polygon(crack, height=1.0)
+        cm.apply_translation([0, 0, P.BASE_H - 0.8])   # groove on the top, not through
+        cuts.append(cm)
+        cuts.append(box(6, 20, -22, -8, P.BASE_H - 1.2, P.BASE_H + 1))
+    cutter = union(cuts, engine="manifold")
+    return difference([body, cutter], engine="manifold")
+
+
+# -------------------------------------------------------------------- walls
+def wall_body(length=P.TILE, height=P.WALL_TOTAL):
+    """Base + upright wall + 45 deg top cap, along X, thickness in Y."""
+    base = box(-length / 2, length / 2, -P.WALL_T / 2, P.WALL_T / 2, 0, P.BASE_H + 0.01)
+    upright = box(-length / 2, length / 2, -P.WALL_T / 2, P.WALL_T / 2,
+                  P.BASE_H, height - P.WALL_CAP + 0.01)
+    cap = frustum(length, P.WALL_T, height - P.WALL_CAP,
+                  length - 2 * P.WALL_CAP, P.WALL_T - 2 * P.WALL_CAP, height)
+    return union([base, upright, cap], engine="manifold")
+
+
+def _face_cuts(cuts, axis, coord, sign, u0, u1, zlo, zhi):
+    """Ashlar mortar grooves on one vertical face.
+
+    axis 'x'/'y': the face normal axis; coord: the face plane; sign: outward
+    direction (+1/-1); u0..u1: the in-plane horizontal span; zlo..zhi: course
+    band. Cutters reach into the solid by MORTAR_D and out by 1 mm.
+    """
+    W, BW, D, BD = P.MORTAR_W, P.MORTAR_BEVEL_W, P.MORTAR_D, P.MORTAR_BEVEL_D
+
+    def mk(u_lo, u_hi, z0, z1, depth):
+        a0, a1 = coord - sign * depth, coord + sign * P.MAG_CLEAN
+        lo, hi = min(a0, a1), max(a0, a1)
+        if axis == "y":
+            cuts.append(box(u_lo, u_hi, lo, hi, z0, z1))
+        else:
+            cuts.append(box(lo, hi, u_lo, u_hi, z0, z1))
+
+    def hline(z):
+        mk(u0 - 1, u1 + 1, z - BW / 2, z + BW / 2, BD)   # wide shallow bevel
+        mk(u0 - 1, u1 + 1, z - W / 2, z + W / 2, D)      # narrow deep groove
+
+    def vline(u, z0, z1):
+        mk(u - BW / 2, u + BW / 2, z0, z1, BD)
+        mk(u - W / 2, u + W / 2, z0, z1, D)
+
+    lines = np.arange(zlo + P.ASH_COURSE, zhi, P.ASH_COURSE)
+    for z in lines:
+        hline(z)
+    bounds = np.concatenate(([zlo], lines, [zhi]))
+    span = u1 - u0
+    for k in range(len(bounds) - 1):
+        z0, z1 = bounds[k] + BW / 2 + 0.3, bounds[k + 1] - BW / 2 - 0.3
+        if z1 - z0 < 0.6:
+            continue
+        offset = (k % 2) * (span / 4)
+        us = np.arange(u0 + span / 4 + offset, u1, span / 2)
+        for u in us:
+            if u < u0 + BW or u > u1 - BW:
+                continue
+            vline(u, z0, z1)
+
+
+def _ashlar_cuts(cuts, length, height, faces=("+y", "-y")):
+    zlo, zhi = P.BASE_H + 1.0, height - P.WALL_CAP - 0.5
+    for face in faces:
+        sign = 1 if face == "+y" else -1
+        _face_cuts(cuts, "y", sign * P.WALL_T / 2, sign,
+                   -length / 2, length / 2, zlo, zhi)
+
+
+def _wall_trim(cuts, length=P.TILE):
+    """Continuous dado + string-course recesses that frame the ashlar field."""
+    for sign in (1, -1):
+        yf = sign * P.WALL_T / 2
+        a, b = yf - sign * 0.5, yf + sign * 0.05
+        for zc in (8.6, 27.2):
+            cuts.append(box(-length / 2 - 0.5, length / 2 + 0.5,
+                            min(a, b), max(a, b), zc - 0.5, zc + 0.5))
+
+
+def _stone_wear(cuts, length=P.TILE):
+    """Recess a handful of individual blocks so the wall isn't perfectly flat."""
+    s = length / P.TILE
+    spots = [(-14, 16, 6, 3.5), (4, 10.5, 7, 4.0), (15, 22, 6, 3.5), (-6, 24.5, 5, 3.0)]
+    for sign in (1, -1):
+        yf = sign * P.WALL_T / 2
+        a, b = yf - sign * 0.45, yf + sign * 0.05
+        for u, z, w, h in spots:
+            uu = u * s
+            cuts.append(box(uu - w / 2, uu + w / 2, min(a, b), max(a, b),
+                            z - h / 2, z + h / 2))
+
+
+def wall_segment(length=P.TILE, frieze=True):
+    """A straight wall of any length; 1 in / 2 in / 3 in cover room runs."""
+    body = wall_body(length)
+    # very short fillers keep only end magnets (side magnets would collide)
+    edges = ("+x", "-x") if length < 40 else ("+x", "-x", "+y", "-y")
+    cuts = magnet_cutters(length, P.WALL_T, edges=edges)
+    _ashlar_cuts(cuts, length, P.WALL_TOTAL)
+    _wall_trim(cuts, length)
+    if length >= 40:
+        _stone_wear(cuts, length)
+    if frieze and length >= P.FRIEZE_X + 4:
+        cuts.append(box(-P.FRIEZE_X / 2, P.FRIEZE_X / 2,
+                        P.WALL_T / 2 - P.FRIEZE_DEPTH, P.WALL_T / 2 + 1,
+                        P.FRIEZE_Z0, P.FRIEZE_Z1))
+    return difference([body, union(cuts, engine="manifold")], engine="manifold")
+
+
+def wall_straight():
+    return wall_segment(P.TILE, True)
+
+
+def wall_long():
+    return wall_segment(3 * P.GRID, True)     # 3 in filler
+
+
+def wall_tiny():
+    """1 in base with a 0.5 in wall on one half.
+
+    The long-side magnet sits at the piece centre (x=0) in the solid base, so it
+    bonds to the 2x2 floor tile's edge magnet; only one half carries wall content
+    (the other half is an open base apron). The end magnets join adjacent walls.
+    """
+    L = P.GRID
+    h = P.WALL_TOTAL
+    base = box(-L / 2, L / 2, -P.WALL_T / 2, P.WALL_T / 2, 0, P.BASE_H)
+    upright = box(-L / 2, 0, -P.WALL_T / 2, P.WALL_T / 2,
+                  P.BASE_H, h - P.WALL_CAP + 0.01)
+    cap = frustum(L / 2, P.WALL_T, h - P.WALL_CAP,
+                  L / 2 - 2 * P.WALL_CAP, P.WALL_T - 2 * P.WALL_CAP, h, cx=-L / 4)
+    body = union([base, upright, cap], engine="manifold")
+    cuts = magnet_cutters(L, P.WALL_T)          # ends + side magnet at x=0
+    zlo, zhi = P.BASE_H + 1.0, h - P.WALL_CAP - 0.5
+    _face_cuts(cuts, "y", P.WALL_T / 2, +1, -L / 2, 0, zlo, zhi)
+    _face_cuts(cuts, "y", -P.WALL_T / 2, -1, -L / 2, 0, zlo, zhi)
+    return difference([body, union(cuts, engine="manifold")], engine="manifold")
+
+
+def wall_corner():
+    """Corner that WRAPS a 2x2 floor tile: 63.5 square, 50.8 clear opening.
+
+    The arms run the full tile edge plus one wall thickness so the corner meets
+    the adjacent wall runs; the tile sits in the 50.8 opening.
+    """
+    L = P.TILE + P.WALL_T                    # 63.5 outer
+    t = P.WALL_T
+    inset = L / 2 - t / 2
+    horiz = wall_body(L)
+    horiz.apply_translation([0, -inset, 0])
+    vert = wall_body(L)
+    vert.apply_transform(trimesh.transformations.rotation_matrix(np.pi / 2, [0, 0, 1]))
+    vert.apply_translation([-inset, 0, 0])
+    body = union([horiz, vert], engine="manifold")
+    cuts = []
+    r, depth, cl = P.MAG_R, P.MAG_DEPTH, P.MAG_CLEAN
+    # pockets at the two free arm ends (connect to adjacent wall runs)
+    c = cyl_axis("X", r, -(depth + cl), 0)
+    c.apply_translation([L / 2 - depth + (depth + cl) / 2, -inset, P.MAG_Z])
+    cuts.append(c)
+    c = cyl_axis("Y", r, -(depth + cl), 0)
+    c.apply_translation([-inset, L / 2 - depth + (depth + cl) / 2, P.MAG_Z])
+    cuts.append(c)
+    # pockets on the inner faces (connect to the wrapped floor tile)
+    inner = -L / 2 + t
+    centre = inner + P.TILE / 2
+    c = cyl_axis("X", r, -(depth + 2), 0)
+    c.apply_translation([inner - depth / 2, centre, P.MAG_Z])
+    cuts.append(c)
+    c = cyl_axis("Y", r, -(depth + 2), 0)
+    c.apply_translation([centre, inner - depth / 2, P.MAG_Z])
+    cuts.append(c)
+    # ashlar on both outer faces and both re-entrant inner faces
+    zlo, zhi = P.BASE_H + 1.0, P.WALL_TOTAL - P.WALL_CAP - 0.5
+    _face_cuts(cuts, "y", -L / 2, -1, -L / 2, L / 2, zlo, zhi)
+    _face_cuts(cuts, "x", -L / 2, -1, -L / 2, L / 2, zlo, zhi)
+    _face_cuts(cuts, "y", inner, +1, inner, L / 2, zlo, zhi)
+    _face_cuts(cuts, "x", inner, +1, inner, L / 2, zlo, zhi)
+    return difference([body, union(cuts, engine="manifold")], engine="manifold")
+
+
+def door_jamb():
+    """Pointed arch open to the top; front/back arch plates form a 3.6 mm slot."""
+    body = wall_body()
+    cuts = magnet_cutters(P.TILE, P.WALL_T)
+    _ashlar_cuts(cuts, P.TILE, P.WALL_TOTAL)
+    _wall_trim(cuts)
+    hw = P.DOOR_W / 2
+    poly = [(-hw, P.DOOR_CUT_BOTTOM), (hw, P.DOOR_CUT_BOTTOM),
+            (hw, P.DOOR_SPRING), (0, P.DOOR_APEX), (-hw, P.DOOR_SPRING)]
+    # full-thickness pointed opening ...
+    cuts.append(prism_xz(poly, -P.WALL_T / 2 - 1, P.WALL_T / 2 + 1))
+    # ... plus a central channel above the spring so the leaf can rise out the
+    # top between the front/back arch plates (the plates also tie the posts).
+    ch = P.DOOR_CHANNEL / 2
+    cuts.append(box(-hw, hw, -ch, ch, P.DOOR_SPRING, P.DOOR_APEX + 1))
+    return difference([body, union(cuts, engine="manifold")], engine="manifold")
+
+
+def door_leaf():
+    """Flat-printed leaf: elevation profile in XY, thickness in Z (print flat).
+
+    The pointed body matches the arch; a narrow grab tab continues above it so
+    the DM can lift the whole leaf up and out of the open-top slot.
+    """
+    hw = P.DOOR_W / 2 - P.CLEAR
+    spring = P.DOOR_SPRING - P.DOOR_CUT_BOTTOM
+    apex = spring + hw                       # 45 deg gable, matches the arch
+    poly = [(-hw, 0), (hw, 0), (hw, spring), (0, apex), (-hw, spring)]
+    leaf = trimesh.creation.extrude_polygon(Polygon(poly), height=P.DOOR_LEAF_T)
+    tab_top = P.DOOR_TAB_TOP - P.DOOR_CUT_BOTTOM
+    tab = box(-P.DOOR_TAB_W / 2, P.DOOR_TAB_W / 2, apex - 2.0, tab_top,
+              0, P.DOOR_LEAF_T)
+    parts = [leaf, tab]
+    # two raised iron bands + rivets, kept inside the lower rectangular panel
+    zt = P.DOOR_LEAF_T
+    for y0, y1 in ((1.4, 2.4), (3.8, 4.8)):
+        parts.append(box(-hw + 1.4, hw - 1.4, y0, y1, zt, zt + 0.8))
+        for x in (-9.0, 0.0, 9.0):
+            parts.append(cyl(0.7, zt + 0.8, zt + 1.4, center=(x, (y0 + y1) / 2)))
+    ring = trimesh.creation.torus(major_radius=2.0, minor_radius=0.5,
+                                  major_segments=24, minor_segments=8)
+    ring.apply_translation([0, 8.2, zt])
+    return union(parts + [ring], engine="manifold")
+
+
+def door_single_jamb():
+    """2in wall: one 1in door bay + one 1in wall pier.
+
+    The long-side magnet sits at the piece centre (x=0) inside the solid pier,
+    so it locks to the 2x2 floor tile's edge magnet. The door bay is offset into
+    the other 1in half; the pier is the "wall on the other side".
+    """
+    L = P.TILE
+    body = wall_body(L)
+    cuts = magnet_cutters(L, P.WALL_T)      # ends + side magnets at x=0 (solid pier)
+    _ashlar_cuts(cuts, L, P.WALL_TOTAL)
+    _wall_trim(cuts, L)
+    dc = -P.DOOR_SINGLE_LEN / 2             # door-bay centre in the left 1in
+    hw = P.DOOR_SINGLE_W / 2
+    spring = P.DOOR_APEX - hw
+    poly = [(dc - hw, P.DOOR_CUT_BOTTOM), (dc + hw, P.DOOR_CUT_BOTTOM),
+            (dc + hw, spring), (dc, P.DOOR_APEX), (dc - hw, spring)]
+    cuts.append(prism_xz(poly, -P.WALL_T / 2 - 1, P.WALL_T / 2 + 1))
+    ch = P.DOOR_CHANNEL / 2
+    cuts.append(box(dc - hw, dc + hw, -ch, ch, spring, P.DOOR_APEX + 1))
+    return difference([body, union(cuts, engine="manifold")], engine="manifold")
+
+
+def door_single_leaf():
+    """Flat-printed single leaf + grab tab for the narrow doorway."""
+    hw = P.DOOR_SINGLE_W / 2 - P.CLEAR
+    spring = (P.DOOR_APEX - P.DOOR_SINGLE_W / 2) - P.DOOR_CUT_BOTTOM
+    apex = spring + hw
+    poly = [(-hw, 0), (hw, 0), (hw, spring), (0, apex), (-hw, spring)]
+    leaf = trimesh.creation.extrude_polygon(Polygon(poly), height=P.DOOR_LEAF_T)
+    tab_top = P.DOOR_TAB_TOP - P.DOOR_CUT_BOTTOM
+    tab = box(-P.DOOR_TAB_W / 2, P.DOOR_TAB_W / 2, apex - 2.0, tab_top,
+              0, P.DOOR_LEAF_T)
+    zt = P.DOOR_LEAF_T
+    parts = [leaf, tab,
+             box(-hw + 1.2, hw - 1.2, 2.0, 3.0, zt, zt + 0.8)]
+    for x in (-3.0, 0.0, 3.0):
+        parts.append(cyl(0.6, zt + 0.8, zt + 1.4, center=(x, 2.5)))
+    ring = trimesh.creation.torus(major_radius=1.4, minor_radius=0.45,
+                                  major_segments=20, minor_segments=8)
+    ring.apply_translation([0, 7.0, zt])
+    return union(parts + [ring], engine="manifold")
+
+
+# -------------------------------------------------------------------- column
+def column():
+    ph = P.COL_PLINTH
+    z_p0, z_p1 = 0.0, 3.0
+    z_s0, z_s1 = z_p1 - 0.01, z_p1 + P.COL_SHAFT_H
+    z_c0, z_c1 = z_s1 - 0.01, z_s1 + P.COL_CAP_H
+    plinth = box(-ph / 2, ph / 2, -ph / 2, ph / 2, z_p0, z_p1)
+    pl = frustum(ph, ph, z_p1 - 0.8, ph - 1.2, ph - 1.2, z_p1 + 0.8)  # 45 deg top
+    shaft = trimesh.creation.cylinder(radius=P.COL_SHAFT_R,
+                                      height=z_s1 - z_s0, sections=8)
+    shaft.apply_translation([0, 0, (z_s0 + z_s1) / 2])
+    # capital flares 45 deg from the shaft to the plinth width
+    cap = frustum(2 * P.COL_SHAFT_R + 2.0, 2 * P.COL_SHAFT_R + 2.0, z_c0,
+                  ph, ph, z_c0 + (ph - (2 * P.COL_SHAFT_R + 2.0)) / 2)
+    ztop = z_c0 + (ph - (2 * P.COL_SHAFT_R + 2.0)) / 2
+    cap_top = box(-ph / 2, ph / 2, -ph / 2, ph / 2, ztop - 0.01, ztop + P.COL_CAP_H)
+    rings = []
+    for z in (z_s0 + 1.6, z_c0 - 1.4):
+        ring = trimesh.creation.torus(major_radius=P.COL_SHAFT_R - 0.2,
+                                      minor_radius=0.7,
+                                      major_segments=48, minor_segments=10)
+        ring.apply_translation([0, 0, z])
+        rings.append(ring)
+    body = union([plinth, pl, shaft, cap, cap_top] + rings, engine="manifold")
+    # 12 shallow flutes on the shaft
+    cuts = []
+    for k in range(12):
+        a = 2 * np.pi * k / 12
+        r = P.COL_SHAFT_R
+        c = trimesh.creation.cylinder(radius=1.2, height=P.COL_SHAFT_H - 1.8, sections=14)
+        c.apply_translation([r * np.cos(a) * 1.02, r * np.sin(a) * 1.02,
+                             (z_s0 + z_s1) / 2])
+        cuts.append(c)
+    return difference([body, union(cuts, engine="manifold")], engine="manifold")
+
+
+# --------------------------------------------------------------------- stair
+def stair():
+    """Solid 2x2 staircase rising STAIR_H from the base top, low side at -X."""
+    n = P.STAIR_STEPS
+    rise = P.STAIR_H / n
+    tread = P.TILE / n
+    boxes = []
+    for i in range(n):
+        x0 = -P.TILE / 2 + i * tread
+        boxes.append(box(x0, P.TILE / 2, -P.TILE / 2, P.TILE / 2,
+                         0, P.BASE_H + (i + 1) * rise))
+    return union(boxes, engine="manifold")
+
+
+# --------------------------------------------------------------------- dais
+def dais():
+    """Raised 2x2 vault platform: 45 deg edge, rune border, corner bosses, recess."""
+    h = P.DAIS_H
+    body = box(-P.TILE / 2, P.TILE / 2, -P.TILE / 2, P.TILE / 2,
+               0, h - P.DAIS_CHAMFER + 0.01)
+    cap = frustum(P.TILE, P.TILE, h - P.DAIS_CHAMFER,
+                  P.TILE - 2 * P.DAIS_CHAMFER, P.TILE - 2 * P.DAIS_CHAMFER, h)
+    body = union([body, cap], engine="manifold")
+    cuts = []
+    inset = P.TILE / 2 - P.DAIS_INSET
+    W, BW = P.MORTAR_W, P.MORTAR_BEVEL_W
+    D, BD = P.MORTAR_D, P.MORTAR_BEVEL_D
+
+    def side(x0, x1, y0, y1):
+        cuts.append(box(x0, x1, y0 - (BW - W) / 2, y1 + (BW - W) / 2, h - BD, h + 1))
+        cuts.append(box(x0, x1, y0, y1, h - D, h + 1))
+
+    side(-inset, inset, inset - W / 2, inset + W / 2)
+    side(-inset, inset, -inset - W / 2, -inset + W / 2)
+    for s in (-1, 1):
+        cuts.append(box(s * inset - (BW - W) / 2, s * inset + (BW - W) / 2,
+                        -inset, inset, h - BD, h + 1))
+        cuts.append(box(s * inset - W / 2, s * inset + W / 2, -inset, inset, h - D, h + 1))
+    cuts.append(cyl(P.DAIS_RECESS_R, h - P.DAIS_RECESS_D, h + 1, sections=64))
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            b = box(-1.8, 1.8, -1.8, 1.8, h - 0.7, h + 1)
+            b.apply_transform(trimesh.transformations.rotation_matrix(np.pi / 4, [0, 0, 1]))
+            b.apply_translation([sx * inset, sy * inset, 0])
+            cuts.append(b)
+    return difference([body, union(cuts, engine="manifold")], engine="manifold")
+
+
+# -------------------------------------------------------------- vault door
+def vault_frame():
+    """2in wall with a round bore and a back retaining lip (prints lying down)."""
+    body = wall_body()
+    cuts = magnet_cutters(P.TILE, P.WALL_T, edges=("+x", "-x"))
+    # ashlar only below the bore: a vertical joint crossing the thin lintel
+    # above the bore would leave a sub-0.6 mm sliver (R1.1).
+    zlo, zhi = P.BASE_H + 1.0, 24.0
+    _face_cuts(cuts, "y", P.WALL_T / 2, +1, -P.TILE / 2, P.TILE / 2, zlo, zhi)
+    _face_cuts(cuts, "y", -P.WALL_T / 2, -1, -P.TILE / 2, P.TILE / 2, zlo, zhi)
+    lip_face = -P.WALL_T / 2 + P.VAULT_LIP_D
+    cuts.append(cyl_y(P.VAULT_BORE / 2, lip_face, P.WALL_T / 2 + 1, P.VAULT_Z))
+    cuts.append(cyl_y(P.VAULT_LIP / 2, -P.WALL_T / 2 - 1, lip_face, P.VAULT_Z))
+    return difference([body, union(cuts, engine="manifold")], engine="manifold")
+
+
+def vault_wheel():
+    """Rotating wheel: spoked disc that sits in the bore against the back lip."""
+    r = P.VAULT_BORE / 2 - P.VAULT_CLEAR
+    t = P.VAULT_DISC_T
+    parts = [cyl(r, 0, t, sections=72), cyl(4.0, t, t + 3.0, sections=32)]
+    for k in range(6):
+        a = 2 * np.pi * k / 6
+        sp = box(-1.5, 1.5, 0, r - 3.0, t, t + 2.2)
+        sp.apply_transform(trimesh.transformations.rotation_matrix(a, [0, 0, 1]))
+        parts.append(sp)
+        parts.append(cyl(1.2, t, t + 1.6,
+                         center=((r - 2.5) * np.cos(a), (r - 2.5) * np.sin(a)),
+                         sections=16))
+        parts.append(cyl(0.9, t, t + 1.2,
+                         center=(7.2 * np.cos(a + np.pi / 6), 7.2 * np.sin(a + np.pi / 6)),
+                         sections=14))
+    parts += [box(-1.6, 1.6, -0.5, 0.5, t + 3.0, t + 3.7),
+              box(-0.5, 0.5, -1.6, 1.6, t + 3.0, t + 3.7)]
+    return union(parts, engine="manifold")
+
+
+# -------------------------------------------------------------------- props
+def chest():
+    """Iron-banded chest with a domed lid; printable upright, no supports."""
+    feet = [box(x - 1.5, x + 1.5, y - 1.5, y + 1.5, 0, 2)
+            for x in (-8, 8) for y in (-4, 4)]
+    body = box(-10, 10, -6, 6, 2, 11)
+    lid_cyl = trimesh.creation.cylinder(radius=6, height=20, sections=48)
+    lid_cyl.apply_transform(trimesh.transformations.rotation_matrix(np.pi / 2, [0, 1, 0]))
+    lid_cyl.apply_translation([0, 0, 11])
+    lid = intersection([lid_cyl, box(-10.1, 10.1, -6.1, 6.1, 11, 18)], engine="manifold")
+    bands = [box(x - 0.9, x + 0.9, -6.3, 6.3, 2, 11) for x in (-6.5, 6.5)]
+    lock = box(-2, 2, -6.6, -5.9, 6, 11)
+    studs = []
+    for x in (-6.5, 6.5):
+        for z in (4.5, 8.5):
+            for y in (-6.5, 6.5):
+                s = trimesh.creation.icosphere(subdivisions=1, radius=0.55)
+                s.apply_translation([x, y, z])
+                studs.append(s)
+    body = union(feet + [body, lid, lock] + bands + studs, engine="manifold")
+    keyhole = [cyl_y(0.7, -8.0, -5.6, 8.6, xc=0.0, sections=16),
+               box(-0.45, 0.45, -8.0, -6.0, 7.0, 8.0)]
+    return difference([body, union(keyhole, engine="manifold")], engine="manifold")
+
+
+def barrel():
+    """Staved barrel: 12 stave grooves, two iron hoops, recessed lid + bung."""
+    parts = [cyl(8.5, 0, 1.5, sections=48), cyl(9.0, 1.5, 18.5, sections=48),
+             cyl(8.5, 18.5, 20, sections=48)]
+    for z in (3.0, 15.0):
+        parts.append(cyl(9.5, z, z + 1.6, sections=48))
+    body = union(parts, engine="manifold")
+    cuts = []
+    for k in range(12):
+        a = 2 * np.pi * k / 12
+        g = box(-0.35, 0.35, 8.5, 9.7, 2.4, 18.2)
+        g.apply_transform(trimesh.transformations.rotation_matrix(a, [0, 0, 1]))
+        cuts.append(g)
+    cuts.append(cyl(6.5, 18.3, 21, sections=48))
+    body = difference([body, union(cuts, engine="manifold")], engine="manifold")
+    bung = cyl(1.3, 18.2, 19.7, sections=12)
+    return union([body, bung], engine="manifold")
+
+
+def brazier():
+    """Pedestal brazier with an open coal bowl (open top, R1.2-compliant)."""
+    body = union([cyl(8, 0, 2, sections=48), cyl(4, 2, 14, sections=32),
+                  cyl(10, 14, 20, sections=48)], engine="manifold")
+    body = difference([body, cyl(8, 17, 21, sections=48)], engine="manifold")
+    rim = trimesh.creation.torus(major_radius=10, minor_radius=0.7,
+                                 major_segments=48, minor_segments=10)
+    rim.apply_translation([0, 0, 20])
+    body = union([body, rim], engine="manifold")
+    coals = []
+    for k in range(4):
+        a = 2 * np.pi * k / 4 + 0.4
+        s = trimesh.creation.icosphere(subdivisions=1, radius=1.8)
+        s.apply_translation([4.5 * np.cos(a), 4.5 * np.sin(a), 18.3])
+        coals.append(s)
+    return union([body] + coals, engine="manifold")
+
+
+def treasure():
+    """Coin hoard: flat base, low mound, scattered coins and gems."""
+    base = cyl(13, 0, 2, sections=48)
+    ico = trimesh.creation.icosphere(subdivisions=2, radius=12)
+    ico.apply_scale([1, 1, 0.45])
+    ico.apply_translation([0, 0, 2])
+    dome = intersection([ico, box(-13, 13, -13, 13, 2, 10)], engine="manifold")
+    parts = [base, dome]
+    for k in range(5):
+        a = 2 * np.pi * k / 5
+        coin = cyl(2.4, 6.1, 6.7, center=(5.5 * np.cos(a), 5.5 * np.sin(a)), sections=16)
+        parts.append(coin)
+    for a, r in ((0.9, 8.5), (3.9, 7.5)):
+        g = trimesh.creation.icosphere(subdivisions=1, radius=1.6)
+        g.apply_translation([r * np.cos(a), r * np.sin(a), 6.9])
+        parts.append(g)
+    return union(parts, engine="manifold")
+
+
+def sarcophagus():
+    """Stone sarcophagus with a gabled lid and a raised rune cross."""
+    base = box(-20, 20, -10, 10, 0, 3)
+    body = box(-17, 17, -8, 8, 2.9, 13)
+    lid = frustum(34, 16, 12.9, 34, 6, 19)     # ~39 deg roof, printable
+    cross = [box(-0.8, 0.8, -8.7, -7.9, 4.5, 11.5),
+             box(-6, 6, -8.7, -7.9, 7.0, 9.0)]
+    return union([base, body, lid] + cross, engine="manifold")
+
+
+# --------------------------------------------------- material / feature pieces
+def wall_rubble():
+    """Rough rubble masonry: irregular courses, deep joints, proud stones."""
+    body = wall_body()
+    cuts = magnet_cutters(P.TILE, P.WALL_T)
+    W, BW, D, BD = P.MORTAR_W, P.MORTAR_BEVEL_W, P.MORTAR_D, P.MORTAR_BEVEL_D
+    courses = [7.0, 11.5, 15.0, 20.0, 24.5, 28.5]
+    joints = {0: [-16, -7, 3, 12], 1: [-19, -9, 1, 11, 19],
+              2: [-13, -3, 8, 18], 3: [-17, -5, 5, 15], 4: [-11, 0, 10]}
+    for sign in (1, -1):
+        yf = sign * P.WALL_T / 2
+
+        def mk(u_lo, u_hi, z0, z1, depth):
+            a0, a1 = yf - sign * depth, yf + sign * P.MAG_CLEAN
+            cuts.append(box(u_lo, u_hi, min(a0, a1), max(a0, a1), z0, z1))
+
+        for i in range(len(courses) - 1):
+            z0c, z1c = courses[i], courses[i + 1]
+            mk(-P.TILE, P.TILE, z1c - BW / 2, z1c + BW / 2, BD)
+            mk(-P.TILE, P.TILE, z1c - W / 2, z1c + W / 2, D)
+            for j, u in enumerate(joints.get(i, [])):
+                wid = W + (0.5 if j % 2 else 0.0)
+                mk(u - BW / 2, u + BW / 2, z0c + BW / 2, z1c - BW / 2, BD)
+                mk(u - wid / 2, u + wid / 2, z0c + W, z1c - W, D)
+    body = difference([body, union(cuts, engine="manifold")], engine="manifold")
+    adds = []
+    for x, z, w, h in ((-14, 17, 7, 3.2), (8, 21, 8, 3.0),
+                       (-3, 9.5, 6, 2.8), (16, 13, 6, 3.2)):
+        adds.append(box(x - w / 2, x + w / 2, P.WALL_T / 2 - 0.1,
+                        P.WALL_T / 2 + 0.8, z - h / 2, z + h / 2))
+    return union([body] + adds, engine="manifold")
+
+
+def wall_wood():
+    """Plank wall: vertical boards, top/bottom beams, iron studs."""
+    body = wall_body()
+    cuts = magnet_cutters(P.TILE, P.WALL_T)
+    for sign in (1, -1):
+        yf = sign * P.WALL_T / 2
+
+        def cut(x0, x1, z0, z1):
+            a, b = yf - sign * 0.6, yf + sign * 0.05
+            cuts.append(box(x0, x1, min(a, b), max(a, b), z0, z1))
+
+        for x in np.arange(-24, 24.1, 6.0):
+            cut(x - 0.45, x + 0.45, 9, 27)
+        for z in (8.0, 27.0):
+            cut(-25.4, 25.4, z - 0.8, z + 0.8)
+    body = difference([body, union(cuts, engine="manifold")], engine="manifold")
+    adds = []
+    for sign in (1, -1):
+        yb = sign * P.WALL_T / 2
+        for x in (-21, -9, 3, 15, 21):
+            for z in (12.0, 22.0):
+                s = trimesh.creation.icosphere(subdivisions=1, radius=0.6)
+                s.apply_translation([x, yb, z])
+                adds.append(s)
+    return union([body] + adds, engine="manifold")
+
+
+def wall_steel():
+    """Riveted steel plate wall: plate seams, rivets and vertical ribs."""
+    body = wall_body()
+    cuts = magnet_cutters(P.TILE, P.WALL_T)
+    for sign in (1, -1):
+        yf = sign * P.WALL_T / 2
+
+        def seam(x0, x1, z0, z1):
+            a, b = yf - sign * 0.7, yf + sign * 0.05
+            cuts.append(box(x0, x1, min(a, b), max(a, b), z0, z1))
+
+        for x in (-12.7, 0.0, 12.7):
+            seam(x - 0.4, x + 0.4, 7, 28)
+        for z in (13.0, 19.0, 25.0):
+            seam(-25.4, 25.4, z - 0.4, z + 0.4)
+    body = difference([body, union(cuts, engine="manifold")], engine="manifold")
+    adds = []
+    for sign in (1, -1):
+        yb = sign * P.WALL_T / 2
+        for x in (-19.0, -6.35, 6.35, 19.0):
+            for z in (10.0, 16.0, 22.0):
+                s = trimesh.creation.icosphere(subdivisions=1, radius=0.55)
+                s.apply_translation([x, yb, z])
+                adds.append(s)
+        for x in (-8.5, 8.5):
+            a, b = yb - sign * 0.3, yb + sign * 1.0
+            adds.append(box(x - 1.4, x + 1.4, min(a, b), max(a, b), 7, 28))
+    return union([body] + adds, engine="manifold")
+
+
+def wall_art():
+    """Carved wall panel with a raised frame and crossed-axe motif."""
+    body = wall_body()
+    cuts = magnet_cutters(P.TILE, P.WALL_T)
+    _ashlar_cuts(cuts, P.TILE, P.WALL_TOTAL)
+    cuts.append(box(-17, 17, P.WALL_T / 2 - 1.0, P.WALL_T / 2 + 1, 11, 24))
+    body = difference([body, union(cuts, engine="manifold")], engine="manifold")
+    yf = P.WALL_T / 2
+    adds = [box(-17, 17, yf - 1.0, yf - 0.2, 10.2, 11.0),
+            box(-17, 17, yf - 1.0, yf - 0.2, 24.0, 24.8),
+            box(-17, -16.2, yf - 1.0, yf - 0.2, 10.2, 24.8),
+            box(16.2, 17, yf - 1.0, yf - 0.2, 10.2, 24.8)]
+    for ang in (np.pi / 4, -np.pi / 4):
+        bar = box(-1.0, 1.0, yf - 1.0, yf - 0.2, -8, 8)
+        bar.apply_transform(trimesh.transformations.rotation_matrix(ang, [0, 1, 0]))
+        bar.apply_translation([0, 0, 17.5])
+        adds.append(bar)
+    boss = box(-2.2, 2.2, yf - 1.0, yf - 0.1, -2.2, 2.2)
+    boss.apply_transform(trimesh.transformations.rotation_matrix(np.pi / 4, [0, 1, 0]))
+    boss.apply_translation([0, 0, 17.5])
+    adds.append(boss)
+    return union([body] + adds, engine="manifold")
+
+
+def wall_window():
+    """Barred window: gabled opening, iron bars and a sill."""
+    body = wall_body()
+    cuts = magnet_cutters(P.TILE, P.WALL_T)
+    _ashlar_cuts(cuts, P.TILE, P.WALL_TOTAL)
+    poly = [(-10, 12), (10, 12), (10, 16), (0, 26), (-10, 16)]
+    cuts.append(prism_xz(poly, -P.WALL_T / 2 - 1, P.WALL_T / 2 + 1))
+    body = difference([body, union(cuts, engine="manifold")], engine="manifold")
+    yf = P.WALL_T / 2
+    sill = box(-12, 12, yf - 0.1, yf + 2.5, 10.5, 12)
+    bars = [box(x - 0.5, x + 0.5, -yf, yf, 12, 20) for x in (-4.0, 4.0)]
+    return union([body, sill] + bars, engine="manifold")
+
+
+def wall_mossy():
+    """Weathered outside wall: broken top edge, moss and creeping vines."""
+    body = wall_body()
+    cuts = magnet_cutters(P.TILE, P.WALL_T)
+    _ashlar_cuts(cuts, P.TILE, P.WALL_TOTAL)
+    cuts.append(box(-P.TILE, P.TILE, -P.WALL_T, P.WALL_T, 30.8, 35))  # weathered top
+    for x, w in ((-22, 12), (-4, 14), (18, 12)):
+        wdg = box(x - w / 2, x + w / 2, -P.WALL_T, P.WALL_T, 27.5, 34)
+        wdg.apply_transform(trimesh.transformations.rotation_matrix(np.radians(14), [0, 1, 0]))
+        cuts.append(wdg)
+    body = difference([body, union(cuts, engine="manifold")], engine="manifold")
+    adds = []
+    yf = P.WALL_T / 2
+    for x, z, r in ((-20, 7, 2.6), (-12, 7, 2.2), (-4, 7, 2.8), (6, 7, 2.0),
+                    (16, 7, 2.6), (22, 7, 2.2), (-16, 11, 1.8), (-5, 20, 1.6),
+                    (11, 9, 1.8), (19, 24, 1.5)):
+        s = trimesh.creation.icosphere(subdivisions=1, radius=r)
+        s.apply_scale([1.25, 1.0, 0.65])
+        s.apply_translation([x, yf - 0.2, z])
+        adds.append(s)
+    for x, z0, z1 in ((-18, 18, 27), (-2, 22, 29), (14, 16, 26)):
+        adds.append(box(x - 0.5, x + 0.5, yf - 0.4, yf + 0.4, z0, z1))
+    return union([body] + adds, engine="manifold")
+
+
+def floor_large():
+    """2x2 floor of large slabs (a cross joint + border) instead of brick."""
+    body = box(-P.TILE / 2, P.TILE / 2, -P.TILE / 2, P.TILE / 2, 0, P.BASE_H)
+    cuts = magnet_cutters(P.TILE, P.TILE)
+    zt = P.BASE_H
+    W, BW, D, BD = P.MORTAR_W, P.MORTAR_BEVEL_W, P.MORTAR_D, P.MORTAR_BEVEL_D
+
+    def gx(y):
+        cuts.append(box(-P.TILE, P.TILE, y - BW / 2, y + BW / 2, zt - BD, zt + 1))
+        cuts.append(box(-P.TILE, P.TILE, y - W / 2, y + W / 2, zt - D, zt + 1))
+
+    def gy(x):
+        cuts.append(box(x - BW / 2, x + BW / 2, -P.TILE, P.TILE, zt - BD, zt + 1))
+        cuts.append(box(x - W / 2, x + W / 2, -P.TILE, P.TILE, zt - D, zt + 1))
+
+    gx(0.0)
+    gy(0.0)
+    return difference([body, union(cuts, engine="manifold")], engine="manifold")
+
+
+def _scaled_loop(poly, factor):
+    c = poly.centroid
+    return [(c.x + (x - c.x) * factor, c.y + (y - c.y) * factor)
+            for (x, y) in list(poly.exterior.coords)[:-1]]
+
+
+def floor_rock():
+    """Cracked natural rock floor: convex Voronoi plates at varied heights."""
+    body = box(-P.TILE / 2, P.TILE / 2, -P.TILE / 2, P.TILE / 2, 0, P.BASE_H)
+    cuts = magnet_cutters(P.TILE, P.TILE)
+    body = difference([body, union(cuts, engine="manifold")], engine="manifold")
+    rng = np.random.default_rng(7)
+    inset = P.TILE / 2 - 0.8
+    far = 4 * inset
+    pts = rng.uniform(-inset, inset, (13, 2))
+    vor = Voronoi(np.vstack([pts, [[-far, -far], [far, -far],
+                                   [-far, far], [far, far]]]))
+    tile = Polygon([(-inset, -inset), (inset, -inset), (inset, inset), (-inset, inset)])
+    plates = []
+    for reg in vor.regions:
+        if not reg or -1 in reg:
+            continue
+        cell = Polygon(vor.vertices[reg]).intersection(tile)
+        if cell.is_empty:
+            continue
+        if cell.geom_type == "MultiPolygon":
+            cell = max(cell.geoms, key=lambda g: g.area)
+        if cell.area < 12:
+            continue
+        cell = cell.buffer(-0.35, join_style=2)
+        if cell.is_empty:
+            continue
+        if cell.geom_type == "MultiPolygon":
+            cell = max(cell.geoms, key=lambda g: g.area)
+        h = 1.3 + 1.8 * rng.random()
+        bottom = [(x, y, P.BASE_H - 0.5) for (x, y) in list(cell.exterior.coords)[:-1]]
+        top = [(x, y, P.BASE_H + h) for (x, y) in _scaled_loop(cell, 0.88)]
+        plates.append(trimesh.convex.convex_hull(np.array(bottom + top)))
+    return intersection([union([body] + plates, engine="manifold"),
+                         box(-P.TILE / 2, P.TILE / 2, -P.TILE / 2, P.TILE / 2, 0, 20)],
+                        engine="manifold")
+
+
+def floor_carpet():
+    """Rug on a flagstone base: raised bordered mat with a woven grid."""
+    body = box(-P.TILE / 2, P.TILE / 2, -P.TILE / 2, P.TILE / 2, 0, P.BASE_H)
+    cuts = magnet_cutters(P.TILE, P.TILE)
+    body = difference([body, union(cuts, engine="manifold")], engine="manifold")
+    rug = box(-23, 23, -23, 23, P.BASE_H, P.BASE_H + 1.2)
+    body = union([body, rug], engine="manifold")
+    weave = []
+    for x in np.arange(-20, 20.1, 3.0):
+        weave.append(box(x - 0.35, x + 0.35, -20, 20, P.BASE_H + 0.85, P.BASE_H + 1.6))
+    for y in np.arange(-20, 20.1, 3.0):
+        weave.append(box(-20, 20, y - 0.35, y + 0.35, P.BASE_H + 0.85, P.BASE_H + 1.6))
+    weave.append(box(-21, 21, 20.6, 21.6, P.BASE_H, P.BASE_H + 1.7))
+    weave.append(box(-21, 21, -21.6, -20.6, P.BASE_H, P.BASE_H + 1.7))
+    return difference([body, union(weave, engine="manifold")], engine="manifold")
+
+
+def table():
+    """Wooden trestle table with a plank top, four legs and a stretcher."""
+    top = box(-18, 18, -10, 10, 20, 23)
+    legs = [box(x - 1.5, x + 1.5, y - 1.5, y + 1.5, 0, 20.3)
+            for x in (-14, 14) for y in (-7, 7)]
+    stretchers = [box(-15.5, 15.5, y - 1.5, y + 1.5, 6, 9) for y in (-7, 7)]
+    body = union([top] + legs + stretchers, engine="manifold")
+    grooves = [box(-18, 18, y - 0.4, y + 0.4, 22.2, 24) for y in (-6, -2, 2, 6)]
+    return difference([body, union(grooves, engine="manifold")], engine="manifold")
+
+
+def fireplace():
+    """2in hearth wall: gabled firebox, mantel shelf, logs and coals."""
+    base = box(-25.4, 25.4, -8, 8, 0, 6)
+    upright = box(-25.4, 25.4, -8, 8, 6, 30.4)
+    cap = frustum(50.8, 16, 30.4, 49.8, 15, 31.4)
+    body = union([base, upright, cap], engine="manifold")
+    cuts = magnet_cutters(P.TILE, 16, edges=("+x", "-x"))
+    for sign in (1, -1):
+        _face_cuts(cuts, "y", sign * 8, sign, -25.4, 25.4, 7, 29)
+    poly = [(-12, 6), (12, 6), (12, 12), (0, 24), (-12, 12)]
+    cuts.append(prism_xz(poly, 2, 9))
+    body = difference([body, union(cuts, engine="manifold")], engine="manifold")
+    mantel = box(-23, 23, 8, 12, 24.5, 26.5)
+    body = union([body, mantel], engine="manifold")
+    fire = []
+    for z, r, y in ((6.7, 1.9, 4.0), (7.4, 1.7, 6.0)):
+        log = trimesh.creation.cylinder(radius=r, height=16, sections=14)
+        log.apply_transform(trimesh.transformations.rotation_matrix(np.pi / 2, [0, 1, 0]))
+        log.apply_translation([0, y, z])
+        fire.append(log)
+    for k in range(5):
+        a = 2 * np.pi * k / 5
+        s = trimesh.creation.icosphere(subdivisions=1, radius=0.9)
+        s.apply_translation([7.0 * np.cos(a), 4.5 + 1.5 * np.sin(a), 6.6])
+        fire.append(s)
+    return union([body] + fire, engine="manifold")
+
+
+def frieze():
+    """Accent plaque for the wall's frieze recess; prints flat."""
+    plate = box(-P.FRIEZE_X / 2 + 0.4, P.FRIEZE_X / 2 - 0.4,
+                -(P.FRIEZE_Z1 - P.FRIEZE_Z0) / 2 + 0.4,
+                (P.FRIEZE_Z1 - P.FRIEZE_Z0) / 2 - 0.4, 0, 1.6)
+    runes = []
+    for i, x in enumerate(np.linspace(-14, 14, 5)):
+        h = 1.2 if i % 2 == 0 else 0.8
+        runes.append(box(x - 0.8, x + 0.8, -0.8, 0.8, 1.6, 1.6 + h))
+    return union([plate] + runes, engine="manifold")
+
+
+# --------------------------------------------------------------- new tiles
+def floor_mosaic():
+    """Flagstone floor with a recessed rune medallion (flush inlay ring + cross)."""
+    body = box(-P.TILE / 2, P.TILE / 2, -P.TILE / 2, P.TILE / 2, 0, P.BASE_H)
+    cuts = magnet_cutters(P.TILE, P.TILE)
+    _floor_flagstones(cuts)
+    cuts.append(cyl(15, P.BASE_H - 0.8, P.BASE_H + 1, sections=72))
+    body = difference([body, union(cuts, engine="manifold")], engine="manifold")
+    zr = P.BASE_H - 0.8
+    ring = trimesh.creation.torus(major_radius=10.5, minor_radius=0.8,
+                                  major_segments=64, minor_segments=10)
+    ring.apply_translation([0, 0, zr])
+    cross = [box(-1.2, 1.2, -8, 8, zr, zr + 0.8),
+             box(-8, 8, -1.2, 1.2, zr, zr + 0.8)]
+    return union([body, ring] + cross, engine="manifold")
+
+
+def floor_grate():
+    """Dwarven drain grate: sunken pit with a raised bar grid."""
+    body = box(-P.TILE / 2, P.TILE / 2, -P.TILE / 2, P.TILE / 2, 0, P.BASE_H)
+    cuts = magnet_cutters(P.TILE, P.TILE)
+    _floor_flagstones(cuts)
+    cuts.append(box(-13, 13, -13, 13, 3.5, P.BASE_H + 1))
+    body = difference([body, union(cuts, engine="manifold")], engine="manifold")
+    bars = [box(-13, 13, y - 0.7, y + 0.7, 3.5, 4.7) for y in (-9, -4.5, 0, 4.5, 9)]
+    bars += [box(x - 0.7, x + 0.7, -13, 13, 3.5, 4.7) for x in (-9, 0, 9)]
+    return union([body] + bars, engine="manifold")
+
+
+def wall_arch():
+    """2in open archway/passage (no door); 45 deg gable soffit + keystone boss."""
+    body = wall_body()
+    cuts = magnet_cutters(P.TILE, P.WALL_T)
+    _ashlar_cuts(cuts, P.TILE, P.WALL_TOTAL)
+    _wall_trim(cuts)
+    poly = [(-15, 6), (15, 6), (15, 11), (0, 26), (-15, 11)]
+    cuts.append(prism_xz(poly, -P.WALL_T / 2 - 1, P.WALL_T / 2 + 1))
+    body = difference([body, union(cuts, engine="manifold")], engine="manifold")
+    keystone = box(-3, 3, P.WALL_T / 2 - 0.1, P.WALL_T / 2 + 0.9, 26.5, 30)
+    return union([body, keystone], engine="manifold")
+
+
+def wall_pilaster():
+    """2in wall with an engaged, fluted half-column and moulded base/capital."""
+    body = wall_body()
+    cuts = magnet_cutters(P.TILE, P.WALL_T)
+    _ashlar_cuts(cuts, P.TILE, P.WALL_TOTAL)
+    _wall_trim(cuts)
+    body = difference([body, union(cuts, engine="manifold")], engine="manifold")
+    r, y0 = 6.0, P.WALL_T / 2
+    col = cyl(r, P.BASE_H, 27, center=(0, y0), sections=32)
+    base = frustum(2 * r + 4, 2 * r + 4, P.BASE_H, 2 * r, 2 * r, P.BASE_H + 2, cx=0, cy=y0)
+    cap = frustum(2 * r, 2 * r, 24, 2 * r + 4, 2 * r + 4, 26, cx=0, cy=y0)
+    cap_top = box(-(r + 2), r + 2, y0 - (r + 2), y0 + (r + 2), 26, 27.5)
+    body = union([body, col, base, cap, cap_top], engine="manifold")
+    flutes = []
+    for k in range(5):
+        a = np.radians(30 + 30 * k)
+        c = cyl(0.7, P.BASE_H + 2, 24,
+                center=(r * 0.98 * np.cos(a), y0 + r * 0.98 * np.sin(a)), sections=12)
+        flutes.append(c)
+    return difference([body, union(flutes, engine="manifold")], engine="manifold")
+
+
+def annular_sector(r_in, r_out, a0, a1, n=18):
+    th = np.linspace(a0, a1, n)
+    pts = [(r_out * np.cos(t), r_out * np.sin(t)) for t in th]
+    pts += [(r_in * np.cos(t), r_in * np.sin(t)) for t in reversed(th)]
+    return Polygon(pts)
+
+
+def stairs_spiral():
+    """2x2 spiral stair around a central newel, rising one storey."""
+    n = 10
+    rise = P.STAIR_H / n
+    base = box(-P.TILE / 2, P.TILE / 2, -P.TILE / 2, P.TILE / 2, 0, P.BASE_H)
+    newel = cyl(4.5, 0, P.BASE_H + P.STAIR_H, sections=32)
+    parts = [base, newel]
+    for k in range(n):
+        a0 = 2 * np.pi * k / n
+        a1 = 2 * np.pi * (k + 1) / n
+        poly = annular_sector(4.9, 22.5, a0, a1)
+        step = trimesh.creation.extrude_polygon(poly, height=P.BASE_H + (k + 1) * rise)
+        parts.append(step)
+    return union(parts, engine="manifold")
+
+
+# ------------------------------------------------------------- catacomb walls
+def wall_niche():
+    """2in wall with two side-by-side arched ossuary niches (45 deg tops)."""
+    body = wall_body()
+    cuts = magnet_cutters(P.TILE, P.WALL_T)
+    _ashlar_cuts(cuts, P.TILE, P.WALL_TOTAL)
+    _wall_trim(cuts)
+    depth = 4.0
+    for cx in (-13.0, 13.0):
+        hw, z0, spring = 8.0, 8.0, 14.0
+        apex = spring + hw
+        poly = [(cx - hw, z0), (cx + hw, z0), (cx + hw, spring),
+                (cx, apex), (cx - hw, spring)]
+        cuts.append(prism_xz(poly, P.WALL_T / 2 - depth, P.WALL_T / 2 + 1))
+    return difference([body, union(cuts, engine="manifold")], engine="manifold")
+
+
+def wall_crypt():
+    """2in wall with a large arched tomb niche and a low sarcophagus lid."""
+    body = wall_body()
+    cuts = magnet_cutters(P.TILE, P.WALL_T)
+    _ashlar_cuts(cuts, P.TILE, P.WALL_TOTAL)
+    _wall_trim(cuts)
+    depth = 4.0
+    hw, z0, spring = 15.0, 6.0, 12.0
+    apex = spring + hw
+    poly = [(-hw, z0), (hw, z0), (hw, spring), (0, apex), (-hw, spring)]
+    cuts.append(prism_xz(poly, P.WALL_T / 2 - depth, P.WALL_T / 2 + 1))
+    body = difference([body, union(cuts, engine="manifold")], engine="manifold")
+    lid = box(-11, 11, P.WALL_T / 2 - depth, P.WALL_T / 2 - 0.6, z0, z0 + 4)
+    return union([body, lid], engine="manifold")
+
+
+# --------------------------------------------------------------- prop pieces
+def cupboard():
+    """Open-front dwarven cupboard with shelves, plinth and cornice."""
+    W, D, H, t = 26.0, 11.0, 30.0, 2.0
+    parts = [box(-W / 2 - 1, W / 2 + 1, -D / 2 - 1, D / 2 + 1, 0, 2),   # plinth
+             box(-W / 2, W / 2, -D / 2, D / 2, 2, 4),                    # bottom
+             box(-W / 2, W / 2, -D / 2, D / 2, H - 2, H),                # top
+             box(-W / 2, -W / 2 + t, -D / 2, D / 2, 2, H),               # left
+             box(W / 2 - t, W / 2, -D / 2, D / 2, 2, H),                 # right
+             box(-W / 2, W / 2, -D / 2, -D / 2 + t, 2, H),               # back
+             box(-W / 2 + t, W / 2 - t, -D / 2, D / 2, 10, 11.5),        # shelf
+             box(-W / 2 + t, W / 2 - t, -D / 2, D / 2, 19, 20.5),        # shelf
+             box(-W / 2 - 1, W / 2 + 1, -D / 2 - 1, D / 2 + 1, H - 2.5, H - 1)]
+    return union(parts, engine="manifold")
+
+
+def statue():
+    """Blocky dwarven statue: plinth, stout body, bearded helm, shield and axe."""
+    parts = [box(-12, 12, -12, 12, 0, 3), frustum(24, 24, 3.0, 21, 21, 4.5),
+             box(-8, 8, -6, 7, 4.5, 16.1),                 # robe
+             box(-9, 9, -6, 7, 15.9, 25.1),                # torso
+             box(-11, 11, -6, 7, 23, 26),                  # shoulders
+             frustum(11, 3.0, 16, 7, 2.2, 25, cy=6.6),     # beard
+             box(-5, 5, -5, 6, 24.9, 31),                  # head
+             box(-6.5, 6.5, -6, 6.5, 30, 31.5)]            # helmet brim
+    dome = trimesh.creation.icosphere(subdivisions=2, radius=5.5)
+    dome.apply_scale([1, 1, 0.75])
+    dome.apply_translation([0, 0, 31])
+    dome = intersection([dome, box(-6, 6, -6, 6, 31, 40)], engine="manifold")
+    parts.append(dome)
+    for x in (-5.5, 5.5):
+        horn = trimesh.creation.cone(radius=1.4, height=4.5, sections=12)
+        horn.apply_translation([x, 0, 33])
+        parts.append(horn)
+    parts += [box(-11.5, -8.5, -4, 4, 15, 24), box(8.5, 11.5, -4, 4, 15, 24)]
+    shield = trimesh.creation.cylinder(radius=6.5, height=2, sections=32)
+    shield.apply_transform(trimesh.transformations.rotation_matrix(np.pi / 2, [1, 0, 0]))
+    shield.apply_translation([-10, 7.0, 19])
+    parts.append(shield)
+    haft = trimesh.creation.cylinder(radius=1.2, height=28, sections=12)
+    haft.apply_translation([12, 0, 18])
+    parts += [haft, box(11.5, 17.0, -1.0, 1.0, 29, 35)]
+    # shield boss (diamond) and helmet nose guard
+    boss = box(-1.7, 1.7, -0.4, 0.4, -1.7, 1.7)
+    boss.apply_transform(trimesh.transformations.rotation_matrix(np.pi / 4, [0, 1, 0]))
+    boss.apply_translation([-10, 8.3, 19])
+    parts += [boss, box(-0.9, 0.9, 5.4, 6.6, 29, 33)]
+    body = union(parts, engine="manifold")
+    beard_grooves = [box(x - 0.3, x + 0.3, 7.0, 8.7, 16.5, 24)
+                     for x in (-3.0, 0.0, 3.0)]
+    return difference([body, union(beard_grooves, engine="manifold")], engine="manifold")
+
+
+def gold_pile():
+    """Large gold hoard: mound, stacked bars, coins and gems."""
+    base = cyl(16, 0, 2.5, sections=56)
+    ico = trimesh.creation.icosphere(subdivisions=2, radius=15)
+    ico.apply_scale([1, 1, 0.5])
+    ico.apply_translation([0, 0, 2.5])
+    dome = intersection([ico, box(-16, 16, -16, 16, 2.4, 14)], engine="manifold")
+    parts = [base, dome]
+    for x, y, z, ang in ((-6, -4, 7, 0.2), (2, -2, 8, -0.3),
+                         (6, 5, 7.5, 0.5), (-2, 6, 7, 0.1)):
+        bar = box(-4, 4, -2, 2, 0, 2.2)
+        bar.apply_transform(trimesh.transformations.rotation_matrix(ang, [0, 0, 1]))
+        bar.apply_translation([x, y, z])
+        parts.append(bar)
+    for x, y, z in ((-10, 6, 6), (8, -8, 6), (0, 9, 6.5), (-7, -9, 6), (10, 2, 6.5),
+                    (-11, -1, 6), (5, 8, 6.3), (-3, -10, 5.8), (11, -4, 6.1)):
+        parts.append(cyl(2.2, z, z + 0.7, center=(x, y), sections=16))
+    for x, y, z in ((-4, 0, 11), (6, -4, 10), (1, 7, 10.5)):
+        g = trimesh.creation.icosphere(subdivisions=1, radius=1.8)
+        g.apply_translation([x, y, z])
+        parts.append(g)
+    # small crown: a hollow ring with four points, seated on the hoard
+    ring = difference([cyl(5.0, 9.0, 11.0, sections=32),
+                       cyl(3.8, 8.9, 11.1, sections=32)], engine="manifold")
+    parts.append(ring)
+    for k in range(4):
+        a = 2 * np.pi * k / 4 + np.pi / 4
+        c = trimesh.creation.cone(radius=0.9, height=2.0, sections=10)
+        c.apply_translation([4.4 * np.cos(a), 4.4 * np.sin(a), 10.5])
+        parts.append(c)
+    return union(parts, engine="manifold")
+
+
+# ------------------------------------------------------------------ assembly
+def stamp(mesh, x, y, z=0.0):
+    """World placement: footprint min-corner at (x,y), resting on z."""
+    m = mesh.copy()
+    b = m.bounds
+    m.apply_translation([x - b[0][0], y - b[0][1], z - b[0][2]])
+    return m
+
+
+def stamp_center(mesh, cx, cy, z=0.0):
+    """World placement: footprint centre at (cx,cy), resting on z."""
+    m = mesh.copy()
+    b = m.bounds
+    m.apply_translation([cx - (b[0][0] + b[1][0]) / 2,
+                         cy - (b[0][1] + b[1][1]) / 2, z - b[0][2]])
+    return m
+
+
+def stamp_origin(mesh, x, y, z=0.0):
+    """World placement: the part's LOCAL ORIGIN at (x,y), resting on z.
+
+    Use for peg/socket parts (tree trunk/canopy, grass tuft) whose interface is
+    at local (0,0) but whose bbox centre is shifted by asymmetric branches/blades.
+    """
+    m = mesh.copy()
+    b = m.bounds
+    m.apply_translation([x, y, z - b[0][2]])
+    return m
+
+
+def upright_leaf(leaf, x, y, z):
+    """Rotate the flat-printed leaf to stand in an XZ doorway at (x,y).
+
+    Centre the FULL decorated thickness in the (widened) channel, so the raised
+    bands have the same slip clearance as the body.
+    """
+    m = leaf.copy()
+    R = trimesh.transformations.rotation_matrix(np.pi / 2, [1, 0, 0])
+    m.apply_transform(R)                       # elevation->Z, thickness-> -Y
+    b = m.bounds
+    m.apply_translation([x - (b[0][0] + b[1][0]) / 2,
+                         y - (b[0][1] + b[1][1]) / 2,
+                         z - b[0][2]])
+    return m

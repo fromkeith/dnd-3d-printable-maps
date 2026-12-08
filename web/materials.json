@@ -1,0 +1,261 @@
+{
+  "source": "src/materials.py",
+  "families": [
+    {
+      "name": "base_primitive",
+      "match": [
+        "base_"
+      ],
+      "color": "#B9B7B1",
+      "roughness": 0.9,
+      "metalness": 0.0,
+      "variation": 0.0,
+      "dirt": 0.0,
+      "up_moss": 0.0,
+      "moss_color": "#688040"
+    },
+    {
+      "name": "mossy_stone",
+      "match": [
+        "wall_mossy"
+      ],
+      "color": "#8A8780",
+      "roughness": 0.82,
+      "metalness": 0.0,
+      "variation": 0.18,
+      "dirt": 0.12,
+      "up_moss": 0.38,
+      "moss_color": "#688040",
+      "tint_color": "#A8A399",
+      "tint": 0.1
+    },
+    {
+      "name": "tree_trunk",
+      "match": [
+        "tree_trunk"
+      ],
+      "color": "#6B4A32",
+      "roughness": 0.78,
+      "metalness": 0.0,
+      "variation": 0.22,
+      "dirt": 0.14,
+      "up_moss": 0.1,
+      "moss_color": "#688040",
+      "tint_color": "#8A6546",
+      "tint": 0.12
+    },
+    {
+      "name": "floor_moss",
+      "match": [
+        "floor_moss"
+      ],
+      "color": "#8A8780",
+      "roughness": 0.82,
+      "metalness": 0.0,
+      "variation": 0.2,
+      "dirt": 0.08,
+      "up_moss": 0.0,
+      "raise_color": "#688040",
+      "raise_z": 6.06,
+      "raise": 0.95
+    },
+    {
+      "name": "floor_leaf",
+      "match": [
+        "floor_leaf"
+      ],
+      "color": "#8A8780",
+      "roughness": 0.84,
+      "metalness": 0.0,
+      "variation": 0.18,
+      "dirt": 0.06,
+      "up_moss": 0.0,
+      "raise_color": "#8A6A32",
+      "raise_z": 6.06,
+      "raise": 0.95,
+      "tint_color": "#B08A40",
+      "tint": 0.12
+    },
+    {
+      "name": "moss",
+      "match": [
+        "moss",
+        "vine",
+        "leaf",
+        "litter",
+        "grass",
+        "tuft",
+        "bush",
+        "tree"
+      ],
+      "color": "#688040",
+      "roughness": 0.92,
+      "metalness": 0.0,
+      "variation": 0.3,
+      "dirt": 0.1,
+      "up_moss": 0.0,
+      "tint_color": "#9A8A55",
+      "tint": 0.18
+    },
+    {
+      "name": "gold",
+      "match": [
+        "gold",
+        "treasure"
+      ],
+      "color": "#B28C3C",
+      "roughness": 0.32,
+      "metalness": 1.0,
+      "variation": 0.08,
+      "dirt": 0.03,
+      "up_moss": 0.0
+    },
+    {
+      "name": "metal",
+      "match": [
+        "steel",
+        "iron",
+        "vault",
+        "grate",
+        "brazier"
+      ],
+      "color": "#5C6067",
+      "roughness": 0.44,
+      "metalness": 0.72,
+      "variation": 0.1,
+      "dirt": 0.06,
+      "up_moss": 0.0
+    },
+    {
+      "name": "mossy_log",
+      "match": [
+        "log"
+      ],
+      "color": "#704E34",
+      "roughness": 0.8,
+      "metalness": 0.0,
+      "variation": 0.22,
+      "dirt": 0.14,
+      "up_moss": 0.3,
+      "moss_color": "#688040",
+      "tint_color": "#8A6546",
+      "tint": 0.12
+    },
+    {
+      "name": "wood",
+      "match": [
+        "wood",
+        "plank",
+        "log",
+        "chest",
+        "barrel",
+        "table",
+        "cupboard",
+        "door_leaf"
+      ],
+      "color": "#704E34",
+      "roughness": 0.78,
+      "metalness": 0.0,
+      "variation": 0.22,
+      "dirt": 0.14,
+      "up_moss": 0.06,
+      "moss_color": "#688040",
+      "tint_color": "#8A6546",
+      "tint": 0.12
+    },
+    {
+      "name": "cloth",
+      "match": [
+        "carpet",
+        "rug",
+        "cloth"
+      ],
+      "color": "#7C403A",
+      "roughness": 0.9,
+      "metalness": 0.0,
+      "variation": 0.16,
+      "dirt": 0.08,
+      "up_moss": 0.0
+    },
+    {
+      "name": "floor_gravel",
+      "match": [
+        "floor_gravel"
+      ],
+      "color": "#5A4632",
+      "roughness": 0.92,
+      "metalness": 0.0,
+      "variation": 0.26,
+      "dirt": 0.05,
+      "up_moss": 0.02,
+      "raise_color": "#8A8780",
+      "raise_z": 6.06,
+      "raise": 0.9,
+      "tint_color": "#7A6248",
+      "tint": 0.15
+    },
+    {
+      "name": "dirt",
+      "match": [
+        "dirt",
+        "soil",
+        "earth",
+        "sand"
+      ],
+      "color": "#5A4632",
+      "roughness": 0.92,
+      "metalness": 0.0,
+      "variation": 0.35,
+      "dirt": 0.05,
+      "up_moss": 0.04,
+      "moss_color": "#688040",
+      "tint_color": "#7A6248",
+      "tint": 0.15,
+      "raise_color": "#6A543C",
+      "raise_z": 6.45,
+      "raise": 0.18
+    },
+    {
+      "name": "stone",
+      "match": [
+        "floor",
+        "stone",
+        "wall",
+        "column",
+        "dais",
+        "stair",
+        "sarcophagus",
+        "statue",
+        "frieze",
+        "fireplace",
+        "rubble",
+        "pilaster",
+        "jamb",
+        "arch",
+        "crypt",
+        "niche",
+        "window",
+        "door"
+      ],
+      "color": "#8A8780",
+      "roughness": 0.8,
+      "metalness": 0.0,
+      "variation": 0.16,
+      "dirt": 0.1,
+      "up_moss": 0.12,
+      "moss_color": "#688040",
+      "tint_color": "#A8A399",
+      "tint": 0.1
+    }
+  ],
+  "fallback": {
+    "name": "fallback",
+    "match": [],
+    "color": "#8A857B",
+    "roughness": 0.8,
+    "metalness": 0.0,
+    "variation": 0.0,
+    "dirt": 0.0,
+    "up_moss": 0.0
+  }
+}

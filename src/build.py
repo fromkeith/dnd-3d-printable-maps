@@ -1,0 +1,406 @@
+"""Dwarven Vault - Phase 0 sampler build (single source of truth).
+
+Builds the seven-part fit sampler in print orientation, exports STLs to
+stl/<subsystem>/, assembles a small diorama + catalog into web/assembly.glb for
+the viewer, and runs the design-invariant checks.
+
+Run from the repo root:
+    .venv\\Scripts\\python.exe src\\build.py
+"""
+import os
+import sys
+
+import numpy as np
+import trimesh
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import params as P          # noqa: E402
+import geo                  # noqa: E402
+import bases                # noqa: E402
+import checks               # noqa: E402
+import materials            # noqa: E402
+import nature               # noqa: E402
+from stlpaths import stlp, webpath  # noqa: E402
+
+
+PARTS = {
+    "floor_plain": geo.floor_tile,
+    "floor_cracked": lambda: geo.floor_tile(cracked=True),
+    "floor_mosaic": geo.floor_mosaic,
+    "floor_grate": geo.floor_grate,
+    "floor_large": geo.floor_large,
+    "floor_rock": geo.floor_rock,
+    "floor_carpet": geo.floor_carpet,
+    "wall_straight": geo.wall_straight,
+    "wall_long": geo.wall_long,
+    "wall_tiny": geo.wall_tiny,
+    "wall_niche": geo.wall_niche,
+    "wall_crypt": geo.wall_crypt,
+    "wall_arch": geo.wall_arch,
+    "wall_pilaster": geo.wall_pilaster,
+    "wall_rubble": geo.wall_rubble,
+    "wall_wood": geo.wall_wood,
+    "wall_steel": geo.wall_steel,
+    "wall_art": geo.wall_art,
+    "wall_window": geo.wall_window,
+    "wall_mossy": geo.wall_mossy,
+    "wall_corner": geo.wall_corner,
+    "door_jamb": geo.door_jamb,
+    "door_leaf": geo.door_leaf,
+    "door_single_jamb": geo.door_single_jamb,
+    "door_single_leaf": geo.door_single_leaf,
+    "column": geo.column,
+    "dais": geo.dais,
+    "stair": geo.stair,
+    "stairs_spiral": geo.stairs_spiral,
+    "sarcophagus": geo.sarcophagus,
+    "table": geo.table,
+    "fireplace": geo.fireplace,
+    "vault_frame": geo.vault_frame,
+    "vault_wheel": geo.vault_wheel,
+    "chest": geo.chest,
+    "barrel": geo.barrel,
+    "brazier": geo.brazier,
+    "treasure": geo.treasure,
+    "cupboard": geo.cupboard,
+    "statue": geo.statue,
+    "gold_pile": geo.gold_pile,
+    "frieze": geo.frieze,
+    # ---- nature floor tiles + props (Phase 2/3/6) ----
+    "floor_dirt": nature.floor_dirt,
+    "floor_moss": nature.floor_moss,
+    "floor_leaf": nature.floor_leaf,
+    "floor_gravel": nature.floor_gravel,
+    "grass_tuft": nature.grass_tuft,
+    "bush": nature.bush,
+    "log": nature.log,
+    "tree_trunk": nature.tree_trunk,
+    "tree_canopy": nature.tree_canopy,
+}
+
+# unstyled functional primitives (envelope + connectors + openings only)
+BASES = {
+    "base_floor": bases.floor_base,
+    "base_wall": bases.wall_base,
+    "base_wall_long": bases.wall_long_base,
+    "base_wall_half": bases.wall_half_base,
+    "base_wall_end": bases.wall_end_base,
+    "base_corner": bases.corner_base,
+    "base_door_double": bases.door_double_base,
+    "base_door_single": bases.door_single_base,
+    "base_window_square": bases.window_square_base,
+    "base_fireplace": bases.fireplace_base,
+    "base_dais": bases.dais_base,
+    "base_stair": bases.stair_base,
+}
+
+# parts whose print orientation differs from the assembly pose: rotate the STL.
+PRINT_ROT = {"vault_frame": (90.0, [1, 0, 0])}
+
+
+def build_parts():
+    return {name: fn() for name, fn in PARTS.items()}
+
+
+def build_bases():
+    return {name: fn() for name, fn in BASES.items()}
+
+
+def diorama(parts):
+    """One piece per cell, print orientation, so nothing overlaps in the catalog."""
+    CELL = 90.0
+    COLS = 7
+    order = [
+        "floor_plain", "floor_cracked", "floor_large", "floor_rock", "floor_carpet",
+        "floor_mosaic", "floor_grate", "floor_dirt", "floor_moss", "floor_leaf",
+        "floor_gravel",
+        "wall_straight", "wall_long", "wall_tiny", "wall_corner", "wall_arch",
+        "wall_niche", "wall_crypt", "wall_pilaster", "wall_art", "wall_window",
+        "wall_rubble", "wall_wood", "wall_steel", "wall_mossy", "fireplace",
+        "door_jamb", "door_leaf", "door_single_jamb", "door_single_leaf",
+        "vault_frame", "vault_wheel",
+        "stair", "stairs_spiral",
+        "column", "dais", "chest", "barrel", "brazier", "treasure", "cupboard",
+        "statue", "gold_pile", "sarcophagus", "table", "frieze",
+    ]
+    scene = {}
+    for i, name in enumerate(order):
+        if name not in parts:
+            continue
+        r, c = divmod(i, COLS)
+        scene[name] = geo.stamp_center(parts[name], c * CELL, -r * CELL, 0.0)
+    for name, m in sorted(parts.items()):          # fallback for anything new
+        if name in scene:
+            continue
+        i = len(scene)
+        r, c = divmod(i, COLS)
+        scene[name] = geo.stamp_center(m, c * CELL, -r * CELL, 0.0)
+    return scene
+
+
+def bases_catalog(base_parts):
+    """One primitive per cell, print orientation, no overlaps."""
+    CELL = 90.0
+    COLS = 5
+    scene = {}
+    for i, name in enumerate(BASES):
+        if name not in base_parts:
+            continue
+        r, c = divmod(i, COLS)
+        scene[name] = geo.stamp_center(base_parts[name], c * CELL, -r * CELL, 0.0)
+    return scene
+
+
+def tiny_demo(parts):
+    """One floor tile + the 1in tiny wall, to check the centre floor magnet."""
+    g = P.TILE_GAP
+    T = P.TILE
+    scene = {}
+    scene["floor_plain"] = geo.stamp(parts["floor_plain"], 0, 0)
+    scene["wall_tiny"] = geo.stamp(parts["wall_tiny"], T / 2 - P.GRID / 2, T + g)
+    return scene
+
+
+def single_door_demo(parts):
+    """One floor tile + the 2in single-door piece, to check the floor magnet."""
+    g = P.TILE_GAP
+    T = P.TILE
+    scene = {}
+    scene["floor_plain"] = geo.stamp(parts["floor_plain"], 0, 0)
+    scene["door_single_jamb"] = geo.stamp(parts["door_single_jamb"], 0, T + g)
+    scene["door_single_leaf"] = geo.upright_leaf(
+        parts["door_single_leaf"], T / 2 - P.DOOR_SINGLE_LEN / 2,
+        T + g + P.WALL_T / 2, P.DOOR_CUT_BOTTOM)
+    return scene
+
+
+def wrap_demo(parts):
+    """Corner + two floor tiles + a straight wall, to check the wrap and run."""
+    g = P.TILE_GAP
+    T = P.TILE
+    scene = {}
+    scene["floor_plain"] = geo.stamp(parts["floor_plain"], 0, 0)
+    scene["wall_corner"] = geo.stamp(parts["wall_corner"], -P.WALL_T, -P.WALL_T)
+    scene["floor_cracked"] = geo.stamp(parts["floor_cracked"], T + g, 0)
+    scene["wall_straight"] = geo.stamp(parts["wall_straight"], T + g, -P.WALL_T)
+    return scene
+
+
+def _face_room(mesh):
+    """Flip a +Y-faced wall piece so its decorated face looks toward -Y."""
+    m = mesh.copy()
+    b = m.bounds
+    pivot = [(b[0][0] + b[1][0]) / 2, (b[0][1] + b[1][1]) / 2, 0]
+    m.apply_transform(trimesh.transformations.rotation_matrix(np.pi, [0, 0, 1], pivot))
+    return m
+
+
+def crypt(parts):
+    """2x2-tile crypt vignette: catacomb walls, statue, cupboard, gold hoard."""
+    g = P.TILE_GAP
+    T = P.TILE
+    step = T + g
+    scene = {}
+    for i in range(2):
+        for j in range(2):
+            src = parts["floor_cracked"] if (i + j) == 1 else parts["floor_plain"]
+            scene[f"floor_{i}{j}"] = geo.stamp(src, i * step, j * step)
+
+    # catacomb back wall behind the rear floor row (niches face the room, -Y)
+    back = 2 * T + g + g
+    scene["wall_crypt"] = geo.stamp(_face_room(parts["wall_crypt"]), 0, back)
+    scene["wall_niche"] = geo.stamp(_face_room(parts["wall_niche"]), step, back)
+
+    statue = parts["statue"].copy()
+    statue.apply_transform(trimesh.transformations.rotation_matrix(np.pi, [0, 0, 1]))
+    scene["statue"] = geo.stamp(statue, 0, step, P.BASE_H)
+
+    cub = parts["cupboard"].copy()
+    cub.apply_transform(trimesh.transformations.rotation_matrix(np.pi, [0, 0, 1]))
+    scene["cupboard"] = geo.stamp(cub, step, step + 4, P.BASE_H)
+    scene["gold_pile"] = geo.stamp_center(parts["gold_pile"], T / 2, T / 2, P.BASE_H)
+    scene["sarcophagus"] = geo.stamp_center(parts["sarcophagus"],
+                                            step + T / 2, T / 2, P.BASE_H)
+    return scene
+
+
+def nature_demo(parts):
+    """3x3 repeat field: standard dirt/moss/leaf/gravel floor tiles, rotated.
+
+    The pattern test is the repeated field, not a prop vignette. The 3D tufts,
+    bush, log and tree stay in `parts.glb`; this scene is the floor kit.
+    """
+    g = P.TILE_GAP
+    step = P.TILE + g
+    layout = [
+        ("floor_dirt", 0), ("floor_moss", 90), ("floor_leaf", 180),
+        ("floor_gravel", 270), ("floor_dirt", 90), ("floor_moss", 180),
+        ("floor_leaf", 270), ("floor_gravel", 0), ("floor_dirt", 180),
+    ]
+    scene = {}
+    for k, (name, deg) in enumerate(layout):
+        r, c = divmod(k, 3)
+        m = parts[name].copy()
+        if deg:
+            m.apply_transform(trimesh.transformations.rotation_matrix(
+                np.deg2rad(deg), [0, 0, 1]))
+        scene[f"{name}_{r}{c}"] = geo.stamp(m, c * step, r * step)
+    return scene
+
+
+def nature_repeat(parts):
+    """Same-tile 2x2 blocks: the definitive seam/repeat test for each pattern."""
+    step = P.TILE + P.TILE_GAP
+    blocks = [("floor_dirt", 0.0, 0.0), ("floor_moss", 2 * step, 0.0),
+              ("floor_leaf", 0.0, 2 * step), ("floor_gravel", 2 * step, 2 * step)]
+    scene = {}
+    for name, ox, oy in blocks:
+        for r in range(2):
+            for c in range(2):
+                scene[f"{name}_{r}{c}"] = geo.stamp(
+                    parts[name], ox + c * step, oy + r * step)
+    return scene
+
+
+def vault_bay(parts):
+    """6x6in vault room: wrap corners + one 2in wall per side middle."""
+    g = P.TILE_GAP
+    T = P.TILE
+    step = T + g
+    span = 3 * T + 2 * g                  # floor block extent
+    scene = {}
+
+    # floors (stair replaces the left-middle tile)
+    stair_ij = (0, 1)
+    for i in range(3):
+        for j in range(3):
+            if (i, j) == stair_ij:
+                continue
+            if (i, j) == (1, 0):
+                src = parts["floor_mosaic"]
+            elif (i, j) == (1, 2):
+                src = parts["floor_grate"]
+            elif (i + j) % 4 == 0:
+                src = parts["floor_cracked"]
+            else:
+                src = parts["floor_plain"]
+            scene[f"floor_{i}{j}"] = geo.stamp(src, i * step, j * step)
+    st = parts["stair"].copy()
+    st.apply_transform(trimesh.transformations.rotation_matrix(np.pi / 2, [0, 0, 1]))
+    scene["stair"] = geo.stamp(st, stair_ij[0] * step, stair_ij[1] * step)
+
+    # wrap corners: openings fit the four corner floor tiles
+    for k, (x, y, ang) in enumerate(((-P.WALL_T, -P.WALL_T, 0),
+                                     (2 * step, -P.WALL_T, 90),
+                                     (2 * step, 2 * step, 180),
+                                     (-P.WALL_T, 2 * step, 270))):
+        m = parts["wall_corner"].copy()
+        m.apply_transform(trimesh.transformations.rotation_matrix(np.radians(ang), [0, 0, 1]))
+        scene[f"corner_{k}"] = geo.stamp(m, x, y)
+
+    # front middle: centred round vault door
+    vbx = step
+    scene["vault_frame"] = geo.stamp(parts["vault_frame"], vbx, -P.WALL_T)
+    scene["vault_wheel"] = _place_wheel(parts["vault_wheel"], vbx, -P.WALL_T)
+    pivot = [vbx + T / 2, -P.WALL_T + P.WALL_T / 2, 0]
+    flip = trimesh.transformations.rotation_matrix(np.pi, [0, 0, 1], pivot)
+    for key in ("vault_frame", "vault_wheel"):
+        scene[key].apply_transform(flip)
+
+    # back middle: centred drop-in door
+    scene["door_jamb"] = geo.stamp(parts["door_jamb"], vbx, span)
+    scene["door_leaf"] = geo.upright_leaf(parts["door_leaf"], vbx + T / 2,
+                                          span + P.WALL_T / 2, P.DOOR_CUT_BOTTOM)
+
+    # side middles: 2in straight walls, rotated to run along Y
+    rot = trimesh.transformations.rotation_matrix(np.pi / 2, [0, 0, 1])
+    for side, x in (("left", -P.WALL_T), ("right", span)):
+        m = parts["wall_straight"].copy()
+        m.apply_transform(rot)
+        scene[f"wall_{side}"] = geo.stamp(m, x, step)
+
+    # dais on the centre tile, four columns around it
+    scene["dais"] = geo.stamp(parts["dais"], step, step, P.BASE_H)
+    cx, cy = step + T / 2, step + T / 2
+    c = P.COL_PLINTH / 2
+    for k, (mx, my) in enumerate(((38.1, 38.1), (span - 38.1, 38.1),
+                                  (38.1, span - 38.1), (span - 38.1, span - 38.1))):
+        scene[f"column_{k}"] = geo.stamp(parts["column"], mx - c, my - c, P.BASE_H)
+
+    # props
+    scene["treasure"] = geo.stamp_center(parts["treasure"], cx, cy - 5, P.BASE_H + P.DAIS_H)
+    scene["chest"] = geo.stamp_center(parts["chest"], cx, cy + 17.5, P.BASE_H + P.DAIS_H)
+    scene["brazier"] = geo.stamp_center(parts["brazier"], 127.0, cy, P.BASE_H)
+    scene["barrel"] = geo.stamp_center(parts["barrel"], 12.7, 127.0, P.BASE_H)
+    return scene
+
+
+def _place_wheel(wheel, frame_x, frame_y):
+    """Rotate the flat-printed wheel to face +Y and seat it against the back lip."""
+    m = wheel.copy()
+    m.apply_transform(trimesh.transformations.rotation_matrix(-np.pi / 2, [1, 0, 0]))
+    fx = frame_x + P.TILE / 2
+    fy = frame_y + P.WALL_T / 2
+    m.apply_translation([fx, fy - P.WALL_T / 2 + P.VAULT_LIP_D, P.VAULT_Z])
+    return m
+
+
+def export_stls(parts):
+    for name, mesh in parts.items():
+        m = mesh
+        if name in PRINT_ROT:
+            ang, axis = PRINT_ROT[name]
+            m = mesh.copy()
+            m.apply_transform(trimesh.transformations.rotation_matrix(np.radians(ang), axis))
+            m.apply_translation([0, 0, -m.bounds[0][2]])
+        path = stlp(f"{name}.stl")
+        m.export(path)
+        print(f"  stl  {os.path.relpath(path, os.path.dirname(os.path.dirname(path)))}")
+
+
+def export_glb(scene, filename="assembly.glb"):
+    s = trimesh.Scene()
+    for name, mesh in scene.items():
+        m = mesh.copy()
+        materials.apply_to_mesh(m, name)          # per-vertex albedo (sRGB bytes)
+        s.add_geometry(m, node_name=name, geom_name=name)
+    out = webpath(filename)
+    s.export(out)
+    print(f"  glb  {os.path.relpath(out, os.path.dirname(os.path.dirname(out)))}")
+    return out
+
+
+def _color(name):
+    """Backward-compatible wrapper; the family table lives in src/materials.py."""
+    return materials.base_rgba(name)
+
+
+def main():
+    print("building Dwarven Vault set ...")
+    parts = build_parts()
+    base_parts = build_bases()
+
+    print("writing material bridge ...")
+    materials.write_viewer_json(webpath("materials.json"))
+
+    print("checking invariants ...")
+    checks.run_checks(parts, base_parts)
+
+    print("exporting ...")
+    export_stls(parts)
+    export_stls(base_parts)
+    export_glb(diorama(parts), "parts.glb")
+    export_glb(bases_catalog(base_parts), "bases.glb")
+    export_glb(vault_bay(parts), "assembly.glb")
+    export_glb(crypt(parts), "crypt.glb")
+    export_glb(wrap_demo(parts), "wrap.glb")
+    export_glb(nature_demo(parts), "nature.glb")
+    export_glb(nature_repeat(parts), "nature_repeat.glb")
+    export_glb(single_door_demo(parts), "single_door.glb")
+    export_glb(tiny_demo(parts), "tiny_wall.glb")
+    print("done.")
+
+
+if __name__ == "__main__":
+    main()

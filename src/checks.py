@@ -1,0 +1,458 @@
+"""Design invariants for the Dwarven Vault kit. Run at the end of every build.
+
+Every user-approved feature gets one check the same turn it is approved (R7.3).
+Never weaken a check without sign-off; a failing check means the geometry
+regressed. These are unit tests for geometry, not renders.
+"""
+import json
+import os
+import sys
+
+import numpy as np
+
+import params as P
+import materials
+from stlpaths import webpath
+
+_results = []
+
+
+def check(name, ok, detail=""):
+    _results.append((name, bool(ok), detail))
+    print(f"  {'ok ' if ok else 'X  '}{name}" + (f"  ({detail})" if detail else ""))
+    return bool(ok)
+
+
+def finish():
+    fails = [n for n, ok, _ in _results if not ok]
+    print(f"\n{len(_results) - len(fails)}/{len(_results)} invariants hold")
+    if fails:
+        print("REGRESSED: " + ", ".join(fails))
+        sys.exit(1)
+
+
+def pocket_open(mesh, start, direction, length, n=40):
+    """True if a probe from `start` along `direction` never hits solid."""
+    d = np.asarray(direction, float)
+    d /= np.linalg.norm(d)
+    pts = np.asarray(start, float) + np.outer(np.linspace(0, length, n), d)
+    return not mesh.contains(pts).any()
+
+
+def solid_at(mesh, point):
+    return bool(mesh.contains([point])[0])
+
+
+def bed_box(mesh):
+    """XY bbox of the bed footprint (bottom 2 mm), ignoring everything above."""
+    v = np.asarray(mesh.vertices)
+    b = v[v[:, 2] <= 2.0]
+    return b.min(axis=0), b.max(axis=0)
+
+
+def _check_bases(bases):
+    """Gate the unstyled primitives: body, spec envelope, connectors, openings."""
+    for name, m in bases.items():
+        check(f"{name} is a watertight volume",
+              m.is_watertight and m.is_volume,
+              f"watertight={m.is_watertight} vol={m.volume:.0f}mm3")
+        check(f"{name} is ONE connected body", m.body_count == 1,
+              f"{m.body_count} bodies")
+
+    spec = {
+        "base_floor": (P.TILE, P.TILE, P.BASE_H),
+        "base_wall": (P.TILE, P.WALL_T, P.WALL_TOTAL),
+        "base_wall_long": (3 * P.GRID, P.WALL_T, P.WALL_TOTAL),
+        "base_wall_half": (P.TILE, P.WALL_T, P.BASE_H + P.WALL_H / 2),
+        "base_wall_end": (P.GRID, P.WALL_T, P.WALL_TOTAL),
+        "base_corner": (P.TILE + P.WALL_T, P.TILE + P.WALL_T, P.WALL_TOTAL),
+        "base_door_double": (P.TILE, P.WALL_T, P.WALL_TOTAL),
+        "base_door_single": (P.TILE, P.WALL_T, P.WALL_TOTAL),
+        "base_window_square": (P.TILE, P.WALL_T, P.WALL_TOTAL),
+        "base_fireplace": (P.TILE, 16.0, P.WALL_TOTAL),
+        "base_dais": (P.TILE, P.TILE, P.DAIS_H),
+        "base_stair": (P.TILE, P.TILE, P.BASE_H + P.STAIR_H),
+    }
+    for name, (ex, ey, ez) in spec.items():
+        m = bases[name]
+        lo, hi = bed_box(m)
+        check(f"{name} bed {ex:.1f}x{ey:.1f}, height {ez:.1f}",
+              abs((hi[0] - lo[0]) - ex) <= 0.15
+              and abs((hi[1] - lo[1]) - ey) <= 0.15
+              and abs(m.bounds[1][2] - ez) <= 0.15
+              and abs(lo[2]) < 1e-3,
+              f"{hi[0]-lo[0]:.1f}x{hi[1]-lo[1]:.1f} h{m.bounds[1][2]:.1f}")
+
+    check("base floor edge magnet is open",
+          pocket_open(bases["base_floor"], [P.TILE / 2 - 0.05, 0, P.MAG_Z],
+                      [-1, 0, 0], P.MAG_DEPTH - 0.4))
+    check("base wall side magnet is open",
+          pocket_open(bases["base_wall"], [0, P.WALL_T / 2 - 0.05, P.MAG_Z],
+                      [0, -1, 0], P.MAG_DEPTH - 0.4))
+    check("base wall end side magnet is open",
+          pocket_open(bases["base_wall_end"], [0, P.WALL_T / 2 - 0.05, P.MAG_Z],
+                      [0, -1, 0], P.MAG_DEPTH - 0.4))
+    check("base corner wraps a 2x2 tile",
+          pocket_open(bases["base_corner"], [-19.0, 6.35, P.MAG_Z], [1, 0, 0], 50.0))
+    check("base double door slot is open",
+          pocket_open(bases["base_door_double"], [0, 0, P.DOOR_SPRING], [0, 0, 1],
+                      P.WALL_TOTAL - P.DOOR_SPRING + 3))
+    dcs = -P.DOOR_SINGLE_LEN / 2
+    check("base single door opening pierces",
+          pocket_open(bases["base_door_single"], [dcs, -P.WALL_T, 14],
+                      [0, 1, 0], 2 * P.WALL_T))
+    check("base single door floor magnet is open",
+          pocket_open(bases["base_door_single"], [0, P.WALL_T / 2 - 0.05, P.MAG_Z],
+                      [0, -1, 0], P.MAG_DEPTH - 0.4))
+    check("base square window opens",
+          pocket_open(bases["base_window_square"], [0, -P.WALL_T, 19],
+                      [0, 1, 0], 2 * P.WALL_T))
+    check("base fireplace firebox is open",
+          pocket_open(bases["base_fireplace"], [0, 9, 10], [0, -1, 0], 6.0))
+
+
+def run_checks(parts, bases=None):
+    for name, m in parts.items():
+        check(f"{name} is a watertight volume",
+              m.is_watertight and m.is_volume,
+              f"watertight={m.is_watertight} vol={m.volume:.0f}mm3")
+        bc = m.body_count
+        check(f"{name} is ONE connected body (no floating geometry)",
+              bc == 1, f"{bc} bodies")
+
+    # -- OpenForge envelope -------------------------------------------------
+    fp = parts["floor_plain"]
+    check("floor is 50.8 x 50.8 footprint",
+          np.allclose(fp.extents[:2], [P.TILE, P.TILE], atol=0.02), f"{fp.extents[:2]}")
+    check("floor base is 6 mm",
+          abs(fp.bounds[0][2]) < 1e-6 and abs(fp.bounds[1][2] - P.BASE_H) < 0.02,
+          f"z {fp.bounds[:, 2]}")
+
+    # -- magnet pockets: open at the face, blind inside, printed geometry ---
+    check("magnet radial clearance >= 0.1 mm/side (R1.4)",
+          (P.MAG_DIA - P.MAGNET_D) / 2 >= P.CLEAR_MIN,
+          f"{(P.MAG_DIA - P.MAGNET_D) / 2:.2f} mm")
+    check("magnet depth clearance >= 0.1 mm",
+          P.MAG_DEPTH - P.MAGNET_H >= P.CLEAR_MIN,
+          f"{P.MAG_DEPTH - P.MAGNET_H:.2f} mm")
+    check("magnet pocket leaves >=0.6 mm of base above/below (R1.1)",
+          (P.BASE_H - P.MAG_DIA) / 2 >= 0.6, f"{(P.BASE_H - P.MAG_DIA) / 2:.2f} mm")
+    check("corner inner magnet pocket is open",
+          pocket_open(parts["wall_corner"], [-19.0, 6.35, P.MAG_Z], [-1, 0, 0],
+                      P.MAG_DEPTH - 0.4))
+    check("floor +X magnet pocket is open",
+          pocket_open(fp, [P.TILE / 2 - 0.05, 0, P.MAG_Z], [-1, 0, 0], P.MAG_DEPTH - 0.4))
+    check("floor +Y magnet pocket is open",
+          pocket_open(fp, [0, P.TILE / 2 - 0.05, P.MAG_Z], [0, -1, 0], P.MAG_DEPTH - 0.4))
+    check("floor +X magnet pocket is blind",
+          solid_at(fp, [P.TILE / 2 - P.MAG_DEPTH - 0.8, 0, P.MAG_Z]))
+    w0 = parts["wall_straight"]
+    check("wall end magnet pocket is open",
+          pocket_open(w0, [P.TILE / 2 - 0.05, 0, P.MAG_Z], [-1, 0, 0], P.MAG_DEPTH - 0.4))
+    check("wall side magnet pocket is open",
+          pocket_open(w0, [0, P.WALL_T / 2 - 0.05, P.MAG_Z], [0, -1, 0], P.MAG_DEPTH - 0.4))
+
+    # -- wall envelope ------------------------------------------------------
+    w = parts["wall_straight"]
+    check("wall thickness is 12.7",
+          abs(w.extents[1] - P.WALL_T) < 0.02, f"{w.extents[1]:.2f}")
+    check("wall height is 31.4",
+          abs(w.bounds[1][2] - P.WALL_TOTAL) < 0.02, f"{w.bounds[1][2]:.2f}")
+
+    # -- doorway: actually open through the wall, jambs solid ---------------
+    dj = parts["door_jamb"]
+    check("door opening pierces the wall",
+          pocket_open(dj, [0, -P.WALL_T, P.DOOR_SPRING + 2], [0, 1, 0], 2 * P.WALL_T))
+    check("door jamb is solid outside the opening",
+          solid_at(dj, [P.DOOR_W / 2 + 5, 0, P.DOOR_SPRING + 2]))
+    leaf = parts["door_leaf"]
+    body_h = (P.DOOR_SPRING - P.DOOR_CUT_BOTTOM) + (P.DOOR_W / 2 - P.CLEAR)
+    opening_h = P.DOOR_APEX - P.DOOR_CUT_BOTTOM
+    check("door leaf body fits inside the opening",
+          leaf.extents[0] <= P.DOOR_W - 2 * P.CLEAR + 0.02 and body_h <= opening_h + 0.02,
+          f"{leaf.extents[0]:.1f} x {body_h:.1f} body")
+    check("door leaf has the grab tab above the wall",
+          leaf.extents[1] >= P.DOOR_TAB_TOP - P.DOOR_CUT_BOTTOM - 0.1,
+          f"top {leaf.extents[1]:.1f} mm")
+    # the slot must be open upward all the way for the DM to lift the leaf out
+    check("door slot is open to the top (leaf removable)",
+          pocket_open(dj, [0, 0, P.DOOR_SPRING], [0, 0, 1],
+                      P.WALL_TOTAL - P.DOOR_SPRING + 3))
+    check("door shoulder channel is open (leaf path clears the arch plates)",
+          pocket_open(dj, [10, 0, 30], [0, 0, 1], 3))
+    check("door arch plate is solid at the shoulder",
+          solid_at(dj, [10, P.WALL_T / 2 - 2, 30]))
+    check("slip clearance policy >= 0.1 mm/side", P.CLEAR >= P.CLEAR_MIN,
+          f"{P.CLEAR} mm")
+    check("door channel clears the decorated leaf with slip",
+          P.DOOR_CHANNEL - (P.DOOR_LEAF_T + P.DOOR_LEAF_DECOR) >= 2 * P.CLEAR_MIN,
+          f"{P.DOOR_CHANNEL:.1f} mm slot")
+    check("door gable side slip >= 0.1 mm",
+          P.CLEAR / np.sqrt(2) >= P.CLEAR_MIN, f"{P.CLEAR / np.sqrt(2):.2f} mm")
+    check("vault wheel radial slip >= 0.1 mm", P.VAULT_CLEAR >= P.CLEAR_MIN,
+          f"{P.VAULT_CLEAR} mm")
+    # single-width door
+    sj = parts["door_single_jamb"]
+    sl = parts["door_single_leaf"]
+    dc = -P.DOOR_SINGLE_LEN / 2
+    check("single door opening pierces the wall",
+          pocket_open(sj, [dc, -P.WALL_T, 14], [0, 1, 0], 2 * P.WALL_T))
+    check("single door slot is open to the top",
+          pocket_open(sj, [dc, 0, P.DOOR_APEX - P.DOOR_SINGLE_W / 2], [0, 0, 1],
+                      P.WALL_TOTAL - (P.DOOR_APEX - P.DOOR_SINGLE_W / 2) + 3))
+    check("single door has a floor magnet in the solid pier",
+          pocket_open(sj, [0, P.WALL_T / 2 - 0.05, P.MAG_Z], [0, -1, 0],
+                      P.MAG_DEPTH - 0.4))
+    check("single leaf fits the opening",
+          sl.extents[0] <= P.DOOR_SINGLE_W - 2 * P.CLEAR + 0.02,
+          f"{sl.extents[0]:.1f} mm")
+    check("single door channel clears the decorated leaf",
+          P.DOOR_CHANNEL - (P.DOOR_LEAF_T + P.DOOR_LEAF_DECOR) >= 2 * P.CLEAR_MIN)
+
+    # -- corner footprint ---------------------------------------------------
+    c = parts["wall_corner"]
+    check("corner wraps a 2x2 tile (63.5 body, 50.8 clear opening)",
+          np.allclose(c.extents[:2], [P.TILE + P.WALL_T] * 2, atol=0.02)
+          and pocket_open(c, [-19.0, 6.35, P.MAG_Z], [1, 0, 0], 50.0),
+          f"{c.extents[:2]}")
+
+    # -- dais ---------------------------------------------------------------
+    d = parts["dais"]
+    check("dais is 50.8 x 50.8 x 12.7",
+          np.allclose(d.extents[:2], [P.TILE, P.TILE], atol=0.02)
+          and abs(d.extents[2] - P.DAIS_H) < 0.02, f"{d.extents}")
+    check("dais token recess is open from the top",
+          pocket_open(d, [0, 0, P.DAIS_H - 0.4], [0, 0, 1], 0.6))
+    check("dais recess floor is solid",
+          solid_at(d, [0, 0, P.DAIS_H - P.DAIS_RECESS_D - 0.7]))
+
+    # -- round vault door ---------------------------------------------------
+    vf = parts["vault_frame"]
+    check("vault bore pierces the frame",
+          pocket_open(vf, [0, -P.WALL_T, P.VAULT_Z], [0, 1, 0], 2 * P.WALL_T))
+    check("vault back lip is solid (retains the wheel)",
+          solid_at(vf, [(P.VAULT_LIP + P.VAULT_BORE) / 4, -5.0, P.VAULT_Z]))
+    check("vault frame is solid outside the bore",
+          solid_at(vf, [P.VAULT_BORE / 2 + 3, 0, P.VAULT_Z]))
+    w = parts["vault_wheel"]
+    check("wheel diameter fits the bore with running clearance",
+          abs(w.extents[0] - (P.VAULT_BORE - 2 * P.VAULT_CLEAR)) < 0.05,
+          f"{w.extents[0]:.2f} mm")
+
+    # -- new tiles ----------------------------------------------------------
+    fm = parts["floor_mosaic"]
+    check("mosaic floor keeps the 2x2 footprint",
+          np.allclose(fm.extents[:2], [P.TILE, P.TILE], atol=0.02), f"{fm.extents[:2]}")
+    fg = parts["floor_grate"]
+    check("grate has a bar", solid_at(fg, [0, 0, 4.2]))
+    check("grate is open between bars", not solid_at(fg, [2.25, 2.25, 5.0]))
+    wa = parts["wall_arch"]
+    check("arch passage pierces the wall",
+          pocket_open(wa, [0, -P.WALL_T, 8], [0, 1, 0], 2 * P.WALL_T))
+    check("arch keeps a lintel", solid_at(wa, [0, 0, 28]))
+    wp = parts["wall_pilaster"]
+    check("pilaster half-column projects from the wall",
+          wp.extents[1] > P.WALL_T + 2, f"{wp.extents[1]:.1f}")
+    ss = parts["stairs_spiral"]
+    check("spiral stair reaches one storey",
+          abs(ss.extents[2] - (P.BASE_H + P.STAIR_H)) < 0.02, f"{ss.extents[2]:.1f}")
+    sar = parts["sarcophagus"]
+    check("sarcophagus fits a tile", max(sar.extents[:2]) <= P.TILE + 0.01,
+          f"{sar.extents[:2]}")
+
+    # -- material / feature pieces -----------------------------------------
+    for name in ("wall_rubble", "wall_wood", "wall_steel", "wall_art",
+                 "wall_window", "wall_mossy"):
+        m = parts[name]
+        check(f"{name} is a 2in wall", m.extents[1] >= P.WALL_T - 0.1, f"Y {m.extents[1]:.1f}")
+    check("window pierces the wall",
+          pocket_open(parts["wall_window"], [0, -P.WALL_T, 14], [0, 1, 0], 2 * P.WALL_T))
+    check("mossy wall has a broken top",
+          parts["wall_mossy"].extents[2] < P.WALL_TOTAL - 0.5,
+          f"{parts['wall_mossy'].extents[2]:.1f}")
+    for name in ("floor_large", "floor_rock", "floor_carpet"):
+        m = parts[name]
+        check(f"{name} is 2x2",
+              np.allclose(m.extents[:2], [P.TILE, P.TILE], atol=0.02), f"{m.extents[:2]}")
+    check("table fits inside a tile",
+          max(parts["table"].extents[:2]) <= P.TILE + 0.01)
+    fp = parts["fireplace"]
+    check("fireplace firebox is open",
+          pocket_open(fp, [0, 9, 10], [0, -1, 0], 6.0))
+    check("fireplace has a projecting mantel", fp.extents[1] >= 18, f"{fp.extents[1]:.1f}")
+
+    # -- catacomb walls -----------------------------------------------------
+    wn = parts["wall_niche"]
+    check("ossuary niche is open from the room face",
+          pocket_open(wn, [-13, 7.0, 15], [0, -1, 0], 4.0))
+    check("ossuary niche is backed by solid wall",
+          solid_at(wn, [-13, 1.0, 15]))
+    wc = parts["wall_crypt"]
+    check("tomb niche is open from the room face",
+          pocket_open(wc, [0, 7.0, 15], [0, -1, 0], 4.0))
+    check("tomb niche is backed by solid wall",
+          solid_at(wc, [0, 1.0, 15]))
+    check("tomb sarcophagus lid sits in the niche",
+          solid_at(wc, [0, 4.0, 7.5]))
+
+    # -- new props ----------------------------------------------------------
+    for name in ("cupboard", "statue", "gold_pile"):
+        m = parts[name]
+        check(f"{name} fits inside a tile", max(m.extents[:2]) <= P.TILE + 0.01,
+              f"{m.extents[:2]}")
+    check("cupboard is open at the front",
+          pocket_open(parts["cupboard"], [0, 8, 15], [0, -1, 0], 6.0))
+
+    # -- filler walls -------------------------------------------------------
+    wl = parts["wall_long"]
+    check("3in wall is 76.2 x 12.7",
+          abs(wl.extents[0] - 3 * P.GRID) < 0.02 and abs(wl.extents[1] - P.WALL_T) < 0.02,
+          f"{wl.extents[:2]}")
+    wt = parts["wall_tiny"]
+    check("1in base wall is 25.4 x 12.7",
+          abs(wt.extents[0] - P.GRID) < 0.02 and abs(wt.extents[1] - P.WALL_T) < 0.02,
+          f"{wt.extents[:2]}")
+
+    # -- props --------------------------------------------------------------
+    for name in ("chest", "barrel", "brazier", "treasure"):
+        m = parts[name]
+        check(f"{name} fits inside a tile", max(m.extents[:2]) <= P.TILE + 0.01,
+              f"{m.extents[:2]}")
+    fr = parts["frieze"]
+    check("frieze fits the wall recess",
+          fr.extents[0] <= P.FRIEZE_X - 0.1
+          and fr.extents[1] <= (P.FRIEZE_Z1 - P.FRIEZE_Z0) - 0.1,
+          f"{fr.extents[:2]}")
+    check("frieze slips into the recess with clearance",
+          (P.FRIEZE_X - fr.extents[0]) / 2 >= P.CLEAR_MIN
+          and ((P.FRIEZE_Z1 - P.FRIEZE_Z0) - fr.extents[1]) / 2 >= P.CLEAR_MIN,
+          f"{(P.FRIEZE_X - fr.extents[0]) / 2:.2f} mm")
+
+    # -- nature floor tiles (standard 2x2, periodic patterns) --------------
+    for name, min_top in (("floor_dirt", P.BASE_H + 0.8),
+                          ("floor_moss", P.BASE_H + 0.6),
+                          ("floor_leaf", P.BASE_H + 0.4),
+                          ("floor_gravel", P.BASE_H + 0.5)):
+        m = parts[name]
+        check(f"{name} keeps the 2x2 footprint",
+              np.allclose(m.extents[:2], [P.TILE, P.TILE], atol=0.02),
+              f"{m.extents[:2]}")
+        check(f"{name} has raised pattern relief", m.bounds[1][2] >= min_top,
+              f"top {m.bounds[1][2]:.2f}")
+        check(f"{name} +X magnet pocket is open",
+              pocket_open(m, [P.TILE / 2 - 0.05, 0, P.MAG_Z], [-1, 0, 0],
+                          P.MAG_DEPTH - 0.4))
+        check(f"{name} +Y magnet pocket is open",
+              pocket_open(m, [0, P.TILE / 2 - 0.05, P.MAG_Z], [0, -1, 0],
+                          P.MAG_DEPTH - 0.4))
+
+    gt = parts["grass_tuft"]
+    check("grass tuft is 6-10 mm tall", 6.0 <= gt.extents[2] <= 10.0,
+          f"{gt.extents[2]:.2f}")
+    check("grass tuft socket is open from the bed",
+          pocket_open(gt, [0, 0, 0.05], [0, 0, 1], P.TUFT_SOCKET_DEPTH - 0.2))
+    check("grass tuft socket leaves >=0.8 mm wall",
+          P.TUFT_BASE_R - P.TUFT_SOCKET_D / 2 >= 0.8,
+          f"{P.TUFT_BASE_R - P.TUFT_SOCKET_D / 2:.2f}")
+
+    bu = parts["bush"]
+    check("bush fits a tile", max(bu.extents[:2]) <= P.TILE + 0.01, f"{bu.extents[:2]}")
+    check("bush is 12-25 mm tall", 12.0 <= bu.extents[2] <= 25.0, f"{bu.extents[2]:.2f}")
+    check("bush has a flat bed", abs(bu.bounds[0][2]) < 1e-3, f"z0 {bu.bounds[0][2]:.3f}")
+
+    lg = parts["log"]
+    check("log fits a tile", max(lg.extents[:2]) <= P.TILE + 0.01, f"{lg.extents[:2]}")
+    check("log has a flat bed", abs(lg.bounds[0][2]) < 1e-3, f"z0 {lg.bounds[0][2]:.3f}")
+    check("log is 30-45 mm long", 30.0 <= lg.extents[0] <= 45.0, f"{lg.extents[0]:.1f}")
+
+    tt = parts["tree_trunk"]
+    tc = parts["tree_canopy"]
+    check("tree trunk fits a tile", max(tt.extents[:2]) <= P.TILE + 0.01,
+          f"{tt.extents[:2]}")
+    check("tree canopy fits a tile", max(tc.extents[:2]) <= P.TILE + 0.01,
+          f"{tc.extents[:2]}")
+    check("tree peg/socket clearance >= 0.1 mm/side",
+          (P.TREE_SOCKET_D - P.TREE_PEG_D) / 2 >= P.CLEAR_MIN,
+          f"{(P.TREE_SOCKET_D - P.TREE_PEG_D) / 2:.2f} mm")
+    check("tree canopy socket is open from the bed",
+          pocket_open(tc, [0, 0, 0.05], [0, 0, 1], P.TREE_SOCKET_DEPTH - 0.2))
+    check("tree trunk peg is solid at the top",
+          solid_at(tt, [0, 0, P.TREE_TRUNK_H + 2.0]))
+    check("tree assembled height is 55-80 mm",
+          55.0 <= P.TREE_TRUNK_H + P.TREE_CANOPY_H <= 80.0,
+          f"{P.TREE_TRUNK_H + P.TREE_CANOPY_H:.1f}")
+
+    dt = parts["floor_dirt"]
+    check("dirt tile has a tuft peg",
+          solid_at(dt, [P.DIRT_PEGS[0][0], P.DIRT_PEGS[0][1], P.BASE_H + 0.5]))
+
+    # -- spec conformance: bed footprint + height ---------------------------
+    check("spec constants: 25.4 grid / 50.8 tile / 6 base / 12.7 wall",
+          abs(P.GRID - 25.4) < 1e-6 and abs(P.TILE - 50.8) < 1e-6
+          and abs(P.BASE_H - 6.0) < 1e-6 and abs(P.WALL_T - 12.7) < 1e-6)
+    FLOOR_NAMES = ("floor_plain", "floor_cracked", "floor_mosaic", "floor_grate",
+                   "floor_large", "floor_rock", "floor_carpet", "floor_dirt",
+                   "floor_moss", "floor_leaf", "floor_gravel")
+    for name in FLOOR_NAMES:
+        lo, hi = bed_box(parts[name])
+        check(f"{name} bed footprint is 50.8 x 50.8",
+              abs((hi[0] - lo[0]) - P.TILE) <= 0.1
+              and abs((hi[1] - lo[1]) - P.TILE) <= 0.1
+              and abs(lo[2]) < 1e-3, f"{hi[0]-lo[0]:.1f}x{hi[1]-lo[1]:.1f}")
+    WALL_SPEC = {
+        "wall_straight": (P.TILE, P.WALL_T),
+        "wall_long": (3 * P.GRID, P.WALL_T),
+        "wall_tiny": (P.GRID, P.WALL_T),
+        "wall_corner": (P.TILE + P.WALL_T, P.TILE + P.WALL_T),
+        "wall_niche": (P.TILE, P.WALL_T),
+        "wall_crypt": (P.TILE, P.WALL_T),
+        "wall_arch": (P.TILE, P.WALL_T),
+        "wall_pilaster": (P.TILE, P.WALL_T),
+        "wall_rubble": (P.TILE, P.WALL_T),
+        "wall_wood": (P.TILE, P.WALL_T),
+        "wall_steel": (P.TILE, P.WALL_T),
+        "wall_art": (P.TILE, P.WALL_T),
+        "wall_window": (P.TILE, P.WALL_T),
+        "wall_mossy": (P.TILE, P.WALL_T),
+        "door_jamb": (P.TILE, P.WALL_T),
+        "door_single_jamb": (P.TILE, P.WALL_T),
+        "vault_frame": (P.TILE, P.WALL_T),
+        "fireplace": (P.TILE, 16.0),
+    }
+    for name, (ex, ey) in WALL_SPEC.items():
+        m = parts[name]
+        lo, hi = bed_box(m)
+        check(f"{name} bed footprint is {ex:.1f} x {ey:.1f}",
+              abs((hi[0] - lo[0]) - ex) <= 0.15
+              and abs((hi[1] - lo[1]) - ey) <= 0.15
+              and abs(lo[2]) < 1e-3, f"{hi[0]-lo[0]:.1f}x{hi[1]-lo[1]:.1f}")
+        if name != "wall_mossy":
+            check(f"{name} height is 31.4",
+                  abs(m.bounds[1][2] - P.WALL_TOTAL) < 0.15,
+                  f"{m.bounds[1][2]:.1f}")
+
+    # -- stair --------------------------------------------------------------
+    s = parts["stair"]
+    check("stair is 50.8 x 50.8 x 31.4",
+          np.allclose(s.extents[:2], [P.TILE, P.TILE], atol=0.02)
+          and abs(s.extents[2] - (P.BASE_H + P.STAIR_H)) < 0.02, f"{s.extents}")
+    check("stair high end reaches the top step",
+          solid_at(s, [P.TILE / 2 - 2, 0, P.BASE_H + P.STAIR_H - 0.5]))
+    check("stair low end is open above the first step",
+          pocket_open(s, [-P.TILE / 2 + 2, 0, P.BASE_H + P.STAIR_H - 0.5], [0, 0, 1], 1.5))
+
+    # -- derived material bridge (R8.1) ------------------------------------
+    try:
+        mp = webpath("materials.json")
+        derived = (os.path.exists(mp)
+                   and json.load(open(mp, encoding="utf-8")) == materials.viewer_json())
+        check("web/materials.json is derived from src/materials.py (R8.1)",
+              derived, os.path.relpath(mp, os.path.dirname(os.path.dirname(mp))))
+    except Exception as exc:
+        check("web/materials.json is derived from src/materials.py (R8.1)",
+              False, str(exc))
+
+    if bases is not None:
+        _check_bases(bases)
+
+    finish()
