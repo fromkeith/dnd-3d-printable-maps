@@ -8,7 +8,7 @@ functional opening.
 
 Source of truth:
 
-- `src/bases.py` — the 12 base builders.
+- `src/bases.py` — the 16 base builders.
 - `src/params.py` — every dimension/clearance (one surface, R8.2).
 - `src/geo.py` — shared primitives the bases use (`wall_body`, `magnet_cutters`,
   `box`, `cyl`, `frustum`, `prism_xz`, `cyl_axis`, boolean wrappers).
@@ -17,7 +17,7 @@ Source of truth:
 - `web/bases.glb` — live base catalog. `stl/bases/*.stl` — one STL per base.
 - `src/materials.py` — the `base_primitive` family gives bases a neutral grey.
 
-## The 12 bases
+## The 16 bases
 
 | base | bed footprint | height | connectors / openings |
 |---|---|---|---|
@@ -33,6 +33,32 @@ Source of truth:
 | `base_fireplace` | 50.8 × 16.0 | 31.4 | gabled firebox + mantel; end magnets only |
 | `base_dais` | 50.8 × 50.8 | 12.7 | no magnets (rests on a floor tile) |
 | `base_stair` | 50.8 × 50.8 | 31.4 | no magnets (rests on a floor tile) |
+| `base_platform` | 50.8 × 50.8 | 12.7 | interior platform: 4 edge magnets |
+| `base_platform_edge` | 50.8 × 50.8 | 12.7 | 4 edge magnets (outer edge included) |
+| `base_platform_corner_square` | 50.8 × 50.8 | 12.7 | 4 edge magnets; square outer corner |
+| `base_platform_corner_round` | 50.8 × 50.8 | 12.7 | 4 edge magnets; filleted outer corner, R=25.4 |
+
+### Raised platform set
+
+The four `base_platform*` pieces are a **raised floor replacement**: same 50.8 mm
+footprint and magnet z=3 as `base_floor`, but a **12.7 mm top** (the same one-half-inch
+rise as `base_dais`). Build any N×M platform by mixing interior, edge and corner
+tiles:
+
+- interior `(N−2)(M−2)`, straight edges `2(N−2)+2(M−2)`, and four corners;
+- use `base_platform_corner_square` for square corners, or
+  `base_platform_corner_round` for round corners;
+- **every tile carries four edge magnets**, including the outer edges, so the
+  platform can butt and magnet to base floors/walls and to other platform tiles.
+
+**Round corners use a fixed 25.4 mm outer-corner fillet.** The fillet leaves the
+two outer sides straight, so the round-corner tile keeps the same four magnetic
+edges as every other platform tile. A **2×2 round** platform is a rounded square
+(squircle), not a mathematically perfect circle; a **3×3 round** platform keeps
+the same corner radius. That is deliberate: the round option should read as a
+circle, not be a perfect circle at every size. The **square** option works at any
+size. The practical minimum for a round platform is 2×2 (four corners); a 1×2/1×N
+strip cannot have four distinct corners.
 
 Spec constants: 25.4 mm grid, 50.8 mm 2×2 tile, 6 mm base, 12.7 mm wall,
 31.4 mm wall height. Magnets: nominal 4.0 × 3.0 mm, bore Ø4.4 × 3.3 mm (0.2 mm/side
@@ -134,6 +160,14 @@ $env:TEMP="C:\code\dnd-map\tmp"; $env:TMP="C:\code\dnd-map\tmp"
 $env:PLAYWRIGHT_BROWSERS_PATH="C:\code\dnd-map\.cache\ms-playwright"
 .venv\Scripts\python.exe src\build.py
 .venv\Scripts\python.exe src\assembly_check.py web\bases.glb --clearance 0.2
-# serve, then: .venv\Scripts\python.exe src\shoot.py bases.glb bases
-# viewer: http://localhost:8177/viewer_glb.html?m=bases.glb
+.venv\Scripts\python.exe src\assembly_check.py web\platform.glb --clearance 0
+# serve, then:
+.venv\Scripts\python.exe src\shoot.py bases.glb bases
+.venv\Scripts\python.exe src\shoot.py platform.glb platform
+# viewer: http://localhost:8177/?m=bases.glb  (and ?m=platform.glb)
 ```
+
+`web/platform.glb` is the assembly demo: a 2×2 round (squircle), a 3×3 round
+(squircle), and a 2×2 square platform. `verify_nature.py platform.glb
+platform_demo --shoot` writes the blind kit; the blind guess is recorded in
+`tmp/verify/platform_demo/blind/blind_verdict.md`.

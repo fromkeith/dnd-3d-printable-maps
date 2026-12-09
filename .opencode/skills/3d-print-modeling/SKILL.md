@@ -497,6 +497,12 @@ its `web/viewer_glb.html` + the sidecar writer in `src/build.py`):
   audits from `references/assembly-verification.md`. "Watertight and looks right from six
   angles" has shipped unassemblable parts to plastic more than once; the gate is what
   catches lugs bigger than notches, sealed pockets, and freewheeling bores.
+- **Blind-read representational forms** (props, organic models, product forms): a fresh
+  sub-agent gets only **neutral renders** + a one-line context ("a 3D-printable D&D
+  tile", "a product render") and must **guess the object and its purpose before
+  scoring**. Never give it the spec, goals, part/material names, or your rationale;
+  preview colour is not a cue. A wrong guess is a form-communication defect — fix the
+  form, don't reveal the answer. See `references/shape-communication.md` (R1.13/R7.14).
 - **On a mature assembly, run the gates in their pipeline ORDER** (`make all`): gate
   self-tests → build → invariants → joint contracts → wallcheck → static interference →
   pose sweeps (overlap AND minimum running gap — boolean sweeps are blind to thin rubs;
@@ -652,8 +658,14 @@ copy drifts from the skill copy, the skill copy wins, sync it.
 - **`references/design-rules-checklist.md`**, the numbered cross-project hard-rule floor
   (R1-R8, incl. R1.9 slicer-style cut+connectors, R2.4 seat-kiss/body dig, R2.7
   running-gap, R2.8 derived envelopes, R3.6 pad≠clamp, R3.7 joint contracts, R5.6
-  strength util, R6.3–6.4 OEM/bought mesh, R7.6 freeze/pose, R7.8 slice gate, R8
-  no-hand-maintained-artifacts) seeded into each repo as `docs/DESIGN-RULES.md`.
+  strength util, R6.3–6.4 OEM/bought mesh, R7.6 freeze/pose, R7.8 slice gate,
+  R1.13 shape communication, R7.14 blind read, R8 no-hand-maintained-artifacts) seeded
+  into each repo as `docs/DESIGN-RULES.md`.
+- **`references/shape-communication.md`**, the **blind-read loop** for representational
+  forms: purpose affordance in the silhouette, arrangement/proportion cues, colour is
+  not a cue, read != print, the minimal blind prompt, and a reusable 10-variant lab
+  pattern. Read before making a prop, organic model, or any shape that must read as
+  something.
 - **`references/slicer-style-cut.md`**, Prusa/Bambu/Orca **Cut + connectors** playbook
   for agents: plug/dowel/snap/dovetail, circle/hex/square, multi-axis sequential cuts,
   sizing/tolerance, boolean algorithm, when to cut vs structural split. Do the cut in

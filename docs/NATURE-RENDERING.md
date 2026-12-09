@@ -579,7 +579,7 @@ bush), not missing pipeline stages.
 | 3 organic remesh | done | `scikit-image` marching cubes + metaballs + Taubin + displacement |
 | 4 self-verification | done | `src/verify_nature.py`, rubric, coaching, reports, ledger |
 | 5 beauty | done | Surface-detail toggle + `SHOOT_BEAUTY=1` |
-| 6 hybrid finish | done | tree peg/socket, tuft peg/socket, 1.2 mm flock pits, `docs/NATURE-KIT.md` |
+| 6 hybrid finish | done | tree peg/socket, tuft blind socket, flat tile borders, embedded dirt stones, `docs/NATURE-KIT.md` |
 
 ### Phase 0 — make the loop truthful (highest ROI)
 
@@ -629,7 +629,7 @@ bush), not missing pipeline stages.
 **Status (implemented):**
 
 - `src/materials.py` is the single source of truth for families (mossy_stone,
-  tree_trunk, floor_moss, floor_leaf, moss, gold, metal, mossy_log, wood, cloth,
+  tree_trunk, floor_moss, floor_maple, moss, gold, metal, mossy_log, wood, cloth,
   floor_gravel, dirt, stone), roughness/metalness, variation, dirt gradient,
   upward moss tint, and the `raise_z` height mask that tints raised floor relief
   (moss cushions, leaves, pebbles) without recolouring the flat stone/soil.
@@ -652,9 +652,9 @@ Start with the smallest set that exercises every problem:
 
 | Builder | Output | Key params |
 |---|---|---|
-| `floor_dirt` | standard 2x2 dirt tile | heightfield, clods, ruts, cracks, flock pits, pegs |
+| `floor_dirt` | standard 2x2 loose-soil tile | heightfield, clods, crumbs, embedded stones, flat border |
 | `floor_moss` | standard 2x2 mossy flagstone tile | cushion count/radius, joint rows |
-| `floor_leaf` | standard 2x2 leaf-litter slab tile | leaf count/radius, thickness |
+| `floor_maple` | standard 2x2 whole-leaf maple carpet | leaf count/radius, mat height, thickness |
 | `floor_gravel` | standard 2x2 soil + pebble tile | pebble count/radius, heightfield |
 | `grass_tuft` | 8 flat-blade clump + root plug | blades, height, lean, thickness |
 | `bush` | lobe-union mass + displacement | lobes, squash, displacement |
@@ -666,7 +666,7 @@ builder gets a `seed`; every generated variant is checked by `checks.py`. The fo
 floor tiles are the standard 50.8 mm grid pieces; the five 3D pieces are props.
 
 **Status (implemented):** `src/nature.py` builds four **standard floor tiles**
-(`floor_dirt`, `floor_moss`, `floor_leaf`, `floor_gravel`) plus five props
+(`floor_dirt`, `floor_moss`, `floor_maple`, `floor_gravel`) plus five props
 (`grass_tuft`, `bush`, `log`, `tree_trunk`, `tree_canopy`). The old flat
 `moss_patch`, `leaf_litter` and `pebbles` patches were removed: those patterns now
 live on the tiles. `build.py` exports the floor STLs to `stl/floor/`, the props to
@@ -675,11 +675,13 @@ live on the tiles. `build.py` exports the floor STLs to `stl/floor/`, the props 
 tile-only scenes pass `assembly_check.py --clearance 0` with no whitelist.
 
 Patterns are periodic by construction: the dirt/gravel heightfields use
-integer-frequency waves and wrapped features; the moss cushions, leaves and
-pebbles are duplicated across tile edges. The dirt tile is not a coloured flat
-plate: it has a periodic heightfield (clods, ruts, cracks), separate clods,
-1.2 mm flock pits and tuft pegs. The moss/leaf/gravel tiles use raised geometry,
-with a height mask only tinting the raised relief.
+integer-frequency waves and wrapped features; the moss cushions, maple leaves
+and pebbles are duplicated across tile edges. The dirt tile is not a coloured flat
+plate: it has a periodic heightfield, separate clods/crumbs, embedded faceted
+stones and a flat 1.5 mm border. It has no tuft pegs, pads or flock pits; the tuft
+is a glue-in prop. The moss/maple/gravel tiles use raised geometry, with a height
+mask only tinting the raised relief. All four floor tiles have a flat border so
+neighbours butt cleanly.
 
 Verifier results after the tile rework:
 
@@ -687,9 +689,9 @@ Verifier results after the tile rework:
 |---|---|---|---|
 | `nature_tiles` (3x3 mixed) | accept | 0.80 | patterns read; mixed rotations avoid a boring repeat |
 | `nature_repeat` (2x2 blocks) | accept | 0.80 | same-tile blocks; seam test |
-| `floor_dirt_00` | accept | 0.70 | clods/cracks/pits/pegs; square silhouette expected |
+| `floor_dirt_00` | accept | 0.70 | clods/crumbs/embedded stones/border; square silhouette expected |
 | `floor_moss_01` | accept | 0.80 | dense moss cushions in joints and on stone |
-| `floor_leaf_02` | accept | 0.70 | dense raised leaf field |
+| `floor_maple_02` | accept | 0.80 | whole-tile maple leaf carpet; blind read: maple-like leaf-litter tile (9/12) |
 | `floor_gravel_10` | accept | 0.70 | soil heightfield + embedded pebbles |
 | `tree_trunk` | accept | 1.00 | branches + bark grooves + peg |
 | `grass_tuft` | accept | 0.80 | flat blades + root plug + socket |
@@ -701,6 +703,15 @@ A single floor tile is a square, so its isolated silhouette score is low by
 design; the repeat field and the macro are the acceptance for tiles. The prop
 scores are unchanged from the earlier prop-scene runs. Repeated tiles are
 targeted by node name (`floor_dirt_00`, `floor_moss_01`, ...).
+
+**Blind verifier (required):** after the rework, a fresh sub-agent received only
+the neutral HUD-free images. The maple tile was read as a **maple-like fallen-leaf /
+leaf-litter floor tile** (object and purpose correct; 9/12), and the dirt tile as a
+**rough natural ground floor tile with embedded stones** (10/12). The guesses, fixes
+and interrogation are recorded in
+`tmp/verify/t_maple/blind/blind_verdict.md` and
+`tmp/verify/t_dirt/blind/blind_verdict.md`. The blind feedback drove the leaf
+density/thickness and the stone/border pass.
 
 ### Phase 3 — organic remesh pipeline
 
@@ -777,8 +788,9 @@ the shipped Phase 5 result.
 ### Phase 6 — hybrid physical finish
 
 Design the print to accept real scenery:
-- 1–2 mm recessed flock pits on dirt tiles.
-- 1–2 mm peg holes / sockets for removable trees and tufts.
+- No flock pits in v1; `floor_dirt` is a clean soil floor with embedded stones.
+  Static grass is optional scatter glued into shallow hollows.
+- Tree peg/socket; tuft blind socket (glue-in, or a separate planter with a peg).
 - Rough, matte patches for pigment wash; smooth stone for drybrush.
 - A small hole pattern under moss areas is not needed; moss is better as relief.
 
@@ -787,14 +799,15 @@ print time than trying to resolve every blade in FDM.
 
 **Status (implemented):**
 
-- `floor_dirt` has 1.2 mm-deep flock pits and three Ø2.4 × 1.0 mm tuft pegs.
-- `grass_tuft` has a Ø2.6 × 1.2 mm blind socket (0.1 mm/side clearance) so it is
-  removable from a peg.
+- `floor_dirt` is loose soil with clods/crumbs, embedded faceted stones and a flat
+  1.5 mm border. It has no pegs, pads or flock pits; the tuft is a glue-in prop.
+- `grass_tuft` has a Ø2.6 × 1.2 mm blind socket (glue-in, or on a separate
+  planter with a 2.4 mm peg).
 - `tree_trunk` has a Ø3.0 × 5.0 mm top peg; `tree_canopy` has a Ø3.4 × 5.2 mm
   blind socket (0.2 mm/side clearance) and rests on the trunk top.
-- `checks.py` gates the socket openness, peg solidity, clearance, flat beds, and
-  tile footprints. `docs/NATURE-KIT.md` covers print orientation, painting,
-  flocking, and assembly.
+- `checks.py` gates socket openness, clearance, flat beds, magnet pockets, the
+  1.5 mm border and tile footprints. `docs/NATURE-KIT.md` covers print
+  orientation, painting, flocking, and assembly.
 
 ---
 

@@ -5,6 +5,10 @@ This is the operational version of the research in `docs/NATURE-RENDERING.md`
 critique prompt is the judgement half. Keep them separate. Full CLI/metric/report
 reference: `docs/VERIFY-NATURE.md`.
 
+For **representational/prop shapes** (teapot, tree, vine, chair, lamp, door, arch, ...),
+the form-communication rules, printability patterns and the shape lab are in
+**`docs/SHAPE-GUIDE.md`**. The blind-read protocol below is the same loop.
+
 ## One command
 
 ```powershell

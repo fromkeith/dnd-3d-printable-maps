@@ -4,7 +4,7 @@
 Phase 2/3 of docs/NATURE-RENDERING.md. Organic masses use a metaball/SDF field
 meshed with marching cubes, then smoothed and clipped to a flat bed. Everything is
 one watertight volume in print orientation; tree canopy/trunk use a peg + socket
-(Phase 6) and the dirt tile has flock pits + tuft pegs.
+(Phase 6); the floor tiles have flat borders and the dirt tile has embedded stones.
 
 Keep the triangle budget modest: field pitch is ~0.45 mm; smooth with Taubin, not
 subdivision. The verifier (`src/verify_nature.py`) is the acceptance loop.
@@ -16,7 +16,8 @@ import math
 import numpy as np
 import trimesh
 from scipy import ndimage
-from shapely.geometry import Polygon
+from shapely.geometry import Point, Polygon
+from shapely.ops import unary_union
 from trimesh.boolean import difference, intersection, union
 
 import geo
@@ -280,6 +281,15 @@ def _periodic_fbm(X, Y, T, seed, octaves=4):
     return out / max(total, 1e-9)
 
 
+def _periodic_value_noise(X, Y, T, n, seed):
+    """Irregular, tileable value noise sampled with wrapped grid lookup."""
+    rng = np.random.default_rng(seed)
+    g = rng.random((n, n)).astype(np.float32)
+    u = (X / T + 0.5) * n
+    v = (Y / T + 0.5) * n
+    return ndimage.map_coordinates(g, [u, v], order=1, mode="grid-wrap")
+
+
 def _wrap_copies(cx, cy, r, T):
     """Centres plus wrapped copies so a feature crossing an edge continues on the
     neighbouring tile."""
@@ -293,6 +303,13 @@ def _wrap_copies(cx, cy, r, T):
     if cy - r < -T / 2:
         dys.append(T)
     return [(cx + dx, cy + dy) for dx in dxs for dy in dys]
+
+
+def _jitter_grid(T, n, rng, jitter=0.35):
+    step = T / n
+    return [(-T / 2 + (i + 0.5) * step + rng.uniform(-jitter, jitter) * step,
+             -T / 2 + (j + 0.5) * step + rng.uniform(-jitter, jitter) * step)
+            for i in range(n) for j in range(n)]
 
 
 def _near_corner(cx, cy, T, margin=7.5):
@@ -309,11 +326,14 @@ def _largest_body(m):
     return max(parts, key=lambda b: abs(float(b.volume)))
 
 
-def _seg_dist(X, Y, x1, y1, x2, y2):
-    vx, vy = x2 - x1, y2 - y1
-    wx, wy = X - x1, Y - y1
-    t = np.clip((wx * vx + wy * vy) / max(vx * vx + vy * vy, 1e-9), 0.0, 1.0)
-    return np.hypot(wx - t * vx, wy - t * vy)
+def _tile_border(m, z, width=1.5):
+    """Flatten a clean border ring so the tile edge butts cleanly."""
+    T = P.TILE
+    outer = geo.box(-T / 2, T / 2, -T / 2, T / 2, z, 20.0)
+    inner = geo.box(-T / 2 + width, T / 2 - width,
+                    -T / 2 + width, T / 2 - width, z, 20.0)
+    cutter = difference([outer, inner], engine="manifold")
+    return difference([m, cutter], engine="manifold")
 
 
 def _heightfield_solid(xs, ys, top, bottom):
@@ -376,23 +396,19 @@ def _dirt_top(seed):
     for dy in (-T, 0.0, T):
         h -= P.DIRT_RUT_DEPTH * np.exp(-((Y - (yc + dy)) / P.DIRT_RUT_W) ** 2)
 
-    for _ in range(2):
-        pts = [(rng.uniform(-T / 2, T / 2), rng.uniform(-T / 2, T / 2))
-               for _ in range(3)]
-        for (x1, y1), (x2, y2) in zip(pts[:-1], pts[1:]):
-            for dx in (-T, 0.0, T):
-                for dy in (-T, 0.0, T):
-                    d = _seg_dist(X, Y, x1 + dx, y1 + dy, x2 + dx, y2 + dy)
-                    h -= P.DIRT_CRACK_DEPTH * np.exp(-(d / P.DIRT_CRACK_W) ** 2)
+    # irregular tileable value noise for loose-soil grain (not a sine plaid)
+    g1 = _periodic_value_noise(X, Y, T, 32, seed + 91)
+    g2 = _periodic_value_noise(X, Y, T, 64, seed + 92)
+    h += P.DIRT_GRAIN * (g1 - 0.5) * 2.0 + 0.10 * (g2 - 0.5) * 2.0
 
-    h = np.clip(h, 0.06, 1.60)
+    h = np.clip(h, 0.06, 1.00)
     return xs, xs, P.BASE_H + h
 
 
 # ------------------------------------------------------------------ dirt tile
 def floor_dirt(seed: int = 1) -> trimesh.Trimesh:
-    """Standard 2x2 dirt tile: periodic heightfield clods/ruts/cracks, flock pits
-    and three tuft pegs. The heightfield edges match, so the pattern repeats."""
+    """Standard 2x2 loose-soil tile: periodic heightfield, clods and crumbs.
+    No pegs, pads, flock pits or long crack cuts: a usable dirt floor."""
     T = P.TILE
     body = geo.box(-T / 2, T / 2, -T / 2, T / 2, 0.0, P.BASE_H)
     cuts = geo.magnet_cutters(T, T)
@@ -410,49 +426,45 @@ def floor_dirt(seed: int = 1) -> trimesh.Trimesh:
         cy = rng.uniform(-T / 2, T / 2)
         if _near_corner(cx, cy, T):
             continue
-        if min(math.hypot(cx - px, cy - py) for px, py in P.DIRT_PEGS) < 4.0:
-            continue
         sy = rng.uniform(0.80, 1.20)
-        sz = rng.uniform(0.35, 0.50)
+        sz = rng.uniform(0.30, 0.42)
         for wx, wy in _wrap_copies(cx, cy, r, T):
             s = trimesh.creation.icosphere(subdivisions=1, radius=r)
             s.apply_scale([1.0, sy, sz])
-            s.apply_translation([wx, wy, P.BASE_H + 0.15])
+            s.apply_translation([wx, wy, P.BASE_H + 0.12])
             clods.append(s)
-    body = union([body] + clods, engine="manifold")
 
-    cracks = []
-    for _ in range(P.DIRT_CRACK_CUTS):
-        pts = [(rng.uniform(-T / 2 + 2, T / 2 - 2),
-                rng.uniform(-T / 2 + 2, T / 2 - 2)) for _ in range(3)]
-        for (x1, y1), (x2, y2) in zip(pts[:-1], pts[1:]):
-            seg = math.hypot(x2 - x1, y2 - y1)
-            ang = math.atan2(y2 - y1, x2 - x1)
-            g = trimesh.creation.box(extents=[seg + 0.5, 0.8, 2.4])
-            g.apply_transform(trimesh.transformations.rotation_matrix(ang, [0, 0, 1]))
-            g.apply_translation([(x1 + x2) / 2, (y1 + y2) / 2, 6.4])
-            cracks.append(g)
-    body = difference([body, union(cracks, engine="manifold")], engine="manifold")
+    crumbs = []
+    n = max(3, int(round(P.DIRT_CRUMBS ** 0.5)))
+    for cx, cy in _jitter_grid(T, n, rng, jitter=0.42):
+        r = rng.uniform(*P.DIRT_CRUMB_R)
+        sy = rng.uniform(0.75, 1.25)
+        sz = rng.uniform(0.35, 0.55)
+        for wx, wy in _wrap_copies(cx, cy, r, T):
+            s = trimesh.creation.icosphere(subdivisions=0, radius=r)
+            s.apply_scale([1.0, sy, sz])
+            s.apply_translation([wx, wy, P.BASE_H + 0.10])
+            crumbs.append(s)
 
-    pads = [geo.cyl(P.DIRT_PEG_PAD_R, P.BASE_H + P.DIRT_PEG_PAD_TOP, 8.0,
-                    center=(x, y), sections=24) for (x, y) in P.DIRT_PEGS]
-    body = difference([body, union(pads, engine="manifold")], engine="manifold")
+    stones = []
+    for _ in range(8):
+        r = rng.uniform(1.8, 2.8)
+        cx = rng.uniform(-T / 2, T / 2)
+        cy = rng.uniform(-T / 2, T / 2)
+        if _near_corner(cx, cy, T):
+            continue
+        sy = rng.uniform(0.80, 1.20)
+        sz = rng.uniform(0.30, 0.40)
+        for wx, wy in _wrap_copies(cx, cy, r, T):
+            s = trimesh.creation.icosphere(subdivisions=0, radius=r)
+            s.apply_scale([1.0, sy, sz])
+            s.apply_translation([wx, wy, P.BASE_H + 0.45])
+            stones.append(s)
 
-    pits = []
-    for _ in range(5):
-        r = rng.uniform(2.4, 3.8)
-        x = rng.uniform(-T / 2 + r + 3, T / 2 - r - 3)
-        y = rng.uniform(-T / 2 + r + 3, T / 2 - r - 3)
-        pits.append(geo.cyl(r, P.BASE_H - P.DIRT_FLOCK_DEPTH, 8.0,
-                            center=(x, y), sections=20))
-    body = difference([body, union(pits, engine="manifold")], engine="manifold")
-
-    pegs = [geo.cyl(P.TUFT_PEG_D / 2, P.BASE_H - 0.1,
-                    P.BASE_H + P.TUFT_PEG_H, center=(x, y), sections=16)
-            for (x, y) in P.DIRT_PEGS]
-    body = union([body] + pegs, engine="manifold")
-    return intersection([body, geo.box(-T / 2, T / 2, -T / 2, T / 2, 0, 20)],
+    body = union([body] + clods + crumbs + stones, engine="manifold")
+    body = intersection([body, geo.box(-T / 2, T / 2, -T / 2, T / 2, 0, 20)],
                         engine="manifold")
+    return _tile_border(body, P.BASE_H + 0.06, 1.5)
 
 
 # ------------------------------------------------------------------ moss tile
@@ -490,44 +502,130 @@ def floor_moss(seed: int = 1) -> trimesh.Trimesh:
     body = union(parts, engine="manifold")
     body = intersection([body, geo.box(-T / 2, T / 2, -T / 2, T / 2, 0, 20)],
                         engine="manifold")
-    return _largest_body(body)
+    body = _largest_body(body)
+    return _tile_border(body, P.BASE_H + 0.05, 1.5)
 
 
-# ------------------------------------------------------------------ leaf tile
-def _leaf_poly(cx, cy, r, ang) -> Polygon:
-    t = np.linspace(0, 2 * np.pi, 20, endpoint=False)
-    x = r * np.cos(t)
-    y = 0.44 * r * np.sin(t) * (1.0 + 0.35 * np.cos(t))
+# ---------------------------------------------------------------- maple tile
+def _maple_poly(cx, cy, r, ang, variant=0.0):
+    """Broad five-lobed, serrated maple leaf with a visible stem.
+
+    Central pentagon + five palmate lobes (serrated side points) + stem, unioned
+    so the outline is always simple. `variant` jitters lobe angles/radii.
+    """
     ca, sa = math.cos(ang), math.sin(ang)
-    pts = [(cx + ca * xx - sa * yy, cy + sa * xx + ca * yy) for xx, yy in zip(x, y)]
-    return Polygon(pts)
+
+    def xf(x, y):
+        return cx + ca * x - sa * y, cy + sa * x + ca * y
+
+    base = [xf(0.50 * r * math.cos(math.radians(a)),
+               0.50 * r * math.sin(math.radians(a)))
+            for a in (18, 90, 162, 234, 306)]
+    parts = [Polygon(base)]                         # central palmate body
+
+    # one broad maple lobe: wide base -> serrations -> flat tip -> back
+    edge = ((0.30, -0.55), (0.55, -0.48), (0.70, -0.38),
+            (0.85, -0.25), (0.95, -0.14), (1.00, -0.06),
+            (1.00, 0.06), (0.95, 0.14), (0.85, 0.25),
+            (0.70, 0.38), (0.55, 0.48), (0.30, 0.55))
+    for k, (a_deg, rr) in enumerate(((306, 0.85), (18, 0.95), (90, 1.05),
+                                     (162, 0.95), (234, 0.85))):
+        a = math.radians(a_deg + 5.0 * math.sin(variant + 1.7 * k))
+        rr = rr * (1.0 + 0.10 * math.sin(variant + 2.3 * k))
+        pts = [xf(r * rr * rad * math.cos(a + da),
+                  r * rr * rad * math.sin(a + da)) for rad, da in edge]
+        parts.append(Polygon(pts))
+
+    stem = Polygon([xf(x, y) for x, y in
+                    ((-0.08 * r, -0.30 * r), (0.08 * r, -0.30 * r),
+                     (0.08 * r, -1.10 * r), (-0.08 * r, -1.10 * r))])
+    parts.append(stem)
+    out = unary_union(parts)
+    if out.geom_type == "MultiPolygon":
+        out = max(out.geoms, key=lambda g: g.area)
+    return out
 
 
-def floor_leaf(seed: int = 1) -> trimesh.Trimesh:
-    """Standard slab tile with a wrapped fallen-leaf pattern in raised relief."""
+def _maple_veins(cx, cy, r, ang, ztop):
+    """Raised midrib + four laterals; six-sided 0.6 mm veins."""
+    ca, sa = math.cos(ang), math.sin(ang)
+
+    def xf(x, y):
+        return cx + ca * x - sa * y, cy + sa * x + ca * y
+
+    bx, by = xf(0.0, -0.20 * r)
+    tips = [(0.0, 0.95 * r)]
+    for a_deg, rr in ((18, 0.85), (162, 0.85), (306, 0.78), (234, 0.78)):
+        a = math.radians(a_deg)
+        tips.append((r * rr * math.cos(a), r * rr * math.sin(a)))
+
+    out = []
+    for tx, ty in tips:
+        ex, ey = xf(tx, ty)
+        dx, dy = ex - bx, ey - by
+        length = math.hypot(dx, dy)
+        if length < 0.5:
+            continue
+        v = trimesh.creation.cylinder(radius=0.45, height=length, sections=6)
+        v.apply_transform(trimesh.geometry.align_vectors(
+            [0, 0, 1], [dx / length, dy / length, 0.0]))
+        v.apply_translation([(bx + ex) / 2, (by + ey) / 2, ztop + 0.05])
+        out.append(v)
+    return out
+
+
+def floor_maple(seed: int = 1) -> trimesh.Trimesh:
+    """Standard 2x2 tile covered entirely by overlapping maple leaves.
+
+    A leaf-coloured mat fills the tile; a large underlayer, a top layer and a
+    small fill layer cover every part of it, so no stone or soil shows through.
+    Leaf veins are raised 0.6 mm geometry; the material only tints the relief.
+    """
     T = P.TILE
-    body = geo.floor_large()
-    parts = [body]
-    rng = np.random.default_rng(seed)
+    body = geo.box(-T / 2, T / 2, -T / 2, T / 2, 0.0, P.BASE_H)
+    cuts = geo.magnet_cutters(T, T)
+    body = difference([body, union(cuts, engine="manifold")], engine="manifold")
+    body = union([body, geo.box(-T / 2, T / 2, -T / 2, T / 2,
+                                P.BASE_H, P.BASE_H + P.MAPLE_MAT_H)],
+                 engine="manifold")
 
-    for _ in range(P.LEAF_TILE_COUNT):
-        r = rng.uniform(*P.LEAF_TILE_R)
-        cx = rng.uniform(-T / 2, T / 2)
-        cy = rng.uniform(-T / 2, T / 2)
+    rng = np.random.default_rng(seed)
+    parts = [body]
+    layers = ((P.MAPLE_UNDER, P.MAPLE_UNDER_R, P.BASE_H),
+              (P.MAPLE_TOP, P.MAPLE_TOP_R, P.BASE_H + P.MAPLE_T),
+              (P.MAPLE_SMALL, P.MAPLE_SMALL_R, P.BASE_H + P.MAPLE_T))
+    for count, rrange, z0 in layers:
+        if count <= 1:
+            continue
+        n = max(2, int(math.ceil(count ** 0.5)))
+        for cx, cy in _jitter_grid(T, n, rng):
+            r = rng.uniform(*rrange)
+            ang = rng.uniform(0, 2 * np.pi)
+            variant = rng.uniform(0, 2 * np.pi)
+            for wx, wy in _wrap_copies(cx, cy, r, T):
+                leaf = trimesh.creation.extrude_polygon(
+                    _maple_poly(wx, wy, r, ang, variant), height=P.MAPLE_T)
+                leaf.apply_translation([0, 0, z0])
+                parts.append(leaf)
+                parts += _maple_veins(wx, wy, r, ang, z0 + P.MAPLE_T)
+
+    # large focal leaves at the same height: broad silhouettes + visible stems
+    for cx, cy in _jitter_grid(T, 2, rng, jitter=0.45):
+        r = rng.uniform(*P.MAPLE_FOCAL_R)
         ang = rng.uniform(0, 2 * np.pi)
+        variant = rng.uniform(0, 2 * np.pi)
         for wx, wy in _wrap_copies(cx, cy, r, T):
             leaf = trimesh.creation.extrude_polygon(
-                _leaf_poly(wx, wy, r, ang), height=P.LEAF_TILE_T)
-            leaf.apply_translation([0, 0, P.BASE_H - 0.05])
+                _maple_poly(wx, wy, r, ang, variant), height=P.MAPLE_T)
+            leaf.apply_translation([0, 0, P.BASE_H + P.MAPLE_T])
             parts.append(leaf)
-            mid = trimesh.creation.box(extents=[1.7 * r, 0.6, 0.25])
-            mid.apply_transform(trimesh.transformations.rotation_matrix(ang, [0, 0, 1]))
-            mid.apply_translation([wx, wy, P.BASE_H + P.LEAF_TILE_T - 0.10])
-            parts.append(mid)
+            parts += _maple_veins(wx, wy, r, ang, P.BASE_H + 2 * P.MAPLE_T)
 
     body = union(parts, engine="manifold")
-    return intersection([body, geo.box(-T / 2, T / 2, -T / 2, T / 2, 0, 20)],
+    body = intersection([body, geo.box(-T / 2, T / 2, -T / 2, T / 2, 0, 20)],
                         engine="manifold")
+    body = _largest_body(body)
+    return _tile_border(body, P.BASE_H + P.MAPLE_MAT_H, 1.5)
 
 
 # ---------------------------------------------------------------- gravel tile
@@ -558,5 +656,6 @@ def floor_gravel(seed: int = 1) -> trimesh.Trimesh:
             parts.append(s)
 
     body = union(parts, engine="manifold")
-    return intersection([body, geo.box(-T / 2, T / 2, -T / 2, T / 2, 0, 20)],
+    body = intersection([body, geo.box(-T / 2, T / 2, -T / 2, T / 2, 0, 20)],
                         engine="manifold")
+    return _tile_border(body, P.BASE_H + 0.06, 1.5)

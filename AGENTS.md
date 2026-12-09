@@ -68,6 +68,21 @@ cut intact, register the base in `build.BASES` and its spec/probes in
 `checks._check_bases`, then build + gate + render. Base catalog: `web/bases.glb`;
 STLs: `stl/bases/`.
 
+## Shape/form work (representational props)
+
+Any shape that must **read as something** (teapot, tree, vine, chair, lamp, door,
+arch, statue, ...) goes through the **blind-read loop** in `docs/SHAPE-GUIDE.md`:
+
+- one dominant purpose affordance in the silhouette; colour is **not** a cue;
+- a fresh blind sub-agent gets only the neutral images + "this is a 3D-printable D&D
+  tile" and must **guess the object and purpose before scoring**;
+- if the guess is wrong, interrogate ("what would change your mind?") and fix the
+  form — never reveal the answer;
+- read and print are separate gates; fix the read, then the printability gates.
+
+Lab: `src/shapes.py` + `src/shape_lab.py`. Full technique catalogue, the 10-object
+results table and discovery log: `docs/SHAPE-TECHNIQUES.md`.
+
 ## Project goal
 
 Build the most basic interlocking, 3D-printable dungeon pieces for a **dwarven
@@ -79,8 +94,9 @@ holes, and wall/door join conventions) so they mix with existing OpenForge sets.
 - `src/` — all Python builders (source of truth: `src/build.py` + PARAMETERS)
 - `stl/<subsystem>/` — generated STLs (routed by `src/stlpaths.py`)
 - `web/` — live assembly GLB + viewer
-- `docs/` — DESIGN-RULES.md, BASES.md, ASSEMBLY.md, NATURE-RENDERING.md, NATURE-KIT.md,
-  AGENT-LOOP.md, VERIFY-NATURE.md, `reference/nature/` (palette + photo slots)
+- `docs/` — DESIGN-RULES.md, BASES.md, SHAPE-GUIDE.md, SHAPE-TECHNIQUES.md, ASSEMBLY.md,
+  NATURE-RENDERING.md, NATURE-KIT.md, AGENT-LOOP.md, VERIFY-NATURE.md,
+  `reference/nature/` (palette + photo slots)
 - `tmp/` — **all** scratch/temp work (gitignored)
 - `.opencode/skills/3d-print-modeling/` — installed skill
 

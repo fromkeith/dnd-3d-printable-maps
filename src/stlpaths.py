@@ -16,6 +16,7 @@ EXPORT_DIR = os.path.join(ROOT, "exports")
 
 # filename-prefix -> subsystem folder; first match wins. Edit per project.
 SUBSYSTEMS = [
+    ("base_", "bases"),
     ("grass", "nature"),
     ("tuft", "nature"),
     ("bush", "nature"),

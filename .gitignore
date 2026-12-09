@@ -11,3 +11,4 @@ _test_*
 exports/*.3mf
 *.mp4
 *.mov
+web/lab_*.glb

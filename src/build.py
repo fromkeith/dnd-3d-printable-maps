@@ -70,7 +70,7 @@ PARTS = {
     # ---- nature floor tiles + props (Phase 2/3/6) ----
     "floor_dirt": nature.floor_dirt,
     "floor_moss": nature.floor_moss,
-    "floor_leaf": nature.floor_leaf,
+    "floor_maple": nature.floor_maple,
     "floor_gravel": nature.floor_gravel,
     "grass_tuft": nature.grass_tuft,
     "bush": nature.bush,
@@ -93,6 +93,9 @@ BASES = {
     "base_fireplace": bases.fireplace_base,
     "base_dais": bases.dais_base,
     "base_stair": bases.stair_base,
+    # modular raised platform: one square tile (all square positions) + one round corner
+    "base_platform": bases.platform_base,
+    "base_platform_corner_round": bases.platform_corner_round_base,
 }
 
 # parts whose print orientation differs from the assembly pose: rotate the STL.
@@ -113,7 +116,7 @@ def diorama(parts):
     COLS = 7
     order = [
         "floor_plain", "floor_cracked", "floor_large", "floor_rock", "floor_carpet",
-        "floor_mosaic", "floor_grate", "floor_dirt", "floor_moss", "floor_leaf",
+        "floor_mosaic", "floor_grate", "floor_dirt", "floor_moss", "floor_maple",
         "floor_gravel",
         "wall_straight", "wall_long", "wall_tiny", "wall_corner", "wall_arch",
         "wall_niche", "wall_crypt", "wall_pilaster", "wall_art", "wall_window",
@@ -149,6 +152,57 @@ def bases_catalog(base_parts):
             continue
         r, c = divmod(i, COLS)
         scene[name] = geo.stamp_center(base_parts[name], c * CELL, -r * CELL, 0.0)
+    return scene
+
+
+def platform_demo(base_parts):
+    """Three assembled raised platforms (no base floor around, so the set reads).
+
+    Top-left: 2x2 square-corner platform. Centre: 3x3 round-corner platform
+    (rounded square). Bottom-right: 2x2 round-corner platform (a true circle).
+    """
+    T, g = P.TILE, P.TILE_GAP
+    step = T + g
+    N = 7
+
+    def cell(r, c):
+        return ((c - (N - 1) / 2) * step, ((N - 1) / 2 - r) * step)
+
+    pieces = {}
+    # 2x2 square platform at rows 0..1, cols 0..1: all square tiles
+    for r in (0, 1):
+        for c in (0, 1):
+            pieces[(r, c)] = ("base_platform", 0)
+    # 3x3 round platform at rows 2..4, cols 2..4: four round corners + square tiles
+    pieces.update({
+        (2, 2): ("base_platform_corner_round", 90),
+        (2, 4): ("base_platform_corner_round", 0),
+        (4, 2): ("base_platform_corner_round", 180),
+        (4, 4): ("base_platform_corner_round", -90),
+    })
+    for r in (2, 3, 4):
+        for c in (2, 3, 4):
+            pieces.setdefault((r, c), ("base_platform", 0))
+    # 2x2 round platform at rows 5..6, cols 5..6: four round corners
+    pieces.update({
+        (5, 5): ("base_platform_corner_round", 90),
+        (5, 6): ("base_platform_corner_round", 0),
+        (6, 5): ("base_platform_corner_round", 180),
+        (6, 6): ("base_platform_corner_round", -90),
+    })
+
+    scene = {}
+    for r in range(N):
+        for c in range(N):
+            if (r, c) not in pieces:
+                continue
+            x, y = cell(r, c)
+            name, rot = pieces[(r, c)]
+            m = base_parts[name].copy()
+            if rot:
+                m.apply_transform(trimesh.transformations.rotation_matrix(
+                    np.radians(rot), [0, 0, 1]))
+            scene[f"{name}_{r}_{c}"] = geo.stamp_center(m, x, y, 0.0)
     return scene
 
 
@@ -234,9 +288,9 @@ def nature_demo(parts):
     g = P.TILE_GAP
     step = P.TILE + g
     layout = [
-        ("floor_dirt", 0), ("floor_moss", 90), ("floor_leaf", 180),
+        ("floor_dirt", 0), ("floor_moss", 90), ("floor_maple", 180),
         ("floor_gravel", 270), ("floor_dirt", 90), ("floor_moss", 180),
-        ("floor_leaf", 270), ("floor_gravel", 0), ("floor_dirt", 180),
+        ("floor_maple", 270), ("floor_gravel", 0), ("floor_dirt", 180),
     ]
     scene = {}
     for k, (name, deg) in enumerate(layout):
@@ -253,7 +307,7 @@ def nature_repeat(parts):
     """Same-tile 2x2 blocks: the definitive seam/repeat test for each pattern."""
     step = P.TILE + P.TILE_GAP
     blocks = [("floor_dirt", 0.0, 0.0), ("floor_moss", 2 * step, 0.0),
-              ("floor_leaf", 0.0, 2 * step), ("floor_gravel", 2 * step, 2 * step)]
+              ("floor_maple", 0.0, 2 * step), ("floor_gravel", 2 * step, 2 * step)]
     scene = {}
     for name, ox, oy in blocks:
         for r in range(2):
@@ -392,6 +446,7 @@ def main():
     export_stls(base_parts)
     export_glb(diorama(parts), "parts.glb")
     export_glb(bases_catalog(base_parts), "bases.glb")
+    export_glb(platform_demo(base_parts), "platform.glb")
     export_glb(vault_bay(parts), "assembly.glb")
     export_glb(crypt(parts), "crypt.glb")
     export_glb(wrap_demo(parts), "wrap.glb")

@@ -14,6 +14,7 @@ so connectors and spec dimensions match exactly.
 """
 import numpy as np
 import trimesh
+from shapely.geometry import Point, box as shp_box
 from trimesh.boolean import union, difference
 
 import params as P
@@ -156,6 +157,37 @@ def dais_base():
     cap = geo.frustum(P.TILE, P.TILE, h - P.DAIS_CHAMFER,
                       P.TILE - 2 * P.DAIS_CHAMFER, P.TILE - 2 * P.DAIS_CHAMFER, h)
     return union([body, cap], engine="manifold")
+
+
+# --------------------------------------------------- modular raised platform
+def _platform_tile(edges):
+    """Plain 50.8 square platform tile; magnets only on the named edges."""
+    t = P.TILE
+    body = geo.box(-t / 2, t / 2, -t / 2, t / 2, 0, P.PLATFORM_H)
+    return _clean(body, geo.magnet_cutters(t, t, edges=edges))
+
+
+def platform_base():
+    """Interior raised-platform floor: four edge magnets, plain 12.7 top."""
+    return _platform_tile(("+x", "-x", "+y", "-y"))
+
+
+def platform_corner_round_base():
+    """Round perimeter corner: square with a filleted +X/+Y outer corner.
+
+    The fillet keeps the two outer sides straight so this tile retains the same
+    four edge magnets as every other platform tile. Four of these at 2x2 make a
+    rounded square (a squircle); at 3x3+ the straight edge tiles keep the same
+    corner radius. That is the intended 'idea of a circle', not a perfect circle.
+    """
+    t, r = P.TILE, P.PLATFORM_ROUND_R
+    square = shp_box(-t / 2, -t / 2, t / 2, t / 2)
+    corner = shp_box(t / 2 - r, t / 2 - r, t / 2, t / 2)
+    fillet = corner.difference(
+        Point(t / 2 - r, t / 2 - r).buffer(r, resolution=64))
+    shape = square.difference(fillet)
+    body = trimesh.creation.extrude_polygon(shape, height=P.PLATFORM_H)
+    return _clean(body, geo.magnet_cutters(t, t))
 
 
 def stair_base():

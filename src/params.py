@@ -84,6 +84,12 @@ DAIS_INSET = 6.0          # rune-border groove inset from the edge
 DAIS_RECESS_R = 11.0      # central token recess
 DAIS_RECESS_D = 0.8
 
+# ---- modular raised platform (new base set) ------------------------------
+# The platform is a raised floor replacement: same 50.8 footprint and magnet z
+# as base_floor, but a 12.7 top (one 0.5 in rise). Multiple tiles make any size.
+PLATFORM_H = 12.7         # top height; matches the dais rise
+PLATFORM_ROUND_R = GRID   # outer-corner fillet; keeps four straight magnet edges
+
 # ---- round vault door ----------------------------------------------------
 # Frame prints lying on its back so the bore is a vertical hole (no overhang).
 VAULT_BORE = 25.0         # clear bore diameter (keeps a thick lintel above)
@@ -99,30 +105,31 @@ NATURE_PITCH = 0.45       # voxel pitch for metaball/marching-cubes organics
 # ---- periodic floor-tile patterns (all repeat on the 50.8 mm tile) ------
 DIRT_GRID = 96            # heightfield samples per tile edge
 DIRT_BASE_RELIEF = 0.45   # fBm relief above the 6 mm base
-DIRT_GRAIN = 0.28         # high-frequency grain contribution
+DIRT_GRAIN = 0.35         # high-frequency grain contribution
 DIRT_CLODS = 30           # wrapped dirt clods per tile
-DIRT_CLOD_R = (1.2, 3.8)  # clod radius range
-DIRT_CLOD_H = 0.75        # clod height contribution
-DIRT_EXTRA_CLODS = 12     # separate raised clod meshes
-DIRT_EXTRA_CLOD_R = (1.8, 3.6)
-DIRT_CRACK_CUTS = 4       # explicit V-groove crack segments
-DIRT_RUT_DEPTH = 0.40     # wheel/foot rut
+DIRT_CLOD_R = (1.2, 3.4)  # clod radius range
+DIRT_CLOD_H = 0.60        # clod height contribution
+DIRT_EXTRA_CLODS = 10     # separate raised clod meshes
+DIRT_EXTRA_CLOD_R = (1.8, 3.2)
+DIRT_CRUMBS = 144         # 12x12 jittered crumb grid for loose soil
+DIRT_CRUMB_R = (0.6, 1.4)
+DIRT_RUT_DEPTH = 0.28     # shallow foot rut
 DIRT_RUT_W = 1.3          # rut Gaussian width
-DIRT_CRACK_DEPTH = 0.45   # crack groove depth
-DIRT_CRACK_W = 0.85       # crack groove width
 
 MOSS_TILE_CLUMPS = 40     # moss cushions per tile
 MOSS_TILE_R = (1.8, 4.0)  # cushion radius range
 MOSS_TILE_SQUASH = 0.55   # cushion z squash
 MOSS_TILE_SPACING = 5.5   # jittered-grid spacing
 
-MAPLE_UNDER = 14          # large underlayer maple leaves per tile
-MAPLE_UNDER_R = (4.5, 7.0)
-MAPLE_TOP = 24            # smaller top-layer maple leaves per tile
-MAPLE_TOP_R = (3.2, 5.8)
-MAPLE_SMALL = 10          # small fill leaves
-MAPLE_SMALL_R = (2.2, 3.2)
-MAPLE_T = 0.50            # leaf thickness
+MAPLE_UNDER = 9           # large underlayer maple leaves (3x3 grid)
+MAPLE_UNDER_R = (11.0, 14.0)
+MAPLE_TOP = 0             # no dense top layer; leave shapes must read
+MAPLE_TOP_R = (7.5, 10.0)
+MAPLE_SMALL = 0           # no small shard fill
+MAPLE_SMALL_R = (3.0, 4.5)
+MAPLE_FOCAL = 4           # large same-height focal leaves with visible stems
+MAPLE_FOCAL_R = (9.0, 11.0)
+MAPLE_T = 0.70            # leaf thickness (>= 0.6 mm feature floor)
 MAPLE_MAT_H = 0.30        # leaf-coloured mat under the pile
 
 GRAVEL_TILE_COUNT = 24    # pebbles per tile

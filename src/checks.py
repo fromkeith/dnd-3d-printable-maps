@@ -72,6 +72,10 @@ def _check_bases(bases):
         "base_fireplace": (P.TILE, 16.0, P.WALL_TOTAL),
         "base_dais": (P.TILE, P.TILE, P.DAIS_H),
         "base_stair": (P.TILE, P.TILE, P.BASE_H + P.STAIR_H),
+        "base_platform": (P.TILE, P.TILE, P.PLATFORM_H),
+        "base_platform_edge": (P.TILE, P.TILE, P.PLATFORM_H),
+        "base_platform_corner_square": (P.TILE, P.TILE, P.PLATFORM_H),
+        "base_platform_corner_round": (P.TILE, P.TILE, P.PLATFORM_H),
     }
     for name, (ex, ey, ez) in spec.items():
         m = bases[name]
@@ -109,6 +113,42 @@ def _check_bases(bases):
                       [0, 1, 0], 2 * P.WALL_T))
     check("base fireplace firebox is open",
           pocket_open(bases["base_fireplace"], [0, 9, 10], [0, -1, 0], 6.0))
+
+    # -- modular raised platform set -----------------------------------------
+    t = P.TILE
+    check("platform interior magnet is open",
+          pocket_open(bases["base_platform"],
+                      [t / 2 - 0.05, 0, P.MAG_Z], [-1, 0, 0], P.MAG_DEPTH - 0.4))
+    check("platform edge inner magnet is open",
+          pocket_open(bases["base_platform_edge"],
+                      [0, -t / 2 + 0.05, P.MAG_Z], [0, 1, 0], P.MAG_DEPTH - 0.4))
+    check("platform edge outer magnet is open",
+          pocket_open(bases["base_platform_edge"],
+                      [0, t / 2 - 0.05, P.MAG_Z], [0, -1, 0],
+                      P.MAG_DEPTH - 0.4))
+    check("platform square corner outer magnets are open",
+          pocket_open(bases["base_platform_corner_square"],
+                      [t / 2 - 0.05, 0, P.MAG_Z], [-1, 0, 0],
+                      P.MAG_DEPTH - 0.4)
+          and pocket_open(bases["base_platform_corner_square"],
+                          [0, t / 2 - 0.05, P.MAG_Z], [0, -1, 0],
+                          P.MAG_DEPTH - 0.4))
+    check("platform round corner has four magnets",
+          pocket_open(bases["base_platform_corner_round"],
+                      [-t / 2 + 0.05, 0, P.MAG_Z], [1, 0, 0], P.MAG_DEPTH - 0.4)
+          and pocket_open(bases["base_platform_corner_round"],
+                          [0, -t / 2 + 0.05, P.MAG_Z], [0, 1, 0],
+                          P.MAG_DEPTH - 0.4)
+          and pocket_open(bases["base_platform_corner_round"],
+                          [t / 2 - 0.05, 0, P.MAG_Z], [-1, 0, 0],
+                          P.MAG_DEPTH - 0.4)
+          and pocket_open(bases["base_platform_corner_round"],
+                          [0, t / 2 - 0.05, P.MAG_Z], [0, -1, 0],
+                          P.MAG_DEPTH - 0.4))
+    check("platform round corner outer corner is a fillet",
+          solid_at(bases["base_platform_corner_round"], [0, 0, P.MAG_Z])
+          and not solid_at(bases["base_platform_corner_round"],
+                           [t / 2 - 0.5, t / 2 - 0.5, P.MAG_Z]))
 
 
 def run_checks(parts, bases=None):
@@ -331,7 +371,7 @@ def run_checks(parts, bases=None):
     # -- nature floor tiles (standard 2x2, periodic patterns) --------------
     for name, min_top in (("floor_dirt", P.BASE_H + 0.8),
                           ("floor_moss", P.BASE_H + 0.6),
-                          ("floor_leaf", P.BASE_H + 0.4),
+                          ("floor_maple", P.BASE_H + 0.6),
                           ("floor_gravel", P.BASE_H + 0.5)):
         m = parts[name]
         check(f"{name} keeps the 2x2 footprint",
@@ -382,17 +422,13 @@ def run_checks(parts, bases=None):
           55.0 <= P.TREE_TRUNK_H + P.TREE_CANOPY_H <= 80.0,
           f"{P.TREE_TRUNK_H + P.TREE_CANOPY_H:.1f}")
 
-    dt = parts["floor_dirt"]
-    check("dirt tile has a tuft peg",
-          solid_at(dt, [P.DIRT_PEGS[0][0], P.DIRT_PEGS[0][1], P.BASE_H + 0.5]))
-
     # -- spec conformance: bed footprint + height ---------------------------
     check("spec constants: 25.4 grid / 50.8 tile / 6 base / 12.7 wall",
           abs(P.GRID - 25.4) < 1e-6 and abs(P.TILE - 50.8) < 1e-6
           and abs(P.BASE_H - 6.0) < 1e-6 and abs(P.WALL_T - 12.7) < 1e-6)
     FLOOR_NAMES = ("floor_plain", "floor_cracked", "floor_mosaic", "floor_grate",
                    "floor_large", "floor_rock", "floor_carpet", "floor_dirt",
-                   "floor_moss", "floor_leaf", "floor_gravel")
+                   "floor_moss", "floor_maple", "floor_gravel")
     for name in FLOOR_NAMES:
         lo, hi = bed_box(parts[name])
         check(f"{name} bed footprint is 50.8 x 50.8",

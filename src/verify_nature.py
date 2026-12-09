@@ -411,7 +411,7 @@ def load_palette(path: Path) -> dict | None:
 def infer_material(target: str) -> str:
     t = (target or "").lower()
     # mixed floor tiles: stone + moss / stone + leaves / soil + pebbles
-    if "floor_moss" in t or "floor_leaf" in t or "floor_gravel" in t:
+    if "floor_moss" in t or "floor_maple" in t or "floor_gravel" in t:
         return "auto"
     if "floor_dirt" in t or "dirt" in t or "soil" in t:
         return "dirt"

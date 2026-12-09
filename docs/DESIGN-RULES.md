@@ -58,6 +58,14 @@ cross-project floor.
   magnet for glue. Keep ≥0.6 mm of material beyond the pocket (R1.1). Verify the radial
   clearance, the depth clearance, and the remaining wall as invariants. Example: a
   4 × 3 mm magnet → **Ø4.4 × 3.3 mm** pocket with 0.8 mm of wall in a 6 mm base.
+- **R1.13 Representational forms carry their purpose in the silhouette.** When a part
+  must read as an object (prop, organic model, product form), give it one dominant,
+  unambiguous affordance in the silhouette (hinges + latch for a door, spout + flame
+  for a lamp, curling stem + leaves for a vine). An affordance that is a small garnish
+  does not communicate. Arrangement/proportion encode meaning: radial = symbol/flower,
+  chaotic overlap = heap/debris, tall = door, flat square = hatch/tile. Subtract a
+  misleading base before adding decoration. Colour is **not** a purpose cue.
+  `references/shape-communication.md`.
 
 ## R2. Clearances and collisions
 
@@ -237,6 +245,15 @@ cross-project floor.
   gems, coals, crowns, studs) routinely touch only on a plane or sit inside a recessed
   groove and detach. Embed every add ≥0.1–0.3 mm into the parent, and gate body count so
   a floater fails the build instead of reaching the plate.
+- **R7.14 Blind-read verification for representational/organic models.** A fresh
+  sub-agent gets only **neutral renders** (no HUD/labels, flat background) + a one-line
+  context ("a 3D-printable D&D tile", "a product render") and must **guess the object
+  and its purpose BEFORE scoring**. Never give it the spec, goals, part/material/theme
+  names, report, prior ledger, or author rationale; preview colour is not a cue.
+  Record the guess and interrogate ("what would change your mind?"). A wrong guess is a
+  **form-communication defect to fix in geometry**, not to correct by revealing the
+  answer. The deterministic rubric is a tripwire; the blind guess is the verdict.
+  `references/shape-communication.md`.
 
 ## R8. Source of truth and derived artifacts
 

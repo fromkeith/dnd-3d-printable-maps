@@ -33,6 +33,8 @@ image metrics, a provisional rubric, coaching, and a ledger. The judgement half
 # one floor tile (3x3 field node name)
 .venv\Scripts\python.exe src\verify_nature.py nature.glb t_moss `
   --target floor_moss_01 --isolate --material auto --shoot
+.venv\Scripts\python.exe src\verify_nature.py nature.glb t_maple `
+  --target floor_maple_02 --isolate --material auto --shoot
 
 # one 3D prop (catalog scene)
 .venv\Scripts\python.exe src\verify_nature.py parts.glb n_bush `
@@ -61,9 +63,9 @@ image metrics, a provisional rubric, coaching, and a ledger. The judgement half
   print-orientation STL/single part; on a GLB scene the report says so.
 - with `--target`, the geometry table is filtered to that part. The target is a
   **GLB node name**. Nature floor tiles use a row/column suffix
-  (`floor_dirt_00`, `floor_moss_01`); the 3D props are in `parts.glb`
-  (`bush`, `grass_tuft`, ...). Targeting a missing name hides everything and
-  produces an empty magenta frame.
+  (`floor_dirt_00`, `floor_moss_01`, `floor_maple_02`); the 3D props are in
+  `parts.glb` (`bush`, `grass_tuft`, ...). Targeting a missing name hides
+  everything and produces an empty magenta frame.
 - A single floor tile is a square, so its isolated silhouette score is low by
   design. Judge a tile by its macro and by the `nature_repeat` 2x2 same-tile
   blocks, not by the single-tile silhouette.

@@ -531,6 +531,7 @@ new GLTFLoader().load(MODEL, (gltf)=>{
   // parts panel grouped BY OBJECT (2026-07-10: the big prints are split into pieces;
   // each object gets a collapsible group with a toggle-all checkbox)
   const CATS = [
+    ['Bases & platforms', /^base_/],
     ['Nature props',     /^(grass|tuft|bush|log|tree)/],
     ['Tomb & hoard',     /^(sarcophagus|gold_pile|statue|cupboard|wall_crypt|wall_niche)/],
     ['Doors & vault',    /^(door_|vault_)/],

@@ -53,6 +53,7 @@ ISOLATE = os.environ.get("SHOOT_ISOLATE", "0").lower() not in ("", "0", "false",
 NOSHADOW = os.environ.get("SHOOT_NOSHADOW", "0").lower() not in ("", "0", "false", "no")
 NOAO     = os.environ.get("SHOOT_NOAO", "0").lower() not in ("", "0", "false", "no")
 METRICS  = os.environ.get("SHOOT_METRICS", "0").lower() not in ("", "0", "false", "no")
+METRICS_ONLY = os.environ.get("SHOOT_ONLY_METRICS", "0").lower() not in ("", "0", "false", "no")
 BEAUTY   = os.environ.get("SHOOT_BEAUTY", "0").lower() not in ("", "0", "false", "no")
 
 # Refuse to render another project's server. Old serve.py versions lack /__project__;
@@ -106,7 +107,8 @@ with sync_playwright() as p:
     b = p.chromium.launch(args=[
         "--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader",
         "--ignore-gpu-blocklist", "--enable-unsafe-swiftshader"])
-    pg = b.new_page(viewport={"width": 1100, "height": 850}, device_scale_factor=2)
+    _vw, _vh, _dsf = (900, 700, 1) if METRICS_ONLY else (1100, 850, 2)
+    pg = b.new_page(viewport={"width": _vw, "height": _vh}, device_scale_factor=_dsf)
     pg.on("console",   lambda m: msgs.append(f"[{m.type}] {m.text}"))
     pg.on("pageerror", lambda e: msgs.append(f"[pageerror] {e}"))
     pg.goto(URL, wait_until="load", timeout=60000)
@@ -120,7 +122,7 @@ with sync_playwright() as p:
             pg.wait_for_timeout(600)                       # compile the detail shader
         except Exception:
             pass
-    pg.wait_for_timeout(1500)                              # let render settle
+    pg.wait_for_timeout(400 if METRICS_ONLY else 1500)     # let render settle
 
     # --- one-time setup: opaque, AO on, scale reference, optional isolation -------------
     pg.evaluate("""({target, isolate, noshadow, noao}) => {
@@ -190,7 +192,9 @@ with sync_playwright() as p:
       window._noao = !!noao;
     }""", {"target": TARGET, "isolate": ISOLATE, "noshadow": NOSHADOW, "noao": NOAO})
 
-    for v in (VIEWS + (METRIC_VIEWS if METRICS else [])):
+    render_views = (METRIC_VIEWS if METRICS_ONLY
+                    else VIEWS + (METRIC_VIEWS if METRICS else []))
+    for v in render_views:
         pg.evaluate("""(v) => {
           const T = window.THREE, s = window._scene;
           const c = window._controls, cam = window._cam;
@@ -289,7 +293,7 @@ with sync_playwright() as p:
             if (cs && v.section) { cs.value = v.cut; cs.dispatchEvent(new Event('input')); }
           }
         }""", dict(v, target=TARGET))
-        pg.wait_for_timeout(450)
+        pg.wait_for_timeout(220 if METRICS_ONLY else 450)
         out = os.path.join(RENDER_DIR, f"{tag}_{v['name']}.png")
         pg.screenshot(path=out, timeout=60000)
         print("wrote", out)
