@@ -55,6 +55,13 @@ DOOR_APEX = WALL_TOTAL + 1.0          # arch apex breaks through the wall top
 DOOR_SPRING = DOOR_APEX - DOOR_W / 2  # 45 deg gable sides (R1.2)
 # slot must clear the decorated leaf + slip clearance on both faces
 DOOR_CHANNEL = DOOR_LEAF_T + DOOR_LEAF_DECOR + 2 * 0.3   # 5.0 mm
+# threshold groove that captures the leaf bottom so it cannot fall out; the
+# leaf is seated in it and can still be lifted vertically out of the top slot.
+DOOR_GROOVE_DEPTH = 1.5
+DOOR_GROOVE_FLOOR = DOOR_CUT_BOTTOM - DOOR_GROOVE_DEPTH  # 3.0
+# 4.6 = decorated leaf + minimum slip; wider would leave <0.6 mm of base
+# between the groove and the door's centre side-magnet pocket (R1.1).
+DOOR_GROOVE_W = DOOR_LEAF_T + DOOR_LEAF_DECOR + 2 * CLEAR_MIN   # 4.6
 # single-width door: 1 in wall segment, narrow opening + narrow leaf
 DOOR_SINGLE_LEN = GRID    # 25.4 mm wall run
 DOOR_SINGLE_W = 14.0      # clear opening width

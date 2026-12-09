@@ -345,6 +345,9 @@ def door_jamb():
     # top between the front/back arch plates (the plates also tie the posts).
     ch = P.DOOR_CHANNEL / 2
     cuts.append(box(-hw, hw, -ch, ch, P.DOOR_SPRING, P.DOOR_APEX + 1))
+    # threshold groove: captures the leaf bottom (it can still lift out the top)
+    gw = P.DOOR_GROOVE_W / 2
+    cuts.append(box(-hw, hw, -gw, gw, P.DOOR_GROOVE_FLOOR, P.DOOR_CUT_BOTTOM))
     return difference([body, union(cuts, engine="manifold")], engine="manifold")
 
 
@@ -355,11 +358,11 @@ def door_leaf():
     the DM can lift the whole leaf up and out of the open-top slot.
     """
     hw = P.DOOR_W / 2 - P.CLEAR
-    spring = P.DOOR_SPRING - P.DOOR_CUT_BOTTOM
+    spring = P.DOOR_SPRING - P.DOOR_GROOVE_FLOOR
     apex = spring + hw                       # 45 deg gable, matches the arch
     poly = [(-hw, 0), (hw, 0), (hw, spring), (0, apex), (-hw, spring)]
     leaf = trimesh.creation.extrude_polygon(Polygon(poly), height=P.DOOR_LEAF_T)
-    tab_top = P.DOOR_TAB_TOP - P.DOOR_CUT_BOTTOM
+    tab_top = P.DOOR_TAB_TOP - P.DOOR_GROOVE_FLOOR
     tab = box(-P.DOOR_TAB_W / 2, P.DOOR_TAB_W / 2, apex - 2.0, tab_top,
               0, P.DOOR_LEAF_T)
     parts = [leaf, tab]
@@ -395,17 +398,20 @@ def door_single_jamb():
     cuts.append(prism_xz(poly, -P.WALL_T / 2 - 1, P.WALL_T / 2 + 1))
     ch = P.DOOR_CHANNEL / 2
     cuts.append(box(dc - hw, dc + hw, -ch, ch, spring, P.DOOR_APEX + 1))
+    # threshold groove in the narrow bay
+    gw = P.DOOR_GROOVE_W / 2
+    cuts.append(box(dc - hw, dc + hw, -gw, gw, P.DOOR_GROOVE_FLOOR, P.DOOR_CUT_BOTTOM))
     return difference([body, union(cuts, engine="manifold")], engine="manifold")
 
 
 def door_single_leaf():
     """Flat-printed single leaf + grab tab for the narrow doorway."""
     hw = P.DOOR_SINGLE_W / 2 - P.CLEAR
-    spring = (P.DOOR_APEX - P.DOOR_SINGLE_W / 2) - P.DOOR_CUT_BOTTOM
+    spring = (P.DOOR_APEX - P.DOOR_SINGLE_W / 2) - P.DOOR_GROOVE_FLOOR
     apex = spring + hw
     poly = [(-hw, 0), (hw, 0), (hw, spring), (0, apex), (-hw, spring)]
     leaf = trimesh.creation.extrude_polygon(Polygon(poly), height=P.DOOR_LEAF_T)
-    tab_top = P.DOOR_TAB_TOP - P.DOOR_CUT_BOTTOM
+    tab_top = P.DOOR_TAB_TOP - P.DOOR_GROOVE_FLOOR
     tab = box(-P.DOOR_TAB_W / 2, P.DOOR_TAB_W / 2, apex - 2.0, tab_top,
               0, P.DOOR_LEAF_T)
     zt = P.DOOR_LEAF_T

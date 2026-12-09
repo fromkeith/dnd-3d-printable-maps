@@ -8,7 +8,7 @@ functional opening.
 
 Source of truth:
 
-- `src/bases.py` — the 16 base builders.
+- `src/bases.py` — the 14 base builders.
 - `src/params.py` — every dimension/clearance (one surface, R8.2).
 - `src/geo.py` — shared primitives the bases use (`wall_body`, `magnet_cutters`,
   `box`, `cyl`, `frustum`, `prism_xz`, `cyl_axis`, boolean wrappers).
@@ -17,7 +17,7 @@ Source of truth:
 - `web/bases.glb` — live base catalog. `stl/bases/*.stl` — one STL per base.
 - `src/materials.py` — the `base_primitive` family gives bases a neutral grey.
 
-## The 16 bases
+## The 14 bases
 
 | base | bed footprint | height | connectors / openings |
 |---|---|---|---|
@@ -27,27 +27,26 @@ Source of truth:
 | `base_wall_half` | 50.8 × 12.7 | 18.7 | same as wall (6 base + 12.7 parapet) |
 | `base_wall_end` | 25.4 × 12.7 | 31.4 | one end magnet (−X) + side magnets; finished +X edge |
 | `base_corner` | 63.5 × 63.5 | 31.4 | arm-end magnets + 2 inner-face magnets; 50.8 clear opening wraps a 2×2 tile |
-| `base_door_double` | 50.8 × 12.7 | 31.4 | 30 mm pointed opening + 5.0 mm drop-in channel; end/side magnets |
-| `base_door_single` | 50.8 × 12.7 | 31.4 | 1" door bay (14 mm) + 1" solid pier, centre side magnet in the pier; channel |
+| `base_door_double` | 50.8 × 12.7 | 31.4 | 30 mm pointed opening + 5.0 mm drop-in channel + 4.6 × 1.5 mm threshold groove; end/side magnets |
+| `base_door_single` | 50.8 × 12.7 | 31.4 | 1" door bay (14 mm) + 1" solid pier, centre side magnet in the pier; channel + 4.6 × 1.5 mm threshold groove |
 | `base_window_square` | 50.8 × 12.7 | 31.4 | 16 × 16 rectangular window (z 11–27) through the wall; end/side magnets |
 | `base_fireplace` | 50.8 × 16.0 | 31.4 | gabled firebox + mantel; end magnets only |
 | `base_dais` | 50.8 × 50.8 | 12.7 | no magnets (rests on a floor tile) |
 | `base_stair` | 50.8 × 50.8 | 31.4 | no magnets (rests on a floor tile) |
-| `base_platform` | 50.8 × 50.8 | 12.7 | interior platform: 4 edge magnets |
-| `base_platform_edge` | 50.8 × 50.8 | 12.7 | 4 edge magnets (outer edge included) |
-| `base_platform_corner_square` | 50.8 × 50.8 | 12.7 | 4 edge magnets; square outer corner |
-| `base_platform_corner_round` | 50.8 × 50.8 | 12.7 | 4 edge magnets; filleted outer corner, R=25.4 |
+| `base_platform` | 50.8 × 50.8 | 12.7 | square platform tile: 4 edge magnets; used for interior, edge and square-corner positions |
+| `base_platform_corner_round` | 50.8 × 50.8 | 12.7 | round-corner tile: 4 edge magnets; filleted outer corner, R=25.4 |
 
 ### Raised platform set
 
-The four `base_platform*` pieces are a **raised floor replacement**: same 50.8 mm
-footprint and magnet z=3 as `base_floor`, but a **12.7 mm top** (the same one-half-inch
-rise as `base_dais`). Build any N×M platform by mixing interior, edge and corner
-tiles:
+The platform set is **two pieces**, not four: `base_platform` is the square tile
+used everywhere (interior, straight edge and square corner), and
+`base_platform_corner_round` is the round-corner tile. Both are a **raised floor
+replacement**: same 50.8 mm footprint and magnet z=3 as `base_floor`, but a
+**12.7 mm top** (the same one-half-inch rise as `base_dais`).
 
-- interior `(N−2)(M−2)`, straight edges `2(N−2)+2(M−2)`, and four corners;
-- use `base_platform_corner_square` for square corners, or
-  `base_platform_corner_round` for round corners;
+- **square platform:** all N×M positions use `base_platform`;
+- **round platform:** four `base_platform_corner_round` corners + `base_platform`
+  for every other position;
 - **every tile carries four edge magnets**, including the outer edges, so the
   platform can butt and magnet to base floors/walls and to other platform tiles.
 

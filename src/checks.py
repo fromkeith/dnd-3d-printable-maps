@@ -73,8 +73,6 @@ def _check_bases(bases):
         "base_dais": (P.TILE, P.TILE, P.DAIS_H),
         "base_stair": (P.TILE, P.TILE, P.BASE_H + P.STAIR_H),
         "base_platform": (P.TILE, P.TILE, P.PLATFORM_H),
-        "base_platform_edge": (P.TILE, P.TILE, P.PLATFORM_H),
-        "base_platform_corner_square": (P.TILE, P.TILE, P.PLATFORM_H),
         "base_platform_corner_round": (P.TILE, P.TILE, P.PLATFORM_H),
     }
     for name, (ex, ey, ez) in spec.items():
@@ -101,10 +99,16 @@ def _check_bases(bases):
     check("base double door slot is open",
           pocket_open(bases["base_door_double"], [0, 0, P.DOOR_SPRING], [0, 0, 1],
                       P.WALL_TOTAL - P.DOOR_SPRING + 3))
+    check("base double door threshold groove is open",
+          pocket_open(bases["base_door_double"], [0, 0, P.DOOR_GROOVE_FLOOR + 0.2],
+                      [0, 0, 1], P.DOOR_CUT_BOTTOM - P.DOOR_GROOVE_FLOOR - 0.2))
     dcs = -P.DOOR_SINGLE_LEN / 2
     check("base single door opening pierces",
           pocket_open(bases["base_door_single"], [dcs, -P.WALL_T, 14],
                       [0, 1, 0], 2 * P.WALL_T))
+    check("base single door threshold groove is open",
+          pocket_open(bases["base_door_single"], [dcs, 0, P.DOOR_GROOVE_FLOOR + 0.2],
+                      [0, 0, 1], P.DOOR_CUT_BOTTOM - P.DOOR_GROOVE_FLOOR - 0.2))
     check("base single door floor magnet is open",
           pocket_open(bases["base_door_single"], [0, P.WALL_T / 2 - 0.05, P.MAG_Z],
                       [0, -1, 0], P.MAG_DEPTH - 0.4))
@@ -119,20 +123,6 @@ def _check_bases(bases):
     check("platform interior magnet is open",
           pocket_open(bases["base_platform"],
                       [t / 2 - 0.05, 0, P.MAG_Z], [-1, 0, 0], P.MAG_DEPTH - 0.4))
-    check("platform edge inner magnet is open",
-          pocket_open(bases["base_platform_edge"],
-                      [0, -t / 2 + 0.05, P.MAG_Z], [0, 1, 0], P.MAG_DEPTH - 0.4))
-    check("platform edge outer magnet is open",
-          pocket_open(bases["base_platform_edge"],
-                      [0, t / 2 - 0.05, P.MAG_Z], [0, -1, 0],
-                      P.MAG_DEPTH - 0.4))
-    check("platform square corner outer magnets are open",
-          pocket_open(bases["base_platform_corner_square"],
-                      [t / 2 - 0.05, 0, P.MAG_Z], [-1, 0, 0],
-                      P.MAG_DEPTH - 0.4)
-          and pocket_open(bases["base_platform_corner_square"],
-                          [0, t / 2 - 0.05, P.MAG_Z], [0, -1, 0],
-                          P.MAG_DEPTH - 0.4))
     check("platform round corner has four magnets",
           pocket_open(bases["base_platform_corner_round"],
                       [-t / 2 + 0.05, 0, P.MAG_Z], [1, 0, 0], P.MAG_DEPTH - 0.4)
@@ -206,14 +196,28 @@ def run_checks(parts, bases=None):
     check("door jamb is solid outside the opening",
           solid_at(dj, [P.DOOR_W / 2 + 5, 0, P.DOOR_SPRING + 2]))
     leaf = parts["door_leaf"]
-    body_h = (P.DOOR_SPRING - P.DOOR_CUT_BOTTOM) + (P.DOOR_W / 2 - P.CLEAR)
-    opening_h = P.DOOR_APEX - P.DOOR_CUT_BOTTOM
+    body_h = (P.DOOR_SPRING - P.DOOR_GROOVE_FLOOR) + (P.DOOR_W / 2 - P.CLEAR)
+    opening_h = P.DOOR_APEX - P.DOOR_GROOVE_FLOOR
     check("door leaf body fits inside the opening",
           leaf.extents[0] <= P.DOOR_W - 2 * P.CLEAR + 0.02 and body_h <= opening_h + 0.02,
           f"{leaf.extents[0]:.1f} x {body_h:.1f} body")
     check("door leaf has the grab tab above the wall",
-          leaf.extents[1] >= P.DOOR_TAB_TOP - P.DOOR_CUT_BOTTOM - 0.1,
+          leaf.extents[1] >= P.DOOR_TAB_TOP - P.DOOR_GROOVE_FLOOR - 0.1,
           f"top {leaf.extents[1]:.1f} mm")
+    # threshold groove: the leaf bottom sits in it, so it cannot fall out forward
+    check("door threshold groove is open above its floor",
+          pocket_open(dj, [0, 0, P.DOOR_GROOVE_FLOOR + 0.2], [0, 0, 1],
+                      P.DOOR_CUT_BOTTOM - P.DOOR_GROOVE_FLOOR - 0.2))
+    check("door threshold groove floor is solid",
+          solid_at(dj, [0, 0, P.DOOR_GROOVE_FLOOR - 0.6]))
+    check("door threshold groove side walls are solid",
+          solid_at(dj, [0, P.DOOR_GROOVE_W / 2 + 0.35, P.DOOR_GROOVE_FLOOR + 0.5]))
+    check("door groove captures the decorated leaf",
+          P.DOOR_GROOVE_W - (P.DOOR_LEAF_T + P.DOOR_LEAF_DECOR) >= 2 * P.CLEAR_MIN,
+          f"{P.DOOR_GROOVE_W - (P.DOOR_LEAF_T + P.DOOR_LEAF_DECOR):.2f} mm")
+    check("door groove leaves >=0.6 mm to the side-magnet pocket",
+          (P.WALL_T / 2 - P.MAG_DEPTH) - P.DOOR_GROOVE_W / 2 >= 0.6,
+          f"{(P.WALL_T / 2 - P.MAG_DEPTH) - P.DOOR_GROOVE_W / 2:.2f} mm")
     # the slot must be open upward all the way for the DM to lift the leaf out
     check("door slot is open to the top (leaf removable)",
           pocket_open(dj, [0, 0, P.DOOR_SPRING], [0, 0, 1],
@@ -246,6 +250,18 @@ def run_checks(parts, bases=None):
     check("single leaf fits the opening",
           sl.extents[0] <= P.DOOR_SINGLE_W - 2 * P.CLEAR + 0.02,
           f"{sl.extents[0]:.1f} mm")
+    single_body_h = ((P.DOOR_APEX - P.DOOR_SINGLE_W / 2 - P.DOOR_GROOVE_FLOOR)
+                     + (P.DOOR_SINGLE_W / 2 - P.CLEAR))
+    single_opening_h = P.DOOR_APEX - P.DOOR_GROOVE_FLOOR
+    check("single leaf body fits the opening height",
+          single_body_h <= single_opening_h + 0.02, f"{single_body_h:.1f} mm")
+    check("single door threshold groove is open above its floor",
+          pocket_open(sj, [dc, 0, P.DOOR_GROOVE_FLOOR + 0.2], [0, 0, 1],
+                      P.DOOR_CUT_BOTTOM - P.DOOR_GROOVE_FLOOR - 0.2))
+    check("single door threshold groove floor is solid",
+          solid_at(sj, [dc, 0, P.DOOR_GROOVE_FLOOR - 0.6]))
+    check("single door threshold groove side walls are solid",
+          solid_at(sj, [dc, P.DOOR_GROOVE_W / 2 + 0.35, P.DOOR_GROOVE_FLOOR + 0.5]))
     check("single door channel clears the decorated leaf",
           P.DOOR_CHANNEL - (P.DOOR_LEAF_T + P.DOOR_LEAF_DECOR) >= 2 * P.CLEAR_MIN)
 

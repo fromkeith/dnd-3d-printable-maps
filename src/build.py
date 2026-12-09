@@ -225,7 +225,7 @@ def single_door_demo(parts):
     scene["door_single_jamb"] = geo.stamp(parts["door_single_jamb"], 0, T + g)
     scene["door_single_leaf"] = geo.upright_leaf(
         parts["door_single_leaf"], T / 2 - P.DOOR_SINGLE_LEN / 2,
-        T + g + P.WALL_T / 2, P.DOOR_CUT_BOTTOM)
+        T + g + P.WALL_T / 2, P.DOOR_GROOVE_FLOOR)
     return scene
 
 
@@ -365,7 +365,7 @@ def vault_bay(parts):
     # back middle: centred drop-in door
     scene["door_jamb"] = geo.stamp(parts["door_jamb"], vbx, span)
     scene["door_leaf"] = geo.upright_leaf(parts["door_leaf"], vbx + T / 2,
-                                          span + P.WALL_T / 2, P.DOOR_CUT_BOTTOM)
+                                          span + P.WALL_T / 2, P.DOOR_GROOVE_FLOOR)
 
     # side middles: 2in straight walls, rotated to run along Y
     rot = trimesh.transformations.rotation_matrix(np.pi / 2, [0, 0, 1])

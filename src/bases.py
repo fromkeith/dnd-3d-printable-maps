@@ -99,7 +99,7 @@ def corner_base():
 
 # -------------------------------------------------------------------- doors
 def door_double_base():
-    """2in drop-in double/wide doorway: gabled opening + slot, no leaf/trim."""
+    """2in drop-in double/wide doorway: gabled opening + slot + threshold groove."""
     body = geo.wall_body()
     cuts = geo.magnet_cutters(P.TILE, P.WALL_T)
     hw = P.DOOR_W / 2
@@ -108,11 +108,13 @@ def door_double_base():
     cuts.append(geo.prism_xz(poly, -P.WALL_T / 2 - 1, P.WALL_T / 2 + 1))
     ch = P.DOOR_CHANNEL / 2
     cuts.append(geo.box(-hw, hw, -ch, ch, P.DOOR_SPRING, P.DOOR_APEX + 1))
+    gw = P.DOOR_GROOVE_W / 2
+    cuts.append(geo.box(-hw, hw, -gw, gw, P.DOOR_GROOVE_FLOOR, P.DOOR_CUT_BOTTOM))
     return _clean(body, cuts)
 
 
 def door_single_base():
-    """2in wall: one 1in door bay + one 1in solid pier, centre floor magnet."""
+    """2in wall: one 1in door bay + 1in pier, centre floor magnet + threshold groove."""
     body = geo.wall_body(P.TILE)
     cuts = geo.magnet_cutters(P.TILE, P.WALL_T)
     dc = -P.DOOR_SINGLE_LEN / 2
@@ -123,6 +125,8 @@ def door_single_base():
     cuts.append(geo.prism_xz(poly, -P.WALL_T / 2 - 1, P.WALL_T / 2 + 1))
     ch = P.DOOR_CHANNEL / 2
     cuts.append(geo.box(dc - hw, dc + hw, -ch, ch, spring, P.DOOR_APEX + 1))
+    gw = P.DOOR_GROOVE_W / 2
+    cuts.append(geo.box(dc - hw, dc + hw, -gw, gw, P.DOOR_GROOVE_FLOOR, P.DOOR_CUT_BOTTOM))
     return _clean(body, cuts)
 
 
