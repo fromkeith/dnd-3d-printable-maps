@@ -34,7 +34,7 @@ IMPORTS = [
     ("3x2.stl", "of_3x2"), ("3x3.stl", "of_3x3"), ("3x4.stl", "of_3x4"),
     ("4x1.stl", "of_4x1"), ("4x2.stl", "of_4x2"), ("4x3.stl", "of_4x3"),
     ("4x4.stl", "of_4x4"), ("6x6.stl", "of_6x6"),
-    ("6x6_grid.stl", "of_6x6_grid"),
+    ("6x6_+grid.stl", "of_6x6_grid"),
     ("notch_3x3.stl", "of_notch_3x3"), ("notch_4x4.stl", "of_notch_4x4"),
     ("electronics_2x2.stl", "of_electronics_2x2"),
 ]
