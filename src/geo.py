@@ -140,9 +140,10 @@ def _floor_wear(cuts):
                         P.BASE_H - 0.5, P.BASE_H + 1))
 
 
-def floor_tile(cracked=False):
-    body = box(-P.TILE / 2, P.TILE / 2, -P.TILE / 2, P.TILE / 2, 0, P.BASE_H)
-    cuts = magnet_cutters(P.TILE, P.TILE)
+def floor_tile(cracked=False, base=None):
+    body = base.copy() if base is not None else box(
+        -P.TILE / 2, P.TILE / 2, -P.TILE / 2, P.TILE / 2, 0, P.BASE_H)
+    cuts = [] if base is not None else magnet_cutters(P.TILE, P.TILE)
     _floor_flagstones(cuts)
     _floor_wear(cuts)
     if cracked:

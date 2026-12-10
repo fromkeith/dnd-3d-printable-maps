@@ -38,9 +38,12 @@
 5. **Every fit and every spec dimension is a standing gate in `src/checks.py`.**
    `src/build.py` runs `checks.run_checks()` and exits nonzero on any regression.
    The policy (all clearances are named in `src/params.py`, R2.5):
-   - **Magnets:** design to a nominal **4.0 × 3.0 mm** magnet; the bore is
-     **Ø4.4 × 3.3 mm** (**0.2 mm/side** radial, **0.3 mm** deep) leaving **0.8 mm**
-     of base wall. Never print a magnet at nominal (R1.4/R1.12).
+   - **Magnets:** match the **OpenForge 2.0 bore exactly: Ø5.0 × 3.0 mm deep**.
+     That is the compatibility spec and it accepts the flex-magnetic family
+     (**5×3, 5×2, 4×3, 4×2 mm** and a 5 mm sphere); the reference magnet is
+     **4.0 × 2.0 mm**. The 5 mm bore leaves a **0.5 mm** base skin — a deliberate
+     OpenForge-conformance exception to R1.1's 0.8 mm wall. Never print a magnet
+     at nominal (R1.4/R1.12), and never shrink the bore to gain wall.
    - **Sliding/slotting parts** (door leaves, vault wheel, frieze, inserts) keep
      **≥0.1 mm/side** slip clearance measured on the **full decorated envelope**
      (bands, rivets, ring pull, bevels), not the bare body (R2.9). The wide door

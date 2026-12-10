@@ -15,17 +15,20 @@ WALL_H = 25.4             # wall height above the base (1 in)
 WALL_CAP = 0.8            # 45 deg top cap chamfer (printable, R1.2)
 WALL_TOTAL = BASE_H + WALL_H
 
-# ---- magnet coupling (magnetic-only v1, docs/RESEARCH.md) ---------------
-# Nominal magnet we design for (4 mm discs are in the OpenForge flex set).
-# FDM bores print undersize, so the pocket is deliberately a little larger:
-# radial clearance 0.2 mm/side, depth clearance 0.3 mm behind the magnet.
-MAGNET_D = 4.0
-MAGNET_H = 3.0
-MAG_CLEAR_RADIAL = 0.2    # per side; R1.4 (holes print undersize)
-MAG_CLEAR_DEPTH = 0.3     # room behind the magnet for glue
-MAG_DIA = MAGNET_D + 2 * MAG_CLEAR_RADIAL   # 4.4
+# ---- magnet coupling: OpenForge 2.0 spec (fixed, do not derive) ----------
+# OpenForge magnetic tiles use a 5.0 mm diameter x 3.0 mm deep bore on tile
+# edges. The bore is deliberately oversized so the whole flex-magnetic family
+# drops in: 5x3, 5x2, 4x3, 4x2 mm cylinders and a 5 mm sphere (docs/RESEARCH.md).
+# Compatibility is a hard requirement, so the bore is the spec, not a derived
+# clearance. The reference magnet we design/build around is the 4.0 x 2.0 mm.
+MAG_DIA = 5.0             # OpenForge bore diameter (do not derive from magnet)
+MAG_DEPTH = 3.0           # OpenForge bore depth
 MAG_R = MAG_DIA / 2
-MAG_DEPTH = MAGNET_H + MAG_CLEAR_DEPTH      # 3.3
+MAGNET_D = 4.0            # reference magnet in the accepted family
+MAGNET_H = 2.0
+MAG_FAMILY = ((5.0, 3.0), (5.0, 2.0), (4.0, 3.0), (4.0, 2.0))
+MAG_CLEAR_RADIAL = (MAG_DIA - MAGNET_D) / 2   # 0.5 mm/side for a 4 mm magnet
+MAG_CLEAR_DEPTH = MAG_DEPTH - MAGNET_H        # 1.0 mm behind a 2 mm magnet
 MAG_Z = BASE_H / 2        # centred in the base so floor and wall magnets align
 MAG_CLEAN = 1.0           # cutter over-travel past the face for a clean cut
 
@@ -118,15 +121,20 @@ DIRT_CLOD_R = (1.2, 3.4)  # clod radius range
 DIRT_CLOD_H = 0.60        # clod height contribution
 DIRT_EXTRA_CLODS = 10     # separate raised clod meshes
 DIRT_EXTRA_CLOD_R = (1.8, 3.2)
-DIRT_CRUMBS = 144         # 12x12 jittered crumb grid for loose soil
-DIRT_CRUMB_R = (0.6, 1.4)
+DIRT_CRUMBS = 121         # 11x11 jittered crumb grid for loose soil
+DIRT_CRUMB_R = (0.9, 1.5)
 DIRT_RUT_DEPTH = 0.28     # shallow foot rut
 DIRT_RUT_W = 1.3          # rut Gaussian width
+DIRT_EDGE_KEEPOUT = 2.2   # keep scatter off the flat border ring
 
-MOSS_TILE_CLUMPS = 40     # moss cushions per tile
-MOSS_TILE_R = (1.8, 4.0)  # cushion radius range
-MOSS_TILE_SQUASH = 0.55   # cushion z squash
+MOSS_TILE_CLUMPS = 40     # moss patches per tile
+MOSS_TILE_R = (1.8, 4.0)  # patch radius range
+MOSS_TILE_SQUASH = 0.55   # patch z squash
 MOSS_TILE_SPACING = 5.5   # jittered-grid spacing
+MOSS_PITCH = 0.60         # fused-carpet field pitch (coarser than NATURE_PITCH)
+MOSS_MAT_Z = 4.8          # blob centre height (embeds below the flagstone top)
+MOSS_MAT_H = 10.0         # field domain height
+MOSS_MARGIN = 4.0         # field margin for a seam-matched carpet
 
 MAPLE_UNDER = 9           # large underlayer maple leaves (3x3 grid)
 MAPLE_UNDER_R = (11.0, 14.0)
@@ -139,31 +147,45 @@ MAPLE_FOCAL_R = (9.0, 11.0)
 MAPLE_T = 0.70            # leaf thickness (>= 0.6 mm feature floor)
 MAPLE_MAT_H = 0.30        # leaf-coloured mat under the pile
 
-GRAVEL_TILE_COUNT = 24    # pebbles per tile
-GRAVEL_TILE_R = (0.8, 2.6)  # pebble radius range
+GRAVEL_TILE_COUNT = 110   # pebbles per tile (a true gravel bed, not a soft field)
+GRAVEL_TILE_R = (0.7, 1.9)  # pebble radius range (>=0.7 mm prints clean)
+GRAVEL_PAD = 20.0         # flat standing slab width (mm)
 
 TUFT_BASE_R = 2.6         # grass root plug radius
 TUFT_BASE_H = 1.4         # root plug height
 TUFT_BLADES = 8           # flat blades per clump (readable at 28 mm)
 TUFT_BLADE_W0 = 1.8       # blade width at the root
-TUFT_BLADE_W1 = 0.8       # blade width at the tip (>= 0.6 mm feature floor)
-TUFT_BLADE_T = 0.8        # blade thickness
+TUFT_BLADE_W1 = 1.0       # blade width below the tip (>= 0.6 mm feature floor)
+TUFT_BLADE_TIP = 0.7      # blunt tip width (>= 0.6 mm; kills the crystal read)
+TUFT_BLADE_T = 1.0        # blade thickness (fleshy leaf, not a flat shard)
+TUFT_RIB_W = 0.6          # raised central rib width
+TUFT_RIB_H = 0.30         # rib height above each face
+TUFT_SPLAY = (0.10, 0.40) # blade lean range (rad)
 TUFT_SOCKET_D = 2.6       # tuft socket diameter
 TUFT_SOCKET_DEPTH = 1.2   # blind socket depth
 
 BUSH_R = 11.0             # bush envelope radius
 BUSH_H = 18.0             # bush height
 BUSH_LOBES = 12           # overlapping lobe spheres
+BUSH_SMOOTH = 8           # Taubin passes after the union (kills crease seams)
+BUSH_SKIRT_R = 0.98       # root skirt top radius (fraction of R)
+BUSH_SKIRT_H = 0.30       # root skirt height (fraction of H)
 
 LOG_L = 38.0              # log length
 LOG_R = 5.0               # log radius (half-log height 5 mm)
+LOG_END_RINGS = (1.5, 2.7, 3.7)  # concentric end-grain grooves at the cut end
+LOG_END_W = 0.7           # end-grain groove width
+LOG_END_DEPTH = 0.45      # end-grain groove depth
 
 TREE_TRUNK_H = 40.0       # trunk height (canopy sits here)
 TREE_TRUNK_R = 2.8        # trunk radius
 TREE_ROOT_D = 10.0        # root flare footprint
 TREE_ROOT_H = 4.0         # root flare height (self-supporting)
-TREE_BRANCH_R = 1.3       # branch radius
+TREE_BRANCH_R = 1.4       # branch radius at the trunk
+TREE_BRANCH_R_TIP = 0.55  # branch tip radius (tapered, blunt)
 TREE_BRANCH_L = 10.0      # branch length
+TREE_BRANCH_TILT = (0.45, 0.72)  # branch tilt from vertical (rad)
+TREE_ROOT_BUTTRESS = 4    # root fins into the base
 TREE_PEG_D = 3.0          # canopy peg diameter
 TREE_PEG_H = 5.0          # canopy peg height
 TREE_SOCKET_D = 3.4       # canopy socket diameter (0.2 mm/side clearance)

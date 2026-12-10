@@ -317,6 +317,16 @@ def nature_repeat(parts):
     return scene
 
 
+def tree_demo(parts):
+    """Assembled two-piece tree: the canopy seats on the trunk peg."""
+    scene = {}
+    scene["tree_trunk"] = parts["tree_trunk"].copy()
+    canopy = parts["tree_canopy"].copy()
+    canopy.apply_translation([0.0, 0.0, P.TREE_TRUNK_H])
+    scene["tree_canopy"] = canopy
+    return scene
+
+
 def vault_bay(parts):
     """6x6in vault room: wrap corners + one 2in wall per side middle."""
     g = P.TILE_GAP
@@ -452,6 +462,7 @@ def main():
     export_glb(wrap_demo(parts), "wrap.glb")
     export_glb(nature_demo(parts), "nature.glb")
     export_glb(nature_repeat(parts), "nature_repeat.glb")
+    export_glb(tree_demo(parts), "tree.glb")
     export_glb(single_door_demo(parts), "single_door.glb")
     export_glb(tiny_demo(parts), "tiny_wall.glb")
     print("done.")

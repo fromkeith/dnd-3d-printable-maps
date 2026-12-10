@@ -60,9 +60,10 @@ size. The practical minimum for a round platform is 2×2 (four corners); a 1×2/
 strip cannot have four distinct corners.
 
 Spec constants: 25.4 mm grid, 50.8 mm 2×2 tile, 6 mm base, 12.7 mm wall,
-31.4 mm wall height. Magnets: nominal 4.0 × 3.0 mm, bore Ø4.4 × 3.3 mm (0.2 mm/side
-radial + 0.3 mm deep), 0.8 mm of base wall. Sliding fit: ≥0.1 mm/side on the full
-decorated envelope (the wide door channel is 5.0 mm).
+31.4 mm wall height. Magnets: **OpenForge bore Ø5.0 × 3.0 mm** (accepts 5×3,
+5×2, 4×3, 4×2 mm and a 5 mm sphere; reference magnet 4.0 × 2.0 mm), 0.5 mm
+base skin. Sliding fit: ≥0.1 mm/side on the full decorated envelope (the wide
+door channel is 5.0 mm).
 
 ## How to clone a base into a new piece
 

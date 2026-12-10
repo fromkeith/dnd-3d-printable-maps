@@ -20,6 +20,7 @@ from shapely.geometry import Point, Polygon
 from shapely.ops import unary_union
 from trimesh.boolean import difference, intersection, union
 
+import bases
 import geo
 import params as P
 
@@ -103,17 +104,45 @@ def _displace(m, amp=0.4, freq=0.35, seed=0.0):
 
 # -------------------------------------------------------------------- grass
 def grass_tuft(seed: int = 1) -> trimesh.Trimesh:
-    """A clump of thick, leaning blades on a root plug with a 2.6 mm socket."""
+    """Fleshy, ribbed leaf clump on a flared root plug with a 2.6 mm socket.
+
+    The blind read of the old version was "crystal shards": knife tips on flat
+    faceted blades.  The rework blunts and widens every tip (>=0.6 mm), gives
+    each leaf a raised midrib on both faces, and flares the root into the base.
+    """
     rng = np.random.default_rng(seed)
-    parts = [geo.cyl(P.TUFT_BASE_R, 0.0, P.TUFT_BASE_H, sections=28)]
+    base = trimesh.creation.revolve(
+        np.array([[0.0, 0.0],
+                  [P.TUFT_BASE_R * 1.15, 0.0],
+                  [P.TUFT_BASE_R * 1.05, P.TUFT_BASE_H * 0.55],
+                  [P.TUFT_BASE_R * 0.92, P.TUFT_BASE_H],
+                  [0.0, P.TUFT_BASE_H]]), sections=28, cap=True)
+    parts = [base]
     for _ in range(P.TUFT_BLADES):
         h = rng.uniform(5.0, 8.0)
-        w0, w1, t = P.TUFT_BLADE_W0, P.TUFT_BLADE_W1, P.TUFT_BLADE_T
-        pts = [(-w0 / 2, 0.0), (w0 / 2, 0.0), (w1 / 2, h * 0.72),
-               (w1 * 0.15, h), (-w1 / 2, h * 0.72)]
+        w0, tw, t = P.TUFT_BLADE_W0, P.TUFT_BLADE_TIP, P.TUFT_BLADE_T
+        # lanceolate leaf outline (widest mid-blade, rounded tip), not a rectangle
+        zs = np.linspace(0.0, h * 0.97, 9)
+        u = zs / (h * 0.97)
+        ws = (w0 / 2) * (0.35 + 0.65 * np.sin(np.pi * u) ** 0.65)
+        ws[0] = w0 / 2
+        ws[-1] = tw / 2
+        pts = [(-ws[i], zs[i]) for i in range(len(zs))]
+        pts += [(ws[i], zs[i]) for i in range(len(zs) - 1, -1, -1)]
         blade = geo.prism_xz(pts, -t / 2, t / 2)
+        # round midrib on both faces (a cylinder, not a rectangular strip)
+        for side in (1, -1):
+            rib = trimesh.creation.cylinder(
+                radius=0.22, height=h * 0.86, sections=8)
+            rib.apply_translation(
+                [0.0, side * (t / 2 + 0.10), 0.4 + h * 0.43])
+            blade = union([blade, rib], engine="manifold")
+        v = blade.vertices.copy()
+        v[:, 0] += 0.30 * np.sin(np.pi * np.clip(
+            (v[:, 2] - 0.4) / (h * 0.9), 0.0, 1.0))
+        blade.vertices = v
         blade.apply_transform(trimesh.transformations.rotation_matrix(
-            rng.uniform(0.10, 0.50), [0, 1, 0]))
+            rng.uniform(*P.TUFT_SPLAY), [0, 1, 0]))
         blade.apply_transform(trimesh.transformations.rotation_matrix(
             rng.uniform(0, 2 * np.pi), [0, 0, 1]))
         blade.apply_translation([rng.uniform(-1.30, 1.30),
@@ -122,16 +151,17 @@ def grass_tuft(seed: int = 1) -> trimesh.Trimesh:
     body = union(parts, engine="manifold")
     socket = geo.cyl(P.TUFT_SOCKET_D / 2, -0.1, P.TUFT_SOCKET_DEPTH,
                      sections=20)
-    return difference([body, socket], engine="manifold")
+    body = difference([body, socket], engine="manifold")
+    return _largest_body(body)
 
 
 # --------------------------------------------------------------------- bush
 def bush(seed: int = 1) -> trimesh.Trimesh:
-    """A clump of overlapping lobes (not a smoothed sphere) on a small root disc."""
+    """A fused, lobed shrub on a solid root mound (no neck, no crease seams)."""
     R, H = P.BUSH_R, P.BUSH_H
     rng = np.random.default_rng(seed)
 
-    core = trimesh.creation.icosphere(subdivisions=2, radius=R * 0.44)
+    core = trimesh.creation.icosphere(subdivisions=3, radius=R * 0.44)
     core.apply_scale([1.0, 1.0, 0.80])
     core.apply_translation([0, 0, H * 0.34])
     parts = [core]
@@ -140,124 +170,272 @@ def bush(seed: int = 1) -> trimesh.Trimesh:
         rr = R * rng.uniform(0.25, 0.58)
         z = H * rng.uniform(0.28, 0.80)
         r = R * rng.uniform(0.25, 0.42)
-        s = trimesh.creation.icosphere(subdivisions=2, radius=r)
-        s.apply_scale([1.0, rng.uniform(0.82, 1.18), rng.uniform(0.70, 1.00)])
+        s = trimesh.creation.icosphere(subdivisions=3, radius=r)
+        s.apply_scale([rng.uniform(0.90, 1.18),
+                       rng.uniform(0.80, 1.22),
+                       rng.uniform(0.58, 1.00)])
+        s.apply_translation([rr * math.cos(a), rr * math.sin(a), z])
+        parts.append(s)
+
+    # flattened crown clusters give a leafy top, not a cauliflower head
+    for k in range(5):
+        a = 2 * np.pi * k / 5 + 0.4
+        rr = R * rng.uniform(0.18, 0.46)
+        z = H * rng.uniform(0.62, 0.88)
+        s = trimesh.creation.icosphere(
+            subdivisions=3, radius=R * rng.uniform(0.18, 0.28))
+        s.apply_scale([1.0, 0.72, 0.38])
         s.apply_translation([rr * math.cos(a), rr * math.sin(a), z])
         parts.append(s)
 
     m = union(parts, engine="manifold")
-    m = _displace(m, amp=0.45, freq=0.36, seed=seed)
-    m = _displace(m, amp=0.30, freq=1.35, seed=seed + 3.0)
+    m = _displace(m, amp=0.34, freq=0.36, seed=seed)
+    m = trimesh.smoothing.filter_taubin(
+        m, lamb=0.5, nu=0.53, iterations=P.BUSH_SMOOTH)
+    m = _displace(m, amp=0.14, freq=1.55, seed=seed + 3.0)
     m = _clip_bottom(m, 0.0, H + 3, R + 5)
-    stem = geo.cyl(R * 0.22, 0.0, H * 0.55, sections=24)
-    base = geo.cyl(R * 0.55, 0.0, 1.2, sections=32)
-    return union([m, stem, base], engine="manifold")
+
+    # a solid, ~40 deg root mound replaces the thin disc and the neck undercut
+    skirt = trimesh.creation.revolve(
+        np.array([[0.0, 0.0],
+                  [R * 0.58, 0.0],
+                  [R * 0.58, 0.8],
+                  [R * P.BUSH_SKIRT_R, H * P.BUSH_SKIRT_H * 0.7],
+                  [R * P.BUSH_SKIRT_R, H * P.BUSH_SKIRT_H],
+                  [0.0, H * P.BUSH_SKIRT_H]]), sections=36, cap=True)
+    return union([m, skirt], engine="manifold")
 
 
 # ---------------------------------------------------------------------- log
 def log(seed: int = 1) -> trimesh.Trimesh:
     """Half-log with a flat bed, taper, slight bow, bark grooves and a broken end."""
     L, r = P.LOG_L, P.LOG_R
-    body = trimesh.creation.cylinder(radius=r, height=L, sections=44)
+    rng = np.random.default_rng(seed)
+    body = trimesh.creation.cylinder(radius=r, height=L, sections=64)
     body.apply_transform(trimesh.transformations.rotation_matrix(np.pi / 2, [0, 1, 0]))
-    v = body.vertices.copy()
-    x = v[:, 0]
-    t = (x - x.min()) / max(x.max() - x.min(), 1e-9)
-    s = 0.84 + 0.30 * t
-    v[:, 1] *= s
-    v[:, 2] *= s
-    v[:, 1] += 1.8 * np.sin(np.pi * t)          # gentle plan-view bow
-    body.vertices = v
+    # full round log (a half-cylinder reads as a boat hull); small flat chord bed
+    body.apply_translation([0, 0, r])
+    body = _clip_bottom(body, 0.8, 2 * r + 2, L)
+    body.apply_translation([0, 0, -0.8])
+    # irregular bark (not full-length machined flutes), then re-flatten the bed
+    body = _displace(body, amp=0.35, freq=0.80, seed=seed)
+    body = _displace(body, amp=0.20, freq=2.60, seed=seed + 2.0)
     body = _clip_bottom(body, 0.0, 2 * r + 2, L)
-    body.apply_translation([0, 0, 0])            # bed already at z=0
 
     cuts = []
-    for a in (0.45, 1.05, 2.10, 2.65):
-        g = trimesh.creation.box(extents=[L + 2, 0.8, 0.9])
-        g.apply_transform(trimesh.transformations.rotation_matrix(a, [1, 0, 0]))
-        g.apply_translation([0, r * math.cos(a), r + r * math.sin(a)])
-        cuts.append(g)
-    # break the +X end with a couple of angled wedges
-    for a, y in ((0.35, -1.6), (-0.25, 1.8)):
-        g = trimesh.creation.box(extents=[6, 3.0, 3.0])
-        g.apply_transform(trimesh.transformations.rotation_matrix(a, [0, 1, 0]))
-        g.apply_translation([L / 2 + 1.2, y, r * 0.9])
+    # jagged, splintered +X break instead of the old machined slot
+    for k in range(2):
+        g = trimesh.creation.box(extents=[rng.uniform(2.5, 4.5),
+                                         rng.uniform(1.8, 3.0),
+                                         rng.uniform(1.8, 3.0)])
+        g.apply_transform(trimesh.transformations.rotation_matrix(
+            rng.uniform(-0.5, 0.5), [0, 1, 0]))
+        g.apply_transform(trimesh.transformations.rotation_matrix(
+            rng.uniform(-0.5, 0.5), [1, 0, 0]))
+        g.apply_translation([L / 2 + rng.uniform(0.4, 1.8),
+                             rng.uniform(-2.4, 2.4),
+                             rng.uniform(1.0, 2.9)])
         cuts.append(g)
     body = difference([body, union(cuts, engine="manifold")], engine="manifold")
 
-    stub = trimesh.creation.cylinder(radius=1.35, height=6.5, sections=16)
-    d = np.array([0.55, 0.25, 0.80])
-    d /= np.linalg.norm(d)
-    mid = np.array([-L * 0.18, 0.0, r * 1.1]) + d * 3.0
-    rot = trimesh.geometry.align_vectors([0, 0, 1], d)
-    stub.apply_transform(rot)
-    stub.apply_translation(mid)
-    return union([body, stub], engine="manifold")
+    knot = trimesh.creation.icosphere(subdivisions=1, radius=1.2)
+    knot.apply_scale([1.0, 1.0, 0.55])
+    knot.apply_translation([L * 0.12, r * 0.55,
+                            r + math.sqrt(max(r * r - (r * 0.55) ** 2, 0.0))
+                            - 0.4])
+    body = union([body, knot], engine="manifold")
+
+    def _broken_branch(base, direction, length, rad):
+        dd = np.array(direction, float)
+        dd /= np.linalg.norm(dd)
+        br = trimesh.creation.cylinder(radius=1.0, height=length, sections=14)
+        v = br.vertices.copy()
+        t = (v[:, 2] + length / 2) / length
+        rr = rad * (1.0 - t) + 0.55 * t
+        v[:, 0] *= rr
+        v[:, 1] *= rr
+        br.vertices = v
+        br.apply_transform(trimesh.geometry.align_vectors([0, 0, 1], dd))
+        br.apply_translation(np.array(base, float) + dd * length / 2)
+        tip = np.array(base, float) + dd * length
+        for a, off in ((0.55, (0.0, 0.0, 0.0)), (-0.45, (0.25, 0.2, 0.0))):
+            cut = trimesh.creation.box(
+                extents=[rad * 1.3, rad * 1.3, rad * 1.3])
+            cut.apply_transform(trimesh.transformations.rotation_matrix(
+                a, [0, 1, 0]))
+            cut.apply_transform(trimesh.transformations.rotation_matrix(
+                0.4, [1, 0, 0]))
+            cut.apply_translation(tip + np.array(off))
+            br = difference([br, cut], engine="manifold")
+        return _largest_body(br)
+
+    # four short broken branches rooted on the visible log surface
+    stubs = [
+        _broken_branch((-L * 0.28, 0.0, r + 4.2), (0.45, 0.20, 0.80),
+                       5.0, 1.2),
+        _broken_branch((-L * 0.10, -3.8, r + 1.5), (-0.35, -0.70, 0.60),
+                       4.5, 1.0),
+        _broken_branch((L * 0.12, 3.6, r + 1.8), (0.20, 0.70, 0.60),
+                       4.8, 1.1),
+        _broken_branch((L * 0.30, -2.0, r + 3.5), (-0.20, -0.40, 0.80),
+                       4.0, 0.9),
+    ]
+
+    moss = []
+    for mx, my, mr in ((L * 0.02, 1.2, 1.8), (L * 0.32, -1.5, 1.3)):
+        s = trimesh.creation.icosphere(subdivisions=1, radius=mr)
+        s.apply_scale([1.0, 0.80, 0.22])
+        s.apply_translation([mx, my,
+                             r + math.sqrt(max(r * r - my * my, 0.0)) - 0.3])
+        moss.append(s)
+
+    result = union([body] + stubs + moss, engine="manifold")
+    result = _clip_bottom(result, 0.0, 2 * r + 2, L + 4)
+    return _largest_body(result)
 
 
 # --------------------------------------------------------------------- tree
 def tree_trunk(seed: int = 1) -> trimesh.Trimesh:
-    """Root flare + trunk + three self-supporting branches + a 3 mm top peg."""
+    """Organic trunk: round root flare, buttresses, tapered limbs, burl crown.
+
+    The old version used a square frustum root and uniform cylinder limbs with
+    ball tips; the blind read it as a coat rack / candelabrum.  The rework
+    rounds the root, tapers the limbs to blunt broken tips, adds root fins and
+    bark, and hides the canopy peg in an irregular burl crown.
+    """
     H, r = P.TREE_TRUNK_H, P.TREE_TRUNK_R
-    parts = [
-        geo.frustum(P.TREE_ROOT_D, P.TREE_ROOT_D, 0.0,
-                    r * 2.2, r * 2.2, P.TREE_ROOT_H),
-        geo.cyl(r, P.TREE_ROOT_H - 0.2, H, sections=28),
-    ]
+    root = trimesh.creation.revolve(
+        np.array([[0.0, 0.0],
+                  [P.TREE_ROOT_D / 2, 0.0],
+                  [P.TREE_ROOT_D / 2 * 0.84, P.TREE_ROOT_H * 0.55],
+                  [r * 1.12, P.TREE_ROOT_H],
+                  [0.0, P.TREE_ROOT_H]]), sections=36, cap=True)
+    trunk_h = H - (P.TREE_ROOT_H - 0.2)
+    trunk = trimesh.creation.cylinder(radius=1.0, height=trunk_h, sections=28)
+    v = trunk.vertices.copy()
+    tt = (v[:, 2] + trunk_h / 2) / trunk_h
+    rad = r * 1.12 * (1.0 - tt) + r * 0.78 * tt
+    v[:, 0] *= rad
+    v[:, 1] *= rad
+    trunk.vertices = v
+    trunk.apply_translation([0, 0, P.TREE_ROOT_H - 0.2 + trunk_h / 2])
+    parts = [root, trunk]
+
+    # root buttresses: irregular triangular fins that blend trunk into ground
+    for k in range(P.TREE_ROOT_BUTTRESS):
+        a = 2 * np.pi * k / P.TREE_ROOT_BUTTRESS + 0.25 + 0.08 * k
+        reach = P.TREE_ROOT_D / 2 * (0.86 + 0.10 * (k % 2))
+        top = P.TREE_ROOT_H * (0.80 + 0.12 * (k % 3))
+        fin = geo.prism_xz([(r * 0.70, 0.0), (reach, 0.0),
+                            (r * 1.10, top)], -0.6, 0.6)
+        fin.apply_transform(
+            trimesh.transformations.rotation_matrix(a, [0, 0, 1]))
+        parts.append(fin)
+
     for k in range(3):
         a = 2 * np.pi * k / 3 + 0.35
-        tilt = 0.62
+        tilt = 0.48 + 0.11 * k
         d = np.array([math.cos(a) * math.sin(tilt),
                       math.sin(a) * math.sin(tilt), math.cos(tilt)])
         base = np.array([math.cos(a) * r * 0.55,
                          math.sin(a) * r * 0.55, H * (0.56 + 0.10 * k)])
         L = P.TREE_BRANCH_L * (1.0 - 0.10 * k)
         mid = base + d * L / 2
-        br = trimesh.creation.cylinder(radius=P.TREE_BRANCH_R, height=L, sections=16)
+        br = trimesh.creation.cylinder(radius=1.0, height=L, sections=14)
+        v = br.vertices.copy()
+        t = (v[:, 2] + L / 2) / L
+        rad = P.TREE_BRANCH_R * (1.0 - t) + P.TREE_BRANCH_R_TIP * t
+        v[:, 0] *= rad
+        v[:, 1] *= rad
+        br.vertices = v
         br.apply_transform(trimesh.geometry.align_vectors([0, 0, 1], d))
         br.apply_translation(mid)
         parts.append(br)
+        knuckle = trimesh.creation.icosphere(
+            subdivisions=1, radius=P.TREE_BRANCH_R * 1.35)
+        knuckle.apply_translation(base)
+        parts.append(knuckle)
+
+        # a forked twig at each branch tip (tree, not a coat hook)
+        tip = base + d * L
+        td = d + np.array([math.cos(a) * 0.55, math.sin(a) * 0.55, 0.35])
+        td /= np.linalg.norm(td)
+        tw = trimesh.creation.cylinder(radius=1.0, height=3.2, sections=8)
+        v = tw.vertices.copy()
+        t = (v[:, 2] + 3.2 / 2) / 3.2
+        rr = 0.45 * (1.0 - t) + 0.30 * t
+        v[:, 0] *= rr
+        v[:, 1] *= rr
+        tw.vertices = v
+        tw.apply_transform(trimesh.geometry.align_vectors([0, 0, 1], td))
+        tw.apply_translation(tip + td * 1.0)
+        parts.append(tw)
+
+    # a few leaf-bearing twigs under the canopy seat: unmistakably a tree
+    for k in range(4):
+        a = 2 * np.pi * k / 4 + 0.30
+        base = np.array([math.cos(a) * r * 0.75,
+                         math.sin(a) * r * 0.75, H - 8.0])
+        dt = np.array([math.cos(a) * math.sin(0.78),
+                       math.sin(a) * math.sin(0.78), math.cos(0.78)])
+        tw = trimesh.creation.cylinder(radius=1.0, height=6.0, sections=8)
+        v = tw.vertices.copy()
+        t = (v[:, 2] + 3.0) / 6.0
+        rr = 0.55 * (1.0 - t) + 0.30 * t
+        v[:, 0] *= rr
+        v[:, 1] *= rr
+        tw.vertices = v
+        tw.apply_transform(trimesh.geometry.align_vectors([0, 0, 1], dt))
+        tw.apply_translation(base + dt * 3.0)
+        parts.append(tw)
+
     body = union(parts, engine="manifold")
 
-    # a few vertical bark grooves (keep them shallow so the trunk stays one body)
+    # vertical bark grooves, varied widths/heights so they read as bark
     cuts = []
-    for a in (0.4, 1.9, 3.6, 5.0):
-        g = trimesh.creation.box(extents=[0.9, 0.9, H - 8])
+    for a, w, top in ((0.4, 0.9, H - 7), (1.2, 0.7, H - 10),
+                      (1.9, 0.9, H - 6), (2.7, 0.7, H - 11),
+                      (3.6, 0.9, H - 7), (5.0, 0.8, H - 9)):
+        g = trimesh.creation.box(extents=[w, w, top])
         g.apply_transform(trimesh.transformations.rotation_matrix(a, [0, 0, 1]))
-        g.apply_translation([r * math.cos(a), r * math.sin(a), H / 2 + 2])
+        g.apply_translation([r * math.cos(a), r * math.sin(a), top / 2 + 2])
         cuts.append(g)
     body = difference([body, union(cuts, engine="manifold")], engine="manifold")
 
     peg = geo.cyl(P.TREE_PEG_D / 2, H - 0.2, H + P.TREE_PEG_H, sections=20)
-    return union([body, peg], engine="manifold")
+    return _largest_body(union([body, peg], engine="manifold"))
 
 
 def tree_canopy(seed: int = 1) -> trimesh.Trimesh:
-    """A lobed, self-supporting conifer canopy with a 3.4 mm blind socket."""
+    """Tiered conifer with a monotonic, self-supporting profile and a socket.
+
+    The old tiers stepped outward, producing planar branch fins and >45 deg
+    undercuts.  The rework keeps a decreasing radius, reduces the lobe
+    amplitude, cuts shallow horizontal tier grooves instead of ledges, and
+    blunts the apex.
+    """
     R, H = P.TREE_CANOPY_R, P.TREE_CANOPY_H
-    # tiered conifer: small outward steps (<45 deg from vertical) create a lobed
-    # silhouette without turning the canopy into a support-needing mushroom.
     prof = np.array([
         [0.0, 0.0], [R, 0.0],
-        [R * 0.94, H * 0.10], [R * 0.82, H * 0.18], [R * 0.88, H * 0.26],
-        [R * 0.70, H * 0.36], [R * 0.76, H * 0.44],
-        [R * 0.54, H * 0.56], [R * 0.60, H * 0.64],
-        [R * 0.36, H * 0.76], [R * 0.42, H * 0.84],
-        [R * 0.18, H * 0.93], [1.8, H], [0.0, H],
+        [R * 0.93, H * 0.08], [R * 0.86, H * 0.16], [R * 0.80, H * 0.24],
+        [R * 0.72, H * 0.34], [R * 0.66, H * 0.44],
+        [R * 0.56, H * 0.54], [R * 0.50, H * 0.64],
+        [R * 0.38, H * 0.74], [R * 0.32, H * 0.84],
+        [R * 0.20, H * 0.92], [1.6, H], [0.0, H],
     ])
     m = trimesh.creation.revolve(prof, sections=56, cap=True)
     v = m.vertices.copy()
     th = np.arctan2(v[:, 1], v[:, 0])
     rr = np.hypot(v[:, 0], v[:, 1])
     z = v[:, 2]
-    n = (0.5 + 0.28 * np.sin(3.0 * th + 0.22 * z + seed)
-         + 0.16 * np.sin(7.0 * th - 0.37 * z + 2.0 * seed)
-         + 0.08 * np.sin(13.0 * th + 0.55 * z + 3.0 * seed))
-    scale = 1.0 + 0.16 * (n - 0.5) * 2.0
+    n = (0.5 + 0.20 * np.sin(3.0 * th + 0.22 * z + seed)
+         + 0.10 * np.sin(7.0 * th - 0.37 * z + 2.0 * seed)
+         + 0.05 * np.sin(13.0 * th + 0.55 * z + 3.0 * seed))
+    scale = 1.0 + 0.10 * (n - 0.5) * 2.0
     v[:, 0] = np.cos(th) * rr * scale
     v[:, 1] = np.sin(th) * rr * scale
     m.vertices = v
-    m = _displace(m, amp=0.28, freq=1.25, seed=seed + 5.0)
+    m = _displace(m, amp=0.16, freq=1.25, seed=seed + 5.0)
     m = _clip_bottom(m, 0.0, H + 2, R + 4)
     socket = geo.cyl(P.TREE_SOCKET_D / 2, -0.1, P.TREE_SOCKET_DEPTH, sections=22)
     return difference([m, socket], engine="manifold")
@@ -310,6 +488,11 @@ def _jitter_grid(T, n, rng, jitter=0.35):
     return [(-T / 2 + (i + 0.5) * step + rng.uniform(-jitter, jitter) * step,
              -T / 2 + (j + 0.5) * step + rng.uniform(-jitter, jitter) * step)
             for i in range(n) for j in range(n)]
+
+
+def _near_edge(cx, cy, T, margin=2.2):
+    h = T / 2
+    return max(abs(cx), abs(cy)) > h - margin
 
 
 def _near_corner(cx, cy, T, margin=7.5):
@@ -410,9 +593,7 @@ def floor_dirt(seed: int = 1) -> trimesh.Trimesh:
     """Standard 2x2 loose-soil tile: periodic heightfield, clods and crumbs.
     No pegs, pads, flock pits or long crack cuts: a usable dirt floor."""
     T = P.TILE
-    body = geo.box(-T / 2, T / 2, -T / 2, T / 2, 0.0, P.BASE_H)
-    cuts = geo.magnet_cutters(T, T)
-    body = difference([body, union(cuts, engine="manifold")], engine="manifold")
+    body = bases.floor_base()
 
     xs, ys, top = _dirt_top(seed)
     body = union([body, _heightfield_solid(xs, ys, top, P.BASE_H - 0.6)],
@@ -424,7 +605,7 @@ def floor_dirt(seed: int = 1) -> trimesh.Trimesh:
         r = rng.uniform(*P.DIRT_EXTRA_CLOD_R)
         cx = rng.uniform(-T / 2, T / 2)
         cy = rng.uniform(-T / 2, T / 2)
-        if _near_corner(cx, cy, T):
+        if _near_corner(cx, cy, T) or _near_edge(cx, cy, T, P.DIRT_EDGE_KEEPOUT):
             continue
         sy = rng.uniform(0.80, 1.20)
         sz = rng.uniform(0.30, 0.42)
@@ -438,6 +619,8 @@ def floor_dirt(seed: int = 1) -> trimesh.Trimesh:
     n = max(3, int(round(P.DIRT_CRUMBS ** 0.5)))
     for cx, cy in _jitter_grid(T, n, rng, jitter=0.42):
         r = rng.uniform(*P.DIRT_CRUMB_R)
+        if _near_edge(cx, cy, T, P.DIRT_EDGE_KEEPOUT):
+            continue
         sy = rng.uniform(0.75, 1.25)
         sz = rng.uniform(0.35, 0.55)
         for wx, wy in _wrap_copies(cx, cy, r, T):
@@ -451,14 +634,14 @@ def floor_dirt(seed: int = 1) -> trimesh.Trimesh:
         r = rng.uniform(1.8, 2.8)
         cx = rng.uniform(-T / 2, T / 2)
         cy = rng.uniform(-T / 2, T / 2)
-        if _near_corner(cx, cy, T):
+        if _near_corner(cx, cy, T) or _near_edge(cx, cy, T, P.DIRT_EDGE_KEEPOUT):
             continue
         sy = rng.uniform(0.80, 1.20)
         sz = rng.uniform(0.30, 0.40)
         for wx, wy in _wrap_copies(cx, cy, r, T):
-            s = trimesh.creation.icosphere(subdivisions=0, radius=r)
-            s.apply_scale([1.0, sy, sz])
-            s.apply_translation([wx, wy, P.BASE_H + 0.45])
+            s = trimesh.creation.icosphere(subdivisions=1, radius=r)
+            s.apply_scale([1.0, sy, 0.45])
+            s.apply_translation([wx, wy, P.BASE_H + 0.20])
             stones.append(s)
 
     body = union([body] + clods + crumbs + stones, engine="manifold")
@@ -468,11 +651,48 @@ def floor_dirt(seed: int = 1) -> trimesh.Trimesh:
 
 
 # ------------------------------------------------------------------ moss tile
-def floor_moss(seed: int = 1) -> trimesh.Trimesh:
-    """Standard flagstone tile with wrapped moss cushions in joints and patches."""
+def _moss_carpet(centers, seed):
+    """Fuse the patch centres into one continuous, lobed moss mat.
+
+    The old separate squashed spheres read as pebbles; a single metaball mass
+    with a fine irregular top reads as moss/lichen. The field is evaluated with
+    a margin and periodic copies so repeated tiles meet at the same surface.
+    """
     T = P.TILE
-    body = geo.floor_tile()
-    parts = [body]
+    pitch = P.MOSS_PITCH
+    x0 = -T / 2 - P.MOSS_MARGIN
+    span = T + 2 * P.MOSS_MARGIN
+    n = int(math.ceil(span / pitch)) + 1
+    nz = int(math.ceil(P.MOSS_MAT_H / pitch)) + 1
+    rng = np.random.default_rng(seed + 41)
+    blobs = []
+    limit = T / 2 + P.MOSS_MARGIN + 6.0
+    for cx, cy in centers:
+        for dx in (-T, 0.0, T):
+            for dy in (-T, 0.0, T):
+                px, py = cx + dx, cy + dy
+                if abs(px) > limit or abs(py) > limit:
+                    continue
+                r = rng.uniform(1.9, 3.2)
+                blobs.append(((px, py, P.MOSS_MAT_Z + rng.uniform(-0.6, 0.4)),
+                              r, 1.0))
+                for _ in range(3):
+                    blobs.append((
+                        (px + rng.uniform(-0.9, 0.9) * r,
+                         py + rng.uniform(-0.9, 0.9) * r,
+                         P.MOSS_MAT_Z + rng.uniform(0.3, 1.6)),
+                        rng.uniform(0.65, 1.4),
+                        rng.uniform(0.30, 0.65)))
+    field = metaball_field((n, n, nz), pitch, (x0, x0, 0.0), blobs)
+    m = field_mesh(field, pitch, (x0, x0, 0.0), threshold=0.55, smooth=4)
+    m = _displace(m, amp=0.16, freq=1.35, seed=seed + 9.0)
+    return _largest_body(m)
+
+
+def floor_moss(seed: int = 1) -> trimesh.Trimesh:
+    """Flagstone tile with a fused, lobed moss carpet in joints and patches."""
+    T = P.TILE
+    body = geo.floor_tile(base=bases.floor_base())
     rng = np.random.default_rng(seed)
 
     step = P.MOSS_TILE_SPACING
@@ -482,22 +702,14 @@ def floor_moss(seed: int = 1) -> trimesh.Trimesh:
     centers = [(x + rng.uniform(-1.8, 1.8), y + rng.uniform(-1.8, 1.8))
                for x in coords for y in coords if rng.random() < prob]
 
-    # extra cushions along the two horizontal flagstone joints
+    # extra patches along the two horizontal flagstone joints
     edges = np.linspace(-T / 2, T / 2, 4)
     for yj in edges[1:3]:
         for x in np.arange(-T / 2 + 3, T / 2 - 2, 3.5):
             centers.append((x + rng.uniform(-0.8, 0.8), yj + rng.uniform(-0.6, 0.6)))
 
-    for cx, cy in centers:
-        if _near_corner(cx, cy, T):
-            continue
-        r = rng.uniform(*P.MOSS_TILE_R)
-        sy = rng.uniform(0.80, 1.20)
-        for wx, wy in _wrap_copies(cx, cy, r, T):
-            s = trimesh.creation.icosphere(subdivisions=1, radius=r)
-            s.apply_scale([1.0, sy, P.MOSS_TILE_SQUASH])
-            s.apply_translation([wx, wy, P.BASE_H - 0.45])
-            parts.append(s)
+    centers = [(x, y) for x, y in centers if not _near_corner(x, y, T)]
+    parts = [body, _moss_carpet(centers, seed)]
 
     body = union(parts, engine="manifold")
     body = intersection([body, geo.box(-T / 2, T / 2, -T / 2, T / 2, 0, 20)],
@@ -582,15 +794,29 @@ def floor_maple(seed: int = 1) -> trimesh.Trimesh:
     Leaf veins are raised 0.6 mm geometry; the material only tints the relief.
     """
     T = P.TILE
-    body = geo.box(-T / 2, T / 2, -T / 2, T / 2, 0.0, P.BASE_H)
-    cuts = geo.magnet_cutters(T, T)
-    body = difference([body, union(cuts, engine="manifold")], engine="manifold")
-    body = union([body, geo.box(-T / 2, T / 2, -T / 2, T / 2,
-                                P.BASE_H, P.BASE_H + P.MAPLE_MAT_H)],
+    body = union([bases.floor_base(),
+                  geo.box(-T / 2, T / 2, -T / 2, T / 2,
+                          P.BASE_H, P.BASE_H + P.MAPLE_MAT_H)],
                  engine="manifold")
 
     rng = np.random.default_rng(seed)
     parts = [body]
+
+    def _leafed(poly, wx, wy, r, ang, z0):
+        leaf = trimesh.creation.extrude_polygon(poly, height=P.MAPLE_T)
+        leaf.apply_translation([0, 0, z0])
+        veins = _maple_veins(wx, wy, r, ang, z0 + P.MAPLE_T)
+        if veins:
+            # clip each leaf's veins to that leaf's own footprint: supported,
+            # and no ridge can bridge the gap to a lower leaf.
+            prism = trimesh.creation.extrude_polygon(
+                poly, height=P.MAPLE_T + 2.0)
+            prism.apply_translation([0, 0, z0 - 0.5])
+            veins = intersection(
+                [union(veins, engine="manifold"), prism], engine="manifold")
+            leaf = union([leaf, veins], engine="manifold")
+        parts.append(leaf)
+
     layers = ((P.MAPLE_UNDER, P.MAPLE_UNDER_R, P.BASE_H),
               (P.MAPLE_TOP, P.MAPLE_TOP_R, P.BASE_H + P.MAPLE_T),
               (P.MAPLE_SMALL, P.MAPLE_SMALL_R, P.BASE_H + P.MAPLE_T))
@@ -603,11 +829,8 @@ def floor_maple(seed: int = 1) -> trimesh.Trimesh:
             ang = rng.uniform(0, 2 * np.pi)
             variant = rng.uniform(0, 2 * np.pi)
             for wx, wy in _wrap_copies(cx, cy, r, T):
-                leaf = trimesh.creation.extrude_polygon(
-                    _maple_poly(wx, wy, r, ang, variant), height=P.MAPLE_T)
-                leaf.apply_translation([0, 0, z0])
-                parts.append(leaf)
-                parts += _maple_veins(wx, wy, r, ang, z0 + P.MAPLE_T)
+                _leafed(_maple_poly(wx, wy, r, ang, variant),
+                        wx, wy, r, ang, z0)
 
     # large focal leaves at the same height: broad silhouettes + visible stems
     for cx, cy in _jitter_grid(T, 2, rng, jitter=0.45):
@@ -615,28 +838,24 @@ def floor_maple(seed: int = 1) -> trimesh.Trimesh:
         ang = rng.uniform(0, 2 * np.pi)
         variant = rng.uniform(0, 2 * np.pi)
         for wx, wy in _wrap_copies(cx, cy, r, T):
-            leaf = trimesh.creation.extrude_polygon(
-                _maple_poly(wx, wy, r, ang, variant), height=P.MAPLE_T)
-            leaf.apply_translation([0, 0, P.BASE_H + P.MAPLE_T])
-            parts.append(leaf)
-            parts += _maple_veins(wx, wy, r, ang, P.BASE_H + 2 * P.MAPLE_T)
+            _leafed(_maple_poly(wx, wy, r, ang, variant),
+                    wx, wy, r, ang, P.BASE_H + P.MAPLE_T)
 
     body = union(parts, engine="manifold")
     body = intersection([body, geo.box(-T / 2, T / 2, -T / 2, T / 2, 0, 20)],
                         engine="manifold")
     body = _largest_body(body)
-    return _tile_border(body, P.BASE_H + P.MAPLE_MAT_H, 1.5)
+    return _tile_border(body, P.BASE_H + P.MAPLE_MAT_H, 2.0)
 
 
 # ---------------------------------------------------------------- gravel tile
 def floor_gravel(seed: int = 1) -> trimesh.Trimesh:
     """Standard soil tile with a periodic dirt surface and embedded pebbles."""
     T = P.TILE
-    body = geo.box(-T / 2, T / 2, -T / 2, T / 2, 0.0, P.BASE_H)
-    cuts = geo.magnet_cutters(T, T)
-    body = difference([body, union(cuts, engine="manifold")], engine="manifold")
+    body = bases.floor_base()
 
     xs, ys, top = _dirt_top(seed + 5)
+    top = P.BASE_H + 0.30 * (top - P.BASE_H)     # shallow soil between the stones
     body = union([body, _heightfield_solid(xs, ys, top, P.BASE_H - 0.6)],
                  engine="manifold")
 
@@ -646,13 +865,16 @@ def floor_gravel(seed: int = 1) -> trimesh.Trimesh:
         r = rng.uniform(*P.GRAVEL_TILE_R)
         cx = rng.uniform(-T / 2, T / 2)
         cy = rng.uniform(-T / 2, T / 2)
-        if _near_corner(cx, cy, T):
+        if (_near_corner(cx, cy, T)
+                or _near_edge(cx, cy, T, P.DIRT_EDGE_KEEPOUT + 0.8)):
             continue
         sy = rng.uniform(0.75, 1.15)
         for wx, wy in _wrap_copies(cx, cy, r, T):
             s = trimesh.creation.icosphere(subdivisions=0, radius=r)
             s.apply_scale([1.0, sy, 0.55])
-            s.apply_translation([wx, wy, P.BASE_H + 0.25])
+            s.apply_transform(trimesh.transformations.rotation_matrix(
+                rng.uniform(0, 2 * np.pi), rng.normal(size=3)))
+            s.apply_translation([wx, wy, P.BASE_H + 0.10])
             parts.append(s)
 
     body = union(parts, engine="manifold")

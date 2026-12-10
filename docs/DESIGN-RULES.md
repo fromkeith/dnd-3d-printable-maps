@@ -58,6 +58,11 @@ cross-project floor.
   magnet for glue. Keep ≥0.6 mm of material beyond the pocket (R1.1). Verify the radial
   clearance, the depth clearance, and the remaining wall as invariants. Example: a
   4 × 3 mm magnet → **Ø4.4 × 3.3 mm** pocket with 0.8 mm of wall in a 6 mm base.
+  **System-spec exception:** when compatibility fixes the bore, the spec wins over the
+  derived rule. OpenForge magnetic = **Ø5.0 × 3.0 mm**, which accepts 5×3, 5×2, 4×3 and
+  4×2 mm cylinders plus a 5 mm sphere; verify the bore matches the spec exactly, the
+  reference magnet has clearance, and the remaining skin is **≥0.5 mm** (the OpenForge
+  value, a deliberate exception to R1.1's 0.8 mm wall).
 - **R1.13 Representational forms carry their purpose in the silhouette.** When a part
   must read as an object (prop, organic model, product form), give it one dominant,
   unambiguous affordance in the silhouette (hinges + latch for a door, spout + flame

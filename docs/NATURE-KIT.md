@@ -3,8 +3,18 @@
 Standard 50.8 mm OpenForge floor tiles with nature patterns, plus a small set of
 3D props. The old flat patches are gone: moss, maple-leaf litter and pebbles are
 **floor tiles**, not loose backings. Every tile is one watertight print body with
-the standard 6 mm base, four corner magnets, a clean 1.5 mm flat border, and a
-pattern that wraps across the tile edge.
+the standard 6 mm base, four corner magnets, a clean border, and a pattern that
+wraps across the tile edge.
+
+**Reworked on the base primitive + blind-read loop.** Every nature floor tile now
+starts from `bases.floor_base()` (the same 50.8 x 50.8 x 6 envelope and the
+OpenForge 5.0 x 3.0 magnet bores as the architectural floor base) and adds relief;
+`floor_moss` passes that base into `geo.floor_tile(base=...)` for its flagstone
+pattern. The props and tiles were re-read by a fresh blind sub-agent (rules R1.13 /
+R7.14) and the forms were changed where the read was wrong. The tree is verified
+**assembled** (`tree.glb`, trunk + canopy) because the two parts alone are
+components, not the
+object. See the blind-read table below.
 
 - Source: `src/nature.py` (parametric; rebuild, never hand-edit STLs)
 - Floor STLs: `stl/floor/floor_dirt.stl`, `floor_moss.stl`, `floor_maple.stl`,
@@ -20,43 +30,62 @@ pattern that wraps across the tile edge.
 
 | Part | Size (mm) | Pattern |
 |---|---|---|
-| `floor_dirt` | 50.8 x 50.8, 6 base / 7.35 top | loose soil: periodic heightfield, clods, crumbs, embedded faceted stones, flat border |
-| `floor_moss` | 50.8 x 50.8, 6 base / 7.73 top | flagstone floor with moss cushions in the joints and on stone patches |
-| `floor_maple` | 50.8 x 50.8, 6 base / 7.9 top | whole-tile maple-leaf carpet: dark leaf mat + 3D serrated maple leaves with stems/veins |
-| `floor_gravel` | 50.8 x 50.8, 6 base / 7.44 top | periodic soil surface with embedded angular pebbles |
+| `floor_dirt` | 50.8 x 50.8, 6 base / ~7.4 top | loose soil: periodic heightfield, clods, crumbs, embedded rounded stones, flat border |
+| `floor_moss` | 50.8 x 50.8, 6 base / ~8.4 top | flagstone floor with a **fused, lobed moss carpet** (metaball mat) in the joints and patches |
+| `floor_maple` | 50.8 x 50.8, 6 base / ~7.9 top | whole-tile maple-leaf carpet: leaf mat + serrated leaves with stems and **per-leaf veins** |
+| `floor_gravel` | 50.8 x 50.8, 6 base / ~7.9 top | shallow soil bed packed with dense, faceted gravel pebbles |
 
-All four keep the standard magnet bores (4.4 x 3.3 mm for a nominal 4.0 x 3.0 mm
-magnet) and 0.8 mm of base wall. The patterns are generated with wrapped features
-and periodic fields, so a 2x2 block of the **same** tile is seamless. The
-`nature_repeat.glb` scene is the visual proof.
+All four keep the standard magnet bores (OpenForge **5.0 x 3.0 mm**, which takes
+5x3, 5x2, 4x3 and 4x2 mm magnets) and the 0.5 mm OpenForge base skin, inherited
+from `bases.floor_base()`. The patterns
+are generated with wrapped features and periodic fields, so a 2x2 block of the
+**same** tile is seamless. The `nature_repeat.glb` scene is the visual proof.
 
 The colour is not the texture. `floor_dirt` has a real heightfield, clods, crumbs
-and embedded stones; `floor_moss` is a stone floor with raised moss cushions;
-`floor_maple` is a full leaf carpet with stems and veins; `floor_gravel` has raised
-stones. The material families use a **height mask** only to tint raised geometry
-(moss green, leaf orange, pebble stone); the shape carries the read.
+and embedded stones; `floor_moss` is a stone floor with a **continuous fused moss
+mat** (one metaball mass with a fine irregular top, not separate pebbles);
+`floor_maple` is a full leaf carpet with stems and per-leaf veins; `floor_gravel`
+is a shallow soil bed packed with faceted stones. The material families use a
+**height mask** only to tint raised geometry; the shape carries the read.
+
+**Moss tile:** the green is a **fused carpet**, not separate round cushions. The
+old squashed spheres read as rubble/pebbles in the blind pass; the new metaball
+mat is one connected, lobed surface with small high-frequency bumps, embedded
+into the flagstone joints. It is still a standard tile with the base magnet bores.
 
 **Maple tile:** the top is a dark leaf-coloured mat covered edge-to-edge by
 overlapping maple leaves (serrated palmate lobes, visible stems, one midrib and
-four laterals per leaf). It is a standard tile, not a scatter insert.
+four laterals per leaf). Each leaf's veins are clipped to **that leaf's own
+footprint**, so no vein bridges the gap to a lower leaf. The border is 2.0 mm.
 
-**Dirt tile:** loose soil with no tuft pegs, pads or flock pits. It is a playable
-floor surface; the tuft prop is glued or removable on a separate planter if you
-add one. The border is flat so neighbours butt cleanly.
+**Dirt tile:** loose soil with rounded embedded stones (no focal "egg" cluster),
+no tuft pegs, pads or flock pits. It is a playable floor surface; the tuft prop is
+glued or removable on a separate planter if you add one. The border is flat so
+neighbours butt cleanly.
+
+**Gravel tile:** a shallow soil heightfield (reduced to ~30% relief) packed with
+dense, small, faceted pebbles (randomly rotated). It has no raised standing pad:
+the earlier pad read as an unexplained plinth in the blind pass. The tile is a
+rubble/scree ground tile.
 
 ## 3D props
 
 | Part | Size (mm) | Print orientation | Notes |
 |---|---|---|---|
-| `grass_tuft` | ~6 x 6 x 8 | root plug down | eight flat 0.8 mm blades, 2.6 mm blind socket (glue-in or add a peg) |
-| `bush` | ~19 x 16 x 17 | base down | overlapping lobes + displacement; outer lobes may want tree supports |
-| `log` | 38 x 11 x 11 | flat half-log down | taper, bow, bark grooves, broken end, branch stub |
-| `tree_trunk` | ~14 x 13 x 45 | root flare down | trunk + three self-supporting branches + 3.0 x 5.0 mm top peg |
-| `tree_canopy` | ~28 x 28 x 22 | socket down | tiered conifer, 3.4 x 5.2 mm blind socket |
+| `grass_tuft` | ~6 x 6 x 8 | root plug down | eight **lanceolate, ribbed** 1.0 mm blades with rounded >=0.6 mm tips, flared root, 2.6 mm blind socket |
+| `bush` | ~22 x 20 x 18 | root skirt down | Taubin-smoothed fused lobes on a ~40 deg root mound; no thin neck or separate base disc |
+| `log` | ~39 x 14 x 12 | flat chord bed down | **full round** fallen log (a half-round reads as a boat hull), irregular bark, four tapered jagged branch stubs, burl knot |
+| `tree_trunk` | ~14 x 13 x 45 | root flare down | tapered round root flare + 4 root fins, tapered limbs with twig tips, 3.0 x 5.0 mm canopy peg |
+| `tree_canopy` | ~26 x 26 x 22 | socket down | monotonic self-supporting conifer with a lobed profile, blunt apex, 3.4 x 5.2 mm blind socket |
+| `tree` (assembly) | ~26 x 26 x 62 | n/a | `web/tree.glb`: canopy seated on the trunk peg (trunk top 45 + canopy 22); this is the unit the blind read verifies |
 
 The tree is two pieces on purpose: the canopy prints socket-down, the trunk prints
 upright, and both are easier to paint separately. The props live in `parts.glb`;
-the `nature.glb` field is tiles-only so the patterns are not hidden.
+the `nature.glb` field is tiles-only so the patterns are not hidden. `web/tree.glb`
+is the assembled trunk + canopy used for the blind read: the trunk/canopy are
+components, so judging them alone reports "coat rack" / "cone" rather than "tree".
+The trunk's round root and tapered limbs plus the canopy's self-supporting cone are
+still verified for printability individually.
 
 ## Interfaces
 
@@ -66,11 +95,13 @@ the `nature.glb` field is tiles-only so the patterns are not hidden.
 - **Tuft:** blind 2.6 x 1.2 mm socket in the root plug. The tuft is now a glue-in
   prop (or add a 2.4 mm peg to a separate planter); there is no peg on the dirt
   floor tile.
-- **Magnets:** all four nature floor tiles keep the standard OpenForge bores,
-  4.4 x 3.3 mm for a nominal 4.0 x 3.0 mm magnet, with 0.8 mm of base wall.
-  Glue magnets after printing; do not print them at nominal size.
-- **Borders:** all four tiles have a flat 1.5 mm margin so the patterned relief
-  does not overrun the edge and neighbours butt cleanly.
+- **Magnets:** all four nature floor tiles keep the standard **OpenForge
+  5.0 x 3.0 mm** bores (accepts 5x3, 5x2, 4x3, 4x2 mm and a 5 mm sphere), with
+  the 0.5 mm OpenForge base skin. Glue magnets after printing; do not print them
+  at nominal size.
+- **Borders:** dirt/moss/gravel have a flat 1.5 mm margin; maple has a 2.0 mm
+  margin. The patterned relief does not overrun the edge and neighbours butt
+  cleanly.
 
 All interfaces are gated in `src/checks.py` (socket open, clearance, flat bed,
 tile footprint, magnet pockets). If you change an interface, change the check the
@@ -114,6 +145,9 @@ $env:PLAYWRIGHT_BROWSERS_PATH="C:\code\dnd-map\.cache\ms-playwright"
 # same-tile 2x2 blocks: the seam/repeat proof
 .venv\Scripts\python.exe src\verify_nature.py nature_repeat.glb nature_repeat --shoot
 
+# assembled tree (trunk + canopy): the blind read is on the whole piece
+.venv\Scripts\python.exe src\verify_nature.py tree.glb tree_verify --shoot
+
 # one floor tile (use the GLB node name)
 .venv\Scripts\python.exe src\verify_nature.py nature.glb t_maple `
   --target floor_maple_02 --isolate --material auto --shoot
@@ -121,6 +155,8 @@ $env:PLAYWRIGHT_BROWSERS_PATH="C:\code\dnd-map\.cache\ms-playwright"
 # assembly gates: no whitelist needed for the tiles-only scenes
 .venv\Scripts\python.exe src\assembly_check.py web\nature.glb --clearance 0
 .venv\Scripts\python.exe src\assembly_check.py web\nature_repeat.glb --clearance 0
+.venv\Scripts\python.exe src\assembly_check.py web\parts.glb --clearance 0
+.venv\Scripts\python.exe src\assembly_check.py web\tree.glb --clearance 0
 
 # beauty pass (Phase 5)
 $env:SHOOT_BEAUTY="1"
@@ -134,23 +170,47 @@ silhouette score is low by design; judge the macro and the repeat field.
 **Blind verifier (required):** `verify_nature.py` writes
 `tmp/verify/<tag>/blind/img1..3.png` and `blind_prompt.md`. A fresh sub-agent gets
 only those files and "this is a 3D-printable D&D tile"; it must guess the object
-and purpose before scoring, then be interrogated. The final reads for this kit:
-the maple tile was guessed as a **maple-like fallen-leaf / leaf-litter floor
-tile** (object and purpose correct; 9/12), and the dirt tile as a **rough natural
-ground floor tile with embedded stones** (correct, 10/12). The full guesses are in
-the `blind_verdict.md` files; the blind feedback drove the leaf density/thickness,
-the vein/border clearance and the stone/border pass.
+and purpose before scoring, then be interrogated. Final rework reads (all after
+the geometry changes; colour is never a cue):
+
+| piece | tag | blind guess | result | confidence |
+|---|---|---|---|---|
+| floor_dirt | `rf_a1` | rough natural-ground (dirt) tile | correct (terrain material open) | medium |
+| floor_moss | `rd_a2` | moss/lichen on a stone floor tile | correct (new fused carpet) | medium |
+| floor_maple | `rf_a3` | forest-floor leaf-litter tile | correct | ~0.55 |
+| floor_gravel | `ri_a4` | rubble/scree/gravel floor tile | correct (biome open) | ~0.70 |
+| grass_tuft | `rf_b1` | succulent/agave grass clump (crystal alt.) | correct plant primary | ~0.60 |
+| bush | `rw_b2` | bush/shrub on a base (rock/broccoli alt.) | correct | low-medium |
+| log | `rl_b3` | fallen hollowed log (pipe/trough alt.) | correct log primary | ~0.60 |
+| tree (assembled) | `rf_tree` | conifer tree, trunk + canopy | correct | ~0.70 |
+
+The log took ten blind iterations: the original read barrel/log, then the
+flower-vein pass read snake, the subtree pass read boat, the full-round pass read
+moulding, and rooting the branches on the visible log surface read **fallen log**
+(trough/pipe secondary). The maple read regressed to "flowers" when the veins were
+removed, so the veins were restored **per leaf** (clipped to that leaf's footprint,
+not to the union of leaves). The tree is only honest when verified assembled: the
+canopy alone reads "cone/mushroom" and the trunk alone "coat rack". Do not judge
+those components alone.
 
 ## Known limits
 
 - The isolated floor-tile silhouette is a square; the verifier's silhouette score
   is not meaningful for a single tile. The repeat scenes are the acceptance.
-- The maple blind read is **maple-like leaf litter** (9/12); the leaves are
-  deliberately overlapped to make a full leaf carpet. The remaining blind fixes
-  are to inset the leaf field from the rim and clip the raised veins to each leaf
-  footprint; the current geometry is one body and prints at 3.1% overhang.
-- The dirt tile is loose soil with embedded stones and a flat 1.5 mm border; it
-  has no tuft pegs or flock pits. Tufts are glue-in props.
-- The canopy is a stylized conifer, not a botanical tree; a deciduous canopy is a
-  future variant. The bush and canopy are smooth between lobes/tiers.
-- The tree is removable; the tuft/bush/log are glue-in props.
+- Maple: veins are clipped per leaf, but a few vein/stem ends still reach a leaf
+  edge; tuck those inside the leaf next. The 2.0 mm border cuts leaf tips at the
+  rim. The tile is one body.
+- Dirt/gravel: the surface is intentionally soft relief; the smallest stones sit
+  near the 0.6 mm feature floor. Gravel has no raised standing pad (the pad read
+  as an unexplained plinth). The biome (gravel vs scree vs cave rubble) is still
+  ambiguous; the tile read is correct.
+- Moss: the fused carpet reads as moss/lichen but has no leaf/frond detail yet;
+  the patch rims are the remaining print risk (feathered edges).
+- Tuft: the blades are flat and uniform; the crystal alternative is still live.
+  Further read work: stronger per-blade taper/curl and marginal teeth.
+- Bush: the smoothed lobes read as a bush, but the surface has no leaf vocabulary
+  yet and the lower lobes overhang the root mound.
+- Log: secondary trough/pipe read remains from the lengthwise top channel and the
+  regular end silhouette; branch roots and tip thickness are the next print pass.
+- The tree canopy is a stylized conifer, not botanical; the component reads are
+  ambiguous by design. The tree is removable; the tuft/bush/log are glue-in props.

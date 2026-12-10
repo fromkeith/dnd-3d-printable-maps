@@ -158,15 +158,23 @@ def run_checks(parts, bases=None):
           abs(fp.bounds[0][2]) < 1e-6 and abs(fp.bounds[1][2] - P.BASE_H) < 0.02,
           f"z {fp.bounds[:, 2]}")
 
-    # -- magnet pockets: open at the face, blind inside, printed geometry ---
-    check("magnet radial clearance >= 0.1 mm/side (R1.4)",
+    # -- magnet pockets: OpenForge bore, open at the face, blind inside ------
+    check("magnet bore is the OpenForge spec (5.0 dia x 3.0 deep, R7.12)",
+          abs(P.MAG_DIA - 5.0) < 1e-9 and abs(P.MAG_DEPTH - 3.0) < 1e-9,
+          f"{P.MAG_DIA:.1f} x {P.MAG_DEPTH:.1f} mm")
+    check("reference magnet is in the OpenForge flex family",
+          (P.MAGNET_D, P.MAGNET_H) in P.MAG_FAMILY,
+          f"{P.MAGNET_D:.1f} x {P.MAGNET_H:.1f} mm")
+    check("reference magnet has radial clearance >= 0.1 mm/side (R1.4)",
           (P.MAG_DIA - P.MAGNET_D) / 2 >= P.CLEAR_MIN,
           f"{(P.MAG_DIA - P.MAGNET_D) / 2:.2f} mm")
-    check("magnet depth clearance >= 0.1 mm",
+    check("reference magnet has depth clearance >= 0.1 mm",
           P.MAG_DEPTH - P.MAGNET_H >= P.CLEAR_MIN,
           f"{P.MAG_DEPTH - P.MAGNET_H:.2f} mm")
-    check("magnet pocket leaves >=0.6 mm of base above/below (R1.1)",
-          (P.BASE_H - P.MAG_DIA) / 2 >= 0.6, f"{(P.BASE_H - P.MAG_DIA) / 2:.2f} mm")
+    # OpenForge spec exception to R1.1's 0.8 mm wall: a 5.0 mm bore in a 6 mm
+    # base leaves 0.5 mm of skin. Compatibility is a hard requirement.
+    check("magnet bore keeps the OpenForge base skin (>=0.5 mm)",
+          (P.BASE_H - P.MAG_DIA) / 2 >= 0.5, f"{(P.BASE_H - P.MAG_DIA) / 2:.2f} mm")
     check("corner inner magnet pocket is open",
           pocket_open(parts["wall_corner"], [-19.0, 6.35, P.MAG_Z], [-1, 0, 0],
                       P.MAG_DEPTH - 0.4))
