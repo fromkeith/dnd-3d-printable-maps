@@ -6,7 +6,9 @@ work goes through the manifold engine; inputs must be watertight volumes.
 """
 import numpy as np
 import trimesh
+from scipy import ndimage
 from scipy.spatial import Voronoi
+from shapely import contains_xy
 from shapely.geometry import Polygon, LineString
 from trimesh.boolean import union, difference, intersection
 
@@ -64,6 +66,25 @@ def frustum(sx0, sy0, z0, sx1, sy1, z1, cx=0.0, cy=0.0):
     return trimesh.convex.convex_hull(pts)
 
 
+def chamfer_groove(u0, u1, v, ztop, zbot, wtop, wbot, axis="x"):
+    """Trapezoidal chamfer along a joint: wide at the surface, narrow below.
+
+    Unlike a box bevel this leaves a true sloped arris (the worn stone edge)
+    instead of a flat shelf with a vertical step.
+    """
+    if axis == "x":
+        top = [(u0, v - wtop / 2, ztop), (u1, v - wtop / 2, ztop),
+               (u1, v + wtop / 2, ztop), (u0, v + wtop / 2, ztop)]
+        bot = [(u0, v - wbot / 2, zbot), (u1, v - wbot / 2, zbot),
+               (u1, v + wbot / 2, zbot), (u0, v + wbot / 2, zbot)]
+    else:
+        top = [(v - wtop / 2, u0, ztop), (v - wtop / 2, u1, ztop),
+               (v + wtop / 2, u1, ztop), (v + wtop / 2, u0, ztop)]
+        bot = [(v - wbot / 2, u0, zbot), (v - wbot / 2, u1, zbot),
+               (v + wbot / 2, u1, zbot), (v + wbot / 2, u0, zbot)]
+    return trimesh.convex.convex_hull(np.array(top + bot))
+
+
 def prism_xz(poly_pts, y0, y1):
     """Extrude a polygon given in the (x,z) plane through y0..y1."""
     poly = Polygon(poly_pts)
@@ -79,65 +100,216 @@ def prism_xz(poly_pts, y0, y1):
     return m
 
 
+def heightfield_solid(xs, ys, ztop, zbot):
+    """Watertight slab between two Z fields on a grid (row = y, col = x).
+
+    `ztop`/`zbot` are scalars or (ny, nx) arrays. Used for smooth relief cuts
+    (a dished, worn stone surface) that a box cutter cannot express.
+    """
+    nx, ny = len(xs), len(ys)
+    gx, gy = np.meshgrid(xs, ys)          # default indexing: row = y, col = x
+    ztop = np.broadcast_to(np.asarray(ztop, float), gx.shape)
+    zbot = np.broadcast_to(np.asarray(zbot, float), gx.shape)
+    verts = np.empty((2 * nx * ny, 3))
+    verts[:nx * ny, 0] = gx.ravel()
+    verts[:nx * ny, 1] = gy.ravel()
+    verts[:nx * ny, 2] = zbot.ravel()
+    verts[nx * ny:, 0] = gx.ravel()
+    verts[nx * ny:, 1] = gy.ravel()
+    verts[nx * ny:, 2] = ztop.ravel()
+
+    faces = []
+    top = nx * ny
+    for iy in range(ny - 1):
+        for ix in range(nx - 1):
+            a = iy * nx + ix
+            b = iy * nx + ix + 1
+            c = (iy + 1) * nx + ix + 1
+            d = (iy + 1) * nx + ix
+            faces += [[a, c, b], [a, d, c]]                       # bottom -Z
+            faces += [[top + a, top + b, top + c],                # top +Z
+                      [top + a, top + c, top + d]]
+    loop = ([ix for ix in range(nx - 1)]
+            + [iy * nx + nx - 1 for iy in range(ny - 1)]
+            + [(ny - 1) * nx + ix for ix in range(nx - 1, 0, -1)]
+            + [iy * nx for iy in range(ny - 1, 0, -1)])
+    for k in range(len(loop)):
+        p, q = loop[k], loop[(k + 1) % len(loop)]
+        faces += [[p, q, top + q], [p, top + q, top + p]]
+    m = trimesh.Trimesh(verts, np.asarray(faces), process=True)
+    m.fix_normals()
+    if m.volume < 0:
+        m.invert()
+    return m
+
+
 # ------------------------------------------------------------- magnet pockets
-def magnet_cutters(sx, sy, edges=("+x", "-x", "+y", "-y"), z=P.MAG_Z):
-    """Blind cylindrical pockets opening on each named edge, axis normal to it."""
+def magnet_cutters(sx, sy, edges=("+x", "-x", "+y", "-y"), z=P.MAG_Z,
+                   spacing=None):
+    """Blind cylindrical pockets opening on each named edge, axis normal to it.
+
+    `spacing` places a row at 0 and +/-spacing along each edge (used on 50.8 mm
+    edges so a 10 ft piece mates with either one 10 ft tile or two 5 ft tiles).
+    """
     cuts = []
     r, depth, cl = P.MAG_R, P.MAG_DEPTH, P.MAG_CLEAN
     length = depth + cl
-    if "+x" in edges:
-        c = cyl_axis("X", r, -length, 0)
-        c.apply_translation([sx / 2 - depth + length / 2, 0, z])
-        cuts.append(c)
-    if "-x" in edges:
-        c = cyl_axis("X", r, -length, 0)
-        c.apply_translation([-(sx / 2 - depth + length / 2), 0, z])
-        cuts.append(c)
-    if "+y" in edges:
-        c = cyl_axis("Y", r, -length, 0)
-        c.apply_translation([0, sy / 2 - depth + length / 2, z])
-        cuts.append(c)
-    if "-y" in edges:
-        c = cyl_axis("Y", r, -length, 0)
-        c.apply_translation([0, -(sy / 2 - depth + length / 2), z])
-        cuts.append(c)
+    us = (0.0,) if not spacing else (0.0, spacing, -spacing)
+    for u in us:
+        if "+x" in edges:
+            c = cyl_axis("X", r, -length, 0)
+            c.apply_translation([sx / 2 - depth + length / 2, u, z])
+            cuts.append(c)
+        if "-x" in edges:
+            c = cyl_axis("X", r, -length, 0)
+            c.apply_translation([-(sx / 2 - depth + length / 2), u, z])
+            cuts.append(c)
+        if "+y" in edges:
+            c = cyl_axis("Y", r, -length, 0)
+            c.apply_translation([u, sy / 2 - depth + length / 2, z])
+            cuts.append(c)
+        if "-y" in edges:
+            c = cyl_axis("Y", r, -length, 0)
+            c.apply_translation([u, -(sy / 2 - depth + length / 2), z])
+            cuts.append(c)
     return cuts
 
 
 # ------------------------------------------------------------------- floors
+def _flagstone_layout():
+    """Joint centrelines + stone bands, derived once (R8.1).
+
+    Returns `((hy0, hy1), bands)` where the h-values are the horizontal joint
+    Ys and `bands` is a list of `(y0, y1, [x joints])`. The joint cutters and
+    the wear field both read this, so a stone can never drift from its joints.
+    """
+    edges = np.linspace(-P.TILE / 2, P.TILE / 2, 4)
+    bands = []
+    for i in range(3):
+        offset = (i % 2) * (P.TILE / 4)
+        xs = np.arange(-P.TILE / 2 + P.TILE / 4 + offset, P.TILE / 2, P.TILE / 2)
+        xs = [float(x) for x in xs if abs(x) < P.TILE / 2 - P.FLOOR_BEVEL_W]
+        bands.append((float(edges[i]), float(edges[i + 1]), xs))
+    return (float(edges[1]), float(edges[2])), bands
+
+
+def flagstone_cells():
+    """The stone footprints between the joint centrelines (shapely polygons)."""
+    _, bands = _flagstone_layout()
+    cells = []
+    for y0, y1, xs in bands:
+        cuts = [-P.TILE / 2] + xs + [P.TILE / 2]
+        for x0, x1 in zip(cuts[:-1], cuts[1:]):
+            cells.append(Polygon([(x0, y0), (x1, y0), (x1, y1), (x0, y1)]))
+    return cells
+
+
+def _joint_chamfer(u0, u1, v, axis, ztop, zbot, wbot):
+    """Wandering chamfer along a joint: the surface width varies segment to segment.
+
+    A constant-width chamfer reads as a machined bevel; a worn stone edge
+    wanders. Segments overlap slightly so the union stays watertight.
+    """
+    n = max(1, int(np.ceil((u1 - u0) / P.FLOOR_WANDER_SEG)))
+    us = np.linspace(u0, u1, n + 1)
+    parts = []
+    for k in range(n):
+        a = us[k] - (0.05 if k else 0.0)
+        b = us[k + 1] + (0.05 if k < n - 1 else 0.0)
+        mid = 0.5 * (us[k] + us[k + 1])
+        wtop = P.FLOOR_BEVEL_W * (1.0 + P.FLOOR_WANDER
+                                  * np.sin(mid * 0.72 + v * 1.37 + 0.6))
+        parts.append(chamfer_groove(a, b, v, ztop, zbot, wtop, wbot, axis))
+    return union(parts, engine="manifold")
+
+
 def _floor_flagstones(cuts):
-    """Running-bond flagstones with beveled two-level mortar joints."""
+    """Running-bond flagstones with a chamfered, two-level worn mortar joint."""
     zt = P.BASE_H
-    W, BW, D, BD = P.MORTAR_W, P.MORTAR_BEVEL_W, P.MORTAR_D, P.MORTAR_BEVEL_D
+    W, BW, D, BD = P.MORTAR_W, P.FLOOR_BEVEL_W, P.MORTAR_D, P.MORTAR_BEVEL_D
 
     def gx(y, x0, x1):
-        cuts.append(box(x0, x1, y - BW / 2, y + BW / 2, zt - BD, zt + 1))
+        cuts.append(_joint_chamfer(x0, x1, y, "x", zt, zt - BD, W))
         cuts.append(box(x0, x1, y - W / 2, y + W / 2, zt - D, zt + 1))
 
     def gy(x, y0, y1):
-        cuts.append(box(x - BW / 2, x + BW / 2, y0, y1, zt - BD, zt + 1))
+        cuts.append(_joint_chamfer(y0, y1, x, "y", zt, zt - BD, W))
         cuts.append(box(x - W / 2, x + W / 2, y0, y1, zt - D, zt + 1))
 
-    edges = np.linspace(-P.TILE / 2, P.TILE / 2, 4)
-    for j in (1, 2):
-        gx(edges[j], -P.TILE / 2 - 1, P.TILE / 2 + 1)
-    for i in range(3):
-        ylo, yhi = edges[i] + BW / 2 + 0.3, edges[i + 1] - BW / 2 - 0.3
-        offset = (i % 2) * (P.TILE / 4)
-        xs = np.arange(-P.TILE / 2 + P.TILE / 4 + offset, P.TILE / 2, P.TILE / 2)
+    (hy0, hy1), bands = _flagstone_layout()
+    for y in (hy0, hy1):
+        gx(y, -P.TILE / 2 - 1, P.TILE / 2 + 1)
+    for y0, y1, xs in bands:
+        ylo, yhi = y0 + BW / 2 + 0.3, y1 - BW / 2 - 0.3
         for x in xs:
-            if abs(x) > P.TILE / 2 - BW:
-                continue
             gy(x, ylo, yhi)
 
 
-def _floor_wear(cuts):
-    """Recess a few flagstones so the floor surface isn't perfectly flat."""
-    spots = [(-14, -10, 7, 4), (6, 4, 8, 4), (-4, 14, 6, 3.5),
-             (16, -14, 5, 4), (-18, 8, 5, 3)]
-    for x, y, w, h in spots:
-        cuts.append(box(x - w / 2, x + w / 2, y - h / 2, y + h / 2,
-                        P.BASE_H - 0.5, P.BASE_H + 1))
+def _floor_weathering(cuts):
+    """Settle and soften the flagstones so the floor reads worn, not milled.
+
+    A flat recess at one depth reads as a machined rectangle. Real traffic wear
+    is uneven: every stone settles a little differently, each top tips slightly
+    out of level, and the arris rolls over where feet cross it. The field is cut
+    from the same cells as the joints (R8.1) and a local keep-out around each
+    magnet bore protects the OpenForge 0.5 mm skin (R1.12). Every cut is
+    subtractive, <=1 mm, so the part stays one body above the base (R1.1/R7.13).
+    """
+    cells = flagstone_cells()
+    step = P.WEAR_GRID
+    # grid must include the tile border (+/-TILE/2) exactly and extend past it,
+    # so wear is zero on the seam and the tile never gets an off-grid chamfer
+    n_tile = 2 * max(1, int(round(P.TILE / (2.0 * step))))
+    h = P.TILE / n_tile
+    pad = 2
+    xs = np.arange(-P.TILE / 2 - pad * h, P.TILE / 2 + pad * h + h / 2, h)
+    ys = xs.copy()
+    X, Y = np.meshgrid(xs, ys)              # row = y, col = x
+    wear = np.zeros(X.shape)
+
+    rng = np.random.default_rng(P.WEAR_SEED)
+    p0 = np.asarray(P.WEAR_PATH[0], float)
+    seg = np.asarray(P.WEAR_PATH[1], float) - p0
+    d2 = float(seg @ seg)
+
+    for cell in cells:
+        inside = contains_xy(cell, X, Y)
+        if not inside.any():
+            continue
+        edge = ndimage.distance_transform_edt(inside) * h   # mm to stone edge
+        c = np.asarray(cell.centroid.coords[0])
+        t = float(np.clip(((c - p0) @ seg) / d2, 0.0, 1.0))
+        perp = float(np.linalg.norm((c - p0) - t * seg))
+        bias = np.exp(-(perp / P.WEAR_PATH_HALF) ** 2)
+        sink = (P.WEAR_SINK_MIN
+                + (P.WEAR_SINK_MAX - P.WEAR_SINK_MIN) * bias
+                + rng.uniform(-P.WEAR_JITTER, P.WEAR_JITTER))
+        # slabs never settle perfectly level: a small tilt plus stone grain
+        minx, miny, maxx, maxy = cell.bounds
+        ang = rng.uniform(0.0, 2.0 * np.pi)
+        slope = (P.WEAR_TILT * np.cos(ang) * (X - c[0]) / ((maxx - minx) / 2)
+                 + P.WEAR_TILT * np.sin(ang) * (Y - c[1]) / ((maxy - miny) / 2))
+        grain = P.WEAR_GRAIN * (0.5 * np.sin(2 * np.pi * X / 9.7 + rng.uniform(0, 6.3))
+                                * np.sin(2 * np.pi * Y / 12.3 + rng.uniform(0, 6.3)))
+        prof = np.maximum(sink + slope + grain, 0.0)
+        r = np.clip(edge / P.WEAR_RAMP, 0.0, 1.0)
+        wear = np.maximum(wear, prof * r * r * (3.0 - 2.0 * r))
+
+    # the seam nodes can land a float-epsilon inside a cell; the tile border must
+    # stay at nominal height so two tiles butt without a step
+    wear[(np.isclose(np.abs(X), P.TILE / 2, atol=1e-6)) |
+         (np.isclose(np.abs(Y), P.TILE / 2, atol=1e-6))] = 0.0
+
+    for mx, my in ((P.TILE / 2 - P.MAG_DEPTH, 0.0),
+                   (-P.TILE / 2 + P.MAG_DEPTH, 0.0),
+                   (0.0, P.TILE / 2 - P.MAG_DEPTH),
+                   (0.0, -P.TILE / 2 + P.MAG_DEPTH)):
+        r = np.hypot(X - mx, Y - my)
+        k = np.clip((r - P.WEAR_MAG_KEEP_R0) / P.WEAR_MAG_KEEP_R1, 0.0, 1.0)
+        wear *= k * k * (3.0 - 2.0 * k)
+
+    cuts.append(heightfield_solid(
+        xs, ys, P.BASE_H + 2.0, P.BASE_H - np.maximum(wear, P.WEAR_MIN_CUT)))
 
 
 def floor_tile(cracked=False, base=None):
@@ -145,7 +317,7 @@ def floor_tile(cracked=False, base=None):
         -P.TILE / 2, P.TILE / 2, -P.TILE / 2, P.TILE / 2, 0, P.BASE_H)
     cuts = [] if base is not None else magnet_cutters(P.TILE, P.TILE)
     _floor_flagstones(cuts)
-    _floor_wear(cuts)
+    _floor_weathering(cuts)
     if cracked:
         # a jagged crack and one sunken broken slab
         pts = [(-18, -22), (-9, -10), (-13, -2), (-2, 4), (-4, 13), (6, 22)]

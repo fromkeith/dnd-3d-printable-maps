@@ -60,10 +60,13 @@
 ## Base primitives (start here for any new piece)
 
 `src/bases.py` holds the **unstyled functional primitives** — the envelope +
-connectors/openings only, no texture: `base_floor`, `base_wall`,
-`base_wall_long`, `base_wall_half`, `base_wall_end`, `base_corner`,
-`base_door_double`, `base_door_single`, `base_window_square`, `base_fireplace`,
-`base_dais`, `base_stair`.
+connectors/openings only, no texture: `base_floor`, `base_floor_half` (10 × 5 ft),
+`base_floor_small` (5 × 5 ft), `base_wall`, `base_wall_long`, `base_wall_half`,
+`base_wall_end`, `base_corner`, `base_door_double`, `base_door_single`,
+`base_window_square`, `base_fireplace`, `base_dais`, `base_stair`, the platform
+pair, and the **bridge kit** (`base_bridge_mid_5`, `base_bridge_end_5`,
+`base_bridge_mid_10`, `base_bridge_end_10`; 2.5 ft ends + 5 ft middles gives any
+span, two ends alone = 5 ft).
 
 Before adding a piece, read **`docs/BASES.md`**. The workflow is: clone the
 closest base, add a style/opening pass, keep every magnet/slot/window/firebox

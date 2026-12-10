@@ -14,7 +14,7 @@ so connectors and spec dimensions match exactly.
 """
 import numpy as np
 import trimesh
-from shapely.geometry import Point, box as shp_box
+from shapely.geometry import Point, Polygon, box as shp_box
 from trimesh.boolean import union, difference
 
 import params as P
@@ -35,9 +35,38 @@ def _side_pockets(x, cuts):
 
 
 # ------------------------------------------------------------------- floors
+def _floor_slab(sx, sy, long_edge_spacing=None):
+    """Flat 6 mm floor slab with OpenForge magnet pockets on every edge.
+
+    `long_edge_spacing` adds extra pockets at +/-spacing on the +/-Y edges so a
+    50.8 mm edge mates with either one 2x2 tile or two 1x1 tiles as well.
+    """
+    body = geo.box(-sx / 2, sx / 2, -sy / 2, sy / 2, 0, P.BASE_H)
+    cuts = geo.magnet_cutters(sx, sy, edges=("+x", "-x"))
+    if long_edge_spacing:
+        cuts += geo.magnet_cutters(sx, sy, edges=("+y", "-y"),
+                                   spacing=long_edge_spacing)
+    else:
+        cuts += geo.magnet_cutters(sx, sy, edges=("+y", "-y"))
+    return _clean(body, cuts)
+
+
 def floor_base():
-    body = geo.box(-P.TILE / 2, P.TILE / 2, -P.TILE / 2, P.TILE / 2, 0, P.BASE_H)
-    return _clean(body, geo.magnet_cutters(P.TILE, P.TILE))
+    return _floor_slab(P.TILE, P.TILE)
+
+
+def floor_half_base():
+    """10 x 5 ft floor base (50.8 x 25.4 mm), magnets on all four edges.
+
+    The two 50.8 mm edges also carry a pocket at +/-12.7 mm so the piece mates
+    with an adjacent pair of 5 x 5 ft tiles as well as a single 2x2 tile.
+    """
+    return _floor_slab(P.TILE, P.GRID, long_edge_spacing=P.GRID / 2)
+
+
+def floor_small_base():
+    """5 x 5 ft floor base (25.4 x 25.4 mm), one magnet per edge."""
+    return _floor_slab(P.GRID, P.GRID)
 
 
 # -------------------------------------------------------------------- walls
@@ -197,3 +226,90 @@ def platform_corner_round_base():
 def stair_base():
     """Plain solid straight stair (six steps, one storey)."""
     return geo.stair()
+
+
+# -------------------------------------------------------------------- bridge
+def _bridge_curb(length, cy):
+    """A full-height 1.6 mm side wall with a raised lip, running along X.
+
+    It runs from the bed (z=0) so it unions solidly with the deck; its top sits
+    2.6 mm above the 6 mm deck. `cy` is the wall centreline.
+    """
+    z0 = P.BASE_H
+    zc = z0 + P.BRIDGE_CURB_H - P.BRIDGE_CHAMFER
+    cw, ch = P.BRIDGE_CURB_W, P.BRIDGE_CHAMFER
+    lower = geo.box(-length / 2, length / 2, cy - cw / 2, cy + cw / 2, 0, zc)
+    upper = geo.frustum(length, cw, zc, length, cw - 2 * ch,
+                        z0 + P.BRIDGE_CURB_H, cy=cy)
+    return union([lower, upper], engine="manifold")
+
+
+def _bridge_pier(px, cy):
+    """Raised shore pier: a 3 mm-long, full-height block on the side wall."""
+    s, h, ch = P.BRIDGE_PIER_LEN, P.BRIDGE_PIER_H, P.BRIDGE_CHAMFER
+    cw = P.BRIDGE_CURB_W
+    z0 = P.BASE_H
+    lower = geo.box(px - s / 2, px + s / 2, cy - cw / 2, cy + cw / 2,
+                    0, z0 + h - ch)
+    cap = geo.frustum(s, cw, z0 + h - ch, s - 2 * ch, cw - 2 * ch, z0 + h,
+                      cx=px, cy=cy)
+    return union([lower, cap], engine="manifold")
+
+
+def _bridge_wing(length, width, side):
+    """Splayed abutment wing at the shore end: a full-height plan triangle."""
+    w, wl = P.BRIDGE_WING, P.BRIDGE_WING_LEN
+    y0 = side * width / 2
+    poly = Polygon([(-length / 2, y0), (-length / 2, y0 + side * w),
+                    (-length / 2 + wl, y0)])
+    return trimesh.creation.extrude_polygon(
+        poly, height=P.BASE_H + P.BRIDGE_CURB_H)
+
+
+def _bridge(width, end=False):
+    """One bridge piece: flat 6 mm deck between full-height side walls.
+
+    A **middle** is a 5 ft span; an **end** is a 2.5 ft abutment (two ends make a
+    5 ft bridge, and each middle adds 5 ft). The deck is the CLEAR width (25.4 or
+    50.8 mm); the walls sit outside it, so the footprint is wider than the
+    nominal width. Deck top is 6 mm, flush with a floor tile.
+    """
+    L = P.BRIDGE_END_LEN if end else P.BRIDGE_LEN
+    cw = P.BRIDGE_CURB_W
+    body = geo.box(-L / 2, L / 2, -width / 2, width / 2, 0, P.BASE_H)
+    parts = [body]
+    cy = width / 2 + cw / 2
+    for s in (1, -1):
+        parts.append(_bridge_curb(L, s * cy))
+    if end:
+        px = -L / 2 + P.BRIDGE_PIER_LEN / 2   # shore face flush with the end
+        for s in (1, -1):
+            parts.append(_bridge_pier(px, s * cy))
+            parts.append(_bridge_wing(L, width, s))
+    body = union(parts, engine="manifold")
+
+    # 50.8 mm span ends get a row of three pockets, so they mate with a 10 ft
+    # tile, a 2x1 tile, or two 5 ft tiles. 25.4 mm ends keep one centre pocket.
+    spacing = P.GRID / 2 if width > P.GRID + 1e-9 else None
+    return _clean(body, geo.magnet_cutters(
+        L, width, edges=("+x", "-x"), spacing=spacing))
+
+
+def bridge_mid_5_base():
+    """5 ft wide x 5 ft long bridge middle (one magnet per span end)."""
+    return _bridge(P.BRIDGE_W5, end=False)
+
+
+def bridge_mid_10_base():
+    """10 ft wide x 5 ft long bridge middle (three magnets per span end)."""
+    return _bridge(P.BRIDGE_W10, end=False)
+
+
+def bridge_end_5_base():
+    """5 ft wide bridge end: one span magnet join + two shore posts."""
+    return _bridge(P.BRIDGE_W5, end=True)
+
+
+def bridge_end_10_base():
+    """10 ft wide bridge end: three span magnets + two shore posts."""
+    return _bridge(P.BRIDGE_W10, end=True)

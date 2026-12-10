@@ -8,7 +8,7 @@ functional opening.
 
 Source of truth:
 
-- `src/bases.py` — the 14 base builders.
+- `src/bases.py` — the 20 base builders.
 - `src/params.py` — every dimension/clearance (one surface, R8.2).
 - `src/geo.py` — shared primitives the bases use (`wall_body`, `magnet_cutters`,
   `box`, `cyl`, `frustum`, `prism_xz`, `cyl_axis`, boolean wrappers).
@@ -17,11 +17,17 @@ Source of truth:
 - `web/bases.glb` — live base catalog. `stl/bases/*.stl` — one STL per base.
 - `src/materials.py` — the `base_primitive` family gives bases a neutral grey.
 
-## The 14 bases
+## The 20 bases
 
 | base | bed footprint | height | connectors / openings |
 |---|---|---|---|
 | `base_floor` | 50.8 × 50.8 | 6.0 | 4 edge magnets (one per edge, z=3) |
+| `base_floor_half` | 50.8 × 25.4 | 6.0 | 10 × 5 ft floor: 4 edges; long edges also get ±12.7 pockets to mate with two 5 × 5 ft tiles |
+| `base_floor_small` | 25.4 × 25.4 | 6.0 | 5 × 5 ft floor: one magnet per edge |
+| `base_bridge_mid_5` | 25.4 × 28.6 | 8.6 | 5 ft wide × 5 ft span, one centre magnet per span end; 25.4 clear deck, 1.6 walls outside |
+| `base_bridge_end_5` | 12.7 × 33.4 | 12.0 | 2.5 ft abutment end: span magnet, two shore piers, splayed wings; two ends = 5 ft |
+| `base_bridge_mid_10` | 25.4 × 54.0 | 8.6 | 10 ft wide × 5 ft span, 3 span magnets (0, ±12.7); 50.8 clear deck |
+| `base_bridge_end_10` | 12.7 × 58.8 | 12.0 | 2.5 ft abutment end: 3 span magnets, two piers, splayed wings |
 | `base_wall` | 50.8 × 12.7 | 31.4 | end magnets + side magnets at x=0 (±Y) |
 | `base_wall_long` | 76.2 × 12.7 | 31.4 | same as wall (3" run) |
 | `base_wall_half` | 50.8 × 12.7 | 18.7 | same as wall (6 base + 12.7 parapet) |
@@ -35,6 +41,34 @@ Source of truth:
 | `base_stair` | 50.8 × 50.8 | 31.4 | no magnets (rests on a floor tile) |
 | `base_platform` | 50.8 × 50.8 | 12.7 | square platform tile: 4 edge magnets; used for interior, edge and square-corner positions |
 | `base_platform_corner_round` | 50.8 × 50.8 | 12.7 | round-corner tile: 4 edge magnets; filleted outer corner, R=25.4 |
+
+The **10 × 5 ft** and **5 × 5 ft** entries are plain base floors. The styled floor
+catalog (`floor_plain`, `floor_cracked`, `floor_mosaic`, ...) still ships at the
+2 × 2 size; the new sizes are the printable plain pieces and the start point for
+sized styled variants.
+
+### Bridge kit (2.5 ft ends, 5 ft middles)
+
+Any span is **one end + N middles + one end**: **two ends alone = 5 ft**, and each
+middle adds 5 ft (end + middle + end = 10 ft, and so on). Widths are the **clear
+deck**: `_5` = 5 ft (25.4 mm), `_10` = 10 ft (50.8 mm). A 1.6 mm side wall sits
+*outside* the clear deck, so a 25 mm mini base still stands on the deck; the
+overall bed is 28.6 / 54.0 mm wide and the curb lip rises 2.6 mm above the deck.
+
+- **Deck top = 6 mm**, the same plane as `base_floor`, so a bridge butt-joins a
+  floor tile at either shore with no step.
+- **Span magnets:** one centre pocket per 25.4 mm span end. The 10 ft pieces get a
+  row of **three** pockets (0, ±12.7 mm), and `base_floor_half` gets the same row
+  on its long edges, so a 10 ft bridge mates with one 10 × 5 tile, one 2 × 2 tile,
+  or an adjacent pair of 5 × 5 tiles.
+- **End pieces** add a raised pier and a splayed abutment wing on each side at the
+  shore; middles are plain repeatable spans.
+- **Side walls run full height (z=0)**, so the deck and walls are one solid with
+  no overhang. The end wings are vertical plan triangles on the bed, also no
+  overhang.
+
+`web/bridge.glb` shows a 25 ft × 5 ft bridge and a 15 ft × 10 ft bridge, each with
+the matching shore floor tiles.
 
 ### Raised platform set
 

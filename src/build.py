@@ -82,6 +82,8 @@ PARTS = {
 # unstyled functional primitives (envelope + connectors + openings only)
 BASES = {
     "base_floor": bases.floor_base,
+    "base_floor_half": bases.floor_half_base,
+    "base_floor_small": bases.floor_small_base,
     "base_wall": bases.wall_base,
     "base_wall_long": bases.wall_long_base,
     "base_wall_half": bases.wall_half_base,
@@ -96,6 +98,11 @@ BASES = {
     # modular raised platform: one square tile (all square positions) + one round corner
     "base_platform": bases.platform_base,
     "base_platform_corner_round": bases.platform_corner_round_base,
+    # bridge kit: 5 ft per piece; ends + middles = any span, 5 or 10 ft wide
+    "base_bridge_mid_5": bases.bridge_mid_5_base,
+    "base_bridge_mid_10": bases.bridge_mid_10_base,
+    "base_bridge_end_5": bases.bridge_end_5_base,
+    "base_bridge_end_10": bases.bridge_end_10_base,
 }
 
 # parts whose print orientation differs from the assembly pose: rotate the STL.
@@ -327,6 +334,43 @@ def tree_demo(parts):
     return scene
 
 
+def bridge_demo(base_parts):
+    """Two assembled bridges with 5x5 / 10x5 floor tiles at both shores.
+
+    5 ft wide: 2 ends + 4 middles = 25 ft. 10 ft wide: 2 ends + 1 middle = 10 ft.
+    Two ends alone make a 5 ft bridge; each middle adds 5 ft.
+    """
+    gap = P.TILE_GAP
+    scene = {}
+    rows = [
+        ("base_bridge_end_5", "base_bridge_mid_5", "base_floor_small", 0.0, 4),
+        ("base_bridge_end_10", "base_bridge_mid_10", "base_floor_half",
+         -(P.BRIDGE_W10 + 2 * P.BRIDGE_CURB_W + 26.0), 1),
+    ]
+    for end, mid, shore, y, nmid in rows:
+        seq = [end] + [mid] * nmid + [end]
+        x = 0.0
+        centers = []
+        for name in seq:
+            length = P.BRIDGE_END_LEN if "_end_" in name else P.BRIDGE_LEN
+            centers.append(x + length / 2)
+            x += length + gap
+        for i, (name, cx) in enumerate(zip(seq, centers)):
+            m = base_parts[name].copy()
+            if i == len(seq) - 1:
+                m.apply_transform(trimesh.transformations.rotation_matrix(
+                    np.pi, [0, 0, 1]))
+            scene[f"{name}_{i}_{y:.0f}"] = geo.stamp_center(m, cx, y)
+        shore_len = P.TILE if shore == "base_floor_half" else P.GRID
+        scene[f"shore_l_{y:.0f}"] = geo.stamp_center(
+            base_parts[shore],
+            centers[0] - P.BRIDGE_END_LEN / 2 - gap - shore_len / 2, y)
+        scene[f"shore_r_{y:.0f}"] = geo.stamp_center(
+            base_parts[shore],
+            centers[-1] + P.BRIDGE_END_LEN / 2 + gap + shore_len / 2, y)
+    return scene
+
+
 def vault_bay(parts):
     """6x6in vault room: wrap corners + one 2in wall per side middle."""
     g = P.TILE_GAP
@@ -457,6 +501,7 @@ def main():
     export_glb(diorama(parts), "parts.glb")
     export_glb(bases_catalog(base_parts), "bases.glb")
     export_glb(platform_demo(base_parts), "platform.glb")
+    export_glb(bridge_demo(base_parts), "bridge.glb")
     export_glb(vault_bay(parts), "assembly.glb")
     export_glb(crypt(parts), "crypt.glb")
     export_glb(wrap_demo(parts), "wrap.glb")

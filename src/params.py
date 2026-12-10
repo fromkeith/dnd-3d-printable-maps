@@ -43,8 +43,32 @@ MORTAR_W = 0.8            # deep groove width (>= 0.6)
 MORTAR_D = 0.8            # deep groove depth
 MORTAR_BEVEL_W = 1.6      # wide bevel width
 MORTAR_BEVEL_D = 0.35     # shallow bevel depth
+FLOOR_BEVEL_W = 2.4       # floor arris chamfer is wider: traffic rounds stone edges
+FLOOR_WANDER = 0.22       # per-segment chamfer width variation (worn edges vary)
+FLOOR_WANDER_SEG = 4.0    # mm segment length of the wandering chamfer
 ASH_COURSE = 6.0          # ashlar course height on wall faces
 CRACK_W = 0.9             # cracked-floor crack width
+
+# ---- floor wear: settle + soften the plain flagstones (R1.1, R1.13) ------
+# A flat recess cut at one depth reads as a milled rectangle. Real traffic wear
+# is uneven: every stone settles a little differently, each top tips slightly
+# out of level, and the arris rolls over where feet cross it. The relief derives
+# from the same stone cells as the joints (R8.1); every cut stays above the
+# OpenForge magnet skin (R1.12).
+WEAR_GRID = 1.0          # mm pitch of the wear heightfield (smooth, cheap)
+WEAR_RAMP = 1.2          # mm arris chamfer: the stone stays flat, only its edge rolls
+WEAR_SINK_MIN = 0.18     # shallowest settled stone (subtle, still reads)
+WEAR_SINK_MAX = 0.55     # deepest settled stone (kept under the 0.8 joint)
+WEAR_JITTER = 0.05       # per-stone settle scatter so no two stones match
+WEAR_TILT = 0.06         # mm across a stone: slabs settle slightly out of level
+WEAR_GRAIN = 0.03        # mm micro-relief so a settled top is not mirror-flat
+WEAR_PATH = ((-19.0, -19.0), (19.0, 19.0))  # traffic line across the tile
+WEAR_PATH_GAIN = 0.18    # extra sink for stones on the traffic line
+WEAR_PATH_HALF = 9.0     # mm half-width of the traffic band
+WEAR_MIN_CUT = 0.002     # keeps the relief off the nominal top (no coplanar CSG)
+WEAR_MAG_KEEP_R0 = 3.6   # mm around a bore's inner end left at full height
+WEAR_MAG_KEEP_R1 = 2.4   # mm blend from that keep-out to full wear
+WEAR_SEED = 11           # deterministic settle scatter (rebuilds reproduce)
 
 # ---- doorway: a drop-in leaf that lifts out the top (DM opens/closes) ----
 # A pointed opening of constant profile physically cannot pass a same-shape leaf
@@ -99,6 +123,22 @@ DAIS_RECESS_D = 0.8
 # as base_floor, but a 12.7 top (one 0.5 in rise). Multiple tiles make any size.
 PLATFORM_H = 12.7         # top height; matches the dais rise
 PLATFORM_ROUND_R = GRID   # outer-corner fillet; keeps four straight magnet edges
+
+# ---- bridge kit (base set) ----------------------------------------------
+# 5 ft per piece; mix one end + N middles + one end for any span. "5 ft" and
+# "10 ft" are the CLEAR DECK widths; the curbs sit outside that so a 25 mm mini
+# base still stands on the deck. Deck top = 6 mm, flush with a floor tile.
+BRIDGE_LEN = GRID         # 5 ft middle span (25.4 mm)
+BRIDGE_END_LEN = GRID / 2  # 2.5 ft abutment end; two ends = a 5 ft bridge
+BRIDGE_W5 = GRID          # 5 ft clear deck (25.4 mm)
+BRIDGE_W10 = TILE         # 10 ft clear deck (50.8 mm)
+BRIDGE_CURB_W = 1.6       # side-wall thickness, outside the clear deck
+BRIDGE_CURB_H = 2.6       # side-wall height above the deck
+BRIDGE_CHAMFER = 0.4      # 45 deg wall/pier top chamfer
+BRIDGE_PIER_LEN = 3.0     # raised end pier length along the span
+BRIDGE_PIER_H = 6.0       # end pier height above the deck
+BRIDGE_WING = 4.0         # splayed abutment wing, outward at the shore
+BRIDGE_WING_LEN = 3.0     # wing length back from the shore face
 
 # ---- round vault door ----------------------------------------------------
 # Frame prints lying on its back so the bore is a vertical hole (no overhang).

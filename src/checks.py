@@ -11,6 +11,7 @@ import sys
 import numpy as np
 
 import params as P
+import geo
 import materials
 from stlpaths import webpath
 
@@ -50,6 +51,14 @@ def bed_box(mesh):
     return b.min(axis=0), b.max(axis=0)
 
 
+def top_z(mesh, x, y, z=20.0):
+    """Highest solid surface under (x, y): cast a ray down from above."""
+    loc, _, _ = mesh.ray.intersects_location(
+        np.array([[float(x), float(y), float(z)]]),
+        np.array([[0.0, 0.0, -1.0]]), multiple_hits=True)
+    return float(loc[:, 2].max()) if len(loc) else float("nan")
+
+
 def _check_bases(bases):
     """Gate the unstyled primitives: body, spec envelope, connectors, openings."""
     for name, m in bases.items():
@@ -61,6 +70,8 @@ def _check_bases(bases):
 
     spec = {
         "base_floor": (P.TILE, P.TILE, P.BASE_H),
+        "base_floor_half": (P.TILE, P.GRID, P.BASE_H),
+        "base_floor_small": (P.GRID, P.GRID, P.BASE_H),
         "base_wall": (P.TILE, P.WALL_T, P.WALL_TOTAL),
         "base_wall_long": (3 * P.GRID, P.WALL_T, P.WALL_TOTAL),
         "base_wall_half": (P.TILE, P.WALL_T, P.BASE_H + P.WALL_H / 2),
@@ -74,6 +85,18 @@ def _check_bases(bases):
         "base_stair": (P.TILE, P.TILE, P.BASE_H + P.STAIR_H),
         "base_platform": (P.TILE, P.TILE, P.PLATFORM_H),
         "base_platform_corner_round": (P.TILE, P.TILE, P.PLATFORM_H),
+        "base_bridge_mid_5": (P.BRIDGE_LEN,
+                              P.BRIDGE_W5 + 2 * P.BRIDGE_CURB_W,
+                              P.BASE_H + P.BRIDGE_CURB_H),
+        "base_bridge_mid_10": (P.BRIDGE_LEN,
+                               P.BRIDGE_W10 + 2 * P.BRIDGE_CURB_W,
+                               P.BASE_H + P.BRIDGE_CURB_H),
+        "base_bridge_end_5": (P.BRIDGE_END_LEN,
+                              P.BRIDGE_W5 + 2 * P.BRIDGE_WING,
+                              P.BASE_H + P.BRIDGE_PIER_H),
+        "base_bridge_end_10": (P.BRIDGE_END_LEN,
+                               P.BRIDGE_W10 + 2 * P.BRIDGE_WING,
+                               P.BASE_H + P.BRIDGE_PIER_H),
     }
     for name, (ex, ey, ez) in spec.items():
         m = bases[name]
@@ -88,6 +111,59 @@ def _check_bases(bases):
     check("base floor edge magnet is open",
           pocket_open(bases["base_floor"], [P.TILE / 2 - 0.05, 0, P.MAG_Z],
                       [-1, 0, 0], P.MAG_DEPTH - 0.4))
+
+    # -- 5x5 / 10x5 floor bases (D&D feet: 1 grid x 1 grid, 2 x 1) -----------
+    for name, sx, sy in (("base_floor_half", P.TILE, P.GRID),
+                         ("base_floor_small", P.GRID, P.GRID)):
+        m = bases[name]
+        for s in (1, -1):
+            check(f"{name} {s:+d}X magnet is open",
+                  pocket_open(m, [s * (sx / 2 - 0.05), 0, P.MAG_Z],
+                              [-s, 0, 0], P.MAG_DEPTH - 0.4))
+            check(f"{name} {s:+d}Y magnet is open",
+                  pocket_open(m, [0, s * (sy / 2 - 0.05), P.MAG_Z],
+                              [0, -s, 0], P.MAG_DEPTH - 0.4))
+    # the 10x5 tile's long edges also mate with a pair of 5x5 tiles
+    for u in (P.GRID / 2, -P.GRID / 2):
+        for s, d in ((1, [0, -1, 0]), (-1, [0, 1, 0])):
+            check(f"base_floor_half {s:+d}Y magnet at x={u:+.1f} is open",
+                  pocket_open(bases["base_floor_half"],
+                              [u, s * (P.GRID / 2 - 0.05), P.MAG_Z],
+                              d, P.MAG_DEPTH - 0.4))
+
+    # -- bridge kit: deck flush, clear width, span magnets, shore posts ------
+    bridges = (("base_bridge_mid_5", P.BRIDGE_W5, P.BRIDGE_LEN),
+               ("base_bridge_mid_10", P.BRIDGE_W10, P.BRIDGE_LEN),
+               ("base_bridge_end_5", P.BRIDGE_W5, P.BRIDGE_END_LEN),
+               ("base_bridge_end_10", P.BRIDGE_W10, P.BRIDGE_END_LEN))
+    for name, width, length in bridges:
+        m = bases[name]
+        us = (0.0,) if width <= P.GRID + 1e-9 else (0.0, P.GRID / 2,
+                                                     -P.GRID / 2)
+        for u in us:
+            for s, d in ((1, [-1, 0, 0]), (-1, [1, 0, 0])):
+                check(f"{name} {s:+d}X span magnet at y={u:+.1f} is open",
+                      pocket_open(m, [s * (length / 2 - 0.05), u,
+                                      P.MAG_Z], d, P.MAG_DEPTH - 0.4))
+        check(f"{name} deck top is flush with the floor at 6 mm",
+              solid_at(m, [0, 0, P.BASE_H - 0.2])
+              and not solid_at(m, [0, 0, P.BASE_H + 0.2]))
+        check(f"{name} clear walkway is {width:.1f} mm",
+              not solid_at(m, [0, width / 2 - 0.15, P.BASE_H + 0.6])
+              and solid_at(m, [0, width / 2 + 0.15, P.BASE_H + 0.6]))
+    for name, width in (("base_bridge_end_5", P.BRIDGE_W5),
+                        ("base_bridge_end_10", P.BRIDGE_W10)):
+        m = bases[name]
+        px = -P.BRIDGE_END_LEN / 2 + P.BRIDGE_PIER_LEN / 2
+        py = width / 2 + P.BRIDGE_CURB_W / 2
+        check(f"{name} has two shore piers",
+              solid_at(m, [px, py, P.BASE_H + 2.0])
+              and solid_at(m, [px, -py, P.BASE_H + 2.0]))
+        check(f"{name} has splayed abutment wings",
+              solid_at(m, [-P.BRIDGE_END_LEN / 2 + 1.0,
+                           width / 2 + P.BRIDGE_WING * 0.6, 2.0])
+              and solid_at(m, [-P.BRIDGE_END_LEN / 2 + 1.0,
+                               -width / 2 - P.BRIDGE_WING * 0.6, 2.0]))
     check("base wall side magnet is open",
           pocket_open(bases["base_wall"], [0, P.WALL_T / 2 - 0.05, P.MAG_Z],
                       [0, -1, 0], P.MAG_DEPTH - 0.4))
@@ -157,6 +233,33 @@ def run_checks(parts, bases=None):
     check("floor base is 6 mm",
           abs(fp.bounds[0][2]) < 1e-6 and abs(fp.bounds[1][2] - P.BASE_H) < 0.02,
           f"z {fp.bounds[:, 2]}")
+
+    # -- floor wear: settled stones, not milled rectangles (R1.1/R1.13) ------
+    cells = geo.flagstone_cells()
+    centres = [top_z(fp, c.centroid.x, c.centroid.y) for c in cells]
+    check("floor wear settles EVERY stone (whole top lowered, not a spot recess)",
+          max(centres) <= P.BASE_H - 0.05,
+          f"stone centres {min(centres):.2f}..{max(centres):.2f}")
+    check("floor stones settle to different heights (uneven floor, no uniform cut)",
+          max(centres) - min(centres) >= 0.15,
+          f"spread {max(centres) - min(centres):.2f} mm")
+    skin_top = min(top_z(fp, P.TILE / 2 - P.MAG_DEPTH, 0.0),
+                   top_z(fp, -P.TILE / 2 + P.MAG_DEPTH, 0.0),
+                   top_z(fp, 0.0, P.TILE / 2 - P.MAG_DEPTH),
+                   top_z(fp, 0.0, -P.TILE / 2 + P.MAG_DEPTH))
+    check("floor wear keeps the OpenForge magnet skin >=0.4 mm (R1.12)",
+          skin_top >= P.MAG_Z + P.MAG_R + 0.4,
+          f"skin {skin_top - (P.MAG_Z + P.MAG_R):.2f} mm")
+    check("floor wear leaves the tile border near full height (tile butts flat)",
+          min(top_z(fp, s * (P.TILE / 2 - 0.05), t * (P.TILE / 2 - 0.05))
+              for s in (-1, 1) for t in (-1, 1)) >= P.BASE_H - 0.05,
+          "corners")
+    check("floor wear max cut <= 1.0 mm (R1.1 printability)",
+          P.WEAR_SINK_MIN - P.WEAR_JITTER >= 0.10
+          and (P.WEAR_SINK_MAX + P.WEAR_JITTER + P.WEAR_TILT
+               + P.WEAR_GRAIN) <= 1.0,
+          f"sink {P.WEAR_SINK_MIN}-{P.WEAR_SINK_MAX} + tilt {P.WEAR_TILT} "
+          f"+ grain {P.WEAR_GRAIN}")
 
     # -- magnet pockets: OpenForge bore, open at the face, blind inside ------
     check("magnet bore is the OpenForge spec (5.0 dia x 3.0 deep, R7.12)",
