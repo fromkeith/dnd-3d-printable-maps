@@ -204,6 +204,12 @@ def flagstone_cells():
     return cells
 
 
+def flagstone_joints():
+    """Vertical joint spans as (x, y0, y1) between the longitudinal joints."""
+    _, bands = _flagstone_layout()
+    return [(x, y0, y1) for y0, y1, xs in bands for x in xs]
+
+
 def _joint_chamfer(u0, u1, v, axis, ztop, zbot, wbot):
     """Wandering chamfer along a joint: the surface width varies segment to segment.
 

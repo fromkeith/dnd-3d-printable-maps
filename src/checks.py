@@ -260,6 +260,16 @@ def run_checks(parts, bases=None):
                + P.WEAR_GRAIN) <= 1.0,
           f"sink {P.WEAR_SINK_MIN}-{P.WEAR_SINK_MAX} + tilt {P.WEAR_TILT} "
           f"+ grain {P.WEAR_GRAIN}")
+    # a cross-joint that stops short of the longitudinal joint leaves a
+    # sub-0.6 mm bridge (R1.1); probe just inside each interior joint end
+    joint_ends = []
+    for x, y0, y1 in geo.flagstone_joints():
+        for y, edge in ((y0 + 0.8, y0), (y1 - 0.8, y1)):
+            if abs(edge) < P.TILE / 2 - 0.5:
+                joint_ends.append(top_z(fp, x, y))
+    check("floor cross-joints reach the longitudinal joint (no bridge, R1.1)",
+          max(joint_ends) <= P.BASE_H - 0.5,
+          f"highest joint end {max(joint_ends):.2f}")
 
     # -- magnet pockets: OpenForge bore, open at the face, blind inside ------
     check("magnet bore is the OpenForge spec (5.0 dia x 3.0 deep, R7.12)",
