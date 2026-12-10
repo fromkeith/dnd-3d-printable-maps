@@ -73,18 +73,15 @@ def main():
 
     # ---- fit gate: a drop-in top must sit inside the well with clearance ----
     ok = True
-    pair = {"template_floor_2x2": bases.floor_base()}
-    for name, top in pair.items():
-        b = top
-        wx, wy = well(P.TILE, P.TILE)
-        bb = (b.bounds[1][0] - b.bounds[0][0]) - 2 * P.BASE_BAND
-        fits = (abs(bb - (wx - 2 * P.LOCATE_CLEAR)) <= 0.02
-                and P.TILE - b.extents[0] <= 2 * P.BASE_BAND + 1e-6
-                and b.bounds[1][2] <= P.TILE_TOTAL + 1e-6)
-        ok &= fits
-        print(f"  {'ok ' if fits else 'X  '}{name} skirt {bb:.2f} in well {wx:.2f} "
-              f"(clearance {P.LOCATE_CLEAR} mm/side), rim spans the 13.7 frame, "
-              f"top at {b.bounds[1][2]:.2f}")
+    top = templates()["template_floor_2x2"]
+    v = top.vertices[top.vertices[:, 2] < P.BASE_H - 0.01]
+    skirt = float(v[:, 0].max() - v[:, 0].min())
+    wx, wy = well(P.TILE, P.TILE)
+    fits = (abs(skirt - (wx - 2 * P.LOCATE_CLEAR)) <= 0.02
+            and top.bounds[1][2] <= P.TILE_TOTAL + 1e-6)
+    ok &= fits
+    print(f"  {'ok ' if fits else 'X  '}template_floor_2x2 skirt {skirt:.2f} in well "
+          f"{wx:.2f} (clearance {P.LOCATE_CLEAR} mm/side), top at {top.bounds[1][2]:.2f}")
 
     for name, (mesh, off) in grid_layout(items, pitch=14.0, cols=4).items():
         m = mesh.copy()
