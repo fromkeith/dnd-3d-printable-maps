@@ -58,11 +58,15 @@ cross-project floor.
   magnet for glue. Keep ≥0.6 mm of material beyond the pocket (R1.1). Verify the radial
   clearance, the depth clearance, and the remaining wall as invariants. Example: a
   4 × 3 mm magnet → **Ø4.4 × 3.3 mm** pocket with 0.8 mm of wall in a 6 mm base.
-  **System-spec exception:** when compatibility fixes the bore, the spec wins over the
-  derived rule. OpenForge magnetic = **Ø5.0 × 3.0 mm**, which accepts 5×3, 5×2, 4×3 and
-  4×2 mm cylinders plus a 5 mm sphere; verify the bore matches the spec exactly, the
-  reference magnet has clearance, and the remaining skin is **≥0.5 mm** (the OpenForge
-  value, a deliberate exception to R1.1's 0.8 mm wall).
+  **System-spec exception:** when compatibility fixes the pocket, the spec wins over the
+  derived rule. OpenForge 2.0 magnetic+flex = a **vertical socket 6.00 mm wide × 6.00 mm
+  deep (3.0 straight + 3.0 half round), open at the TOP face, one per inch of edge, with a
+  1.0 mm flex wall to the tile face and a 1.0 mm floor under it**, plus the 1.80 × 3.90
+  push-out window. It accepts a 5 mm sphere and 5×3 / 5×2 / 4×3 / 4×2 cylinders. The
+  1.0 mm wall is the mechanism, not a violation: it flexes so two magnets can meet.
+  The measured reference lives in the consuming repo as `docs/OPENFORGE-SPEC.md`; that file
+  is the source of truth. The old Ø5.0 × 3.0 horizontal bore is a different,
+  non-interchangeable system and must not be used for new parts.
 - **R1.13 Representational forms carry their purpose in the silhouette.** When a part
   must read as an object (prop, organic model, product form), give it one dominant,
   unambiguous affordance in the silhouette (hinges + latch for a door, spout + flame

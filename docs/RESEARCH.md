@@ -48,10 +48,21 @@ the **1-inch grid**.
 - **Base height:** other systems need **6 mm cut off their base** to mate with
   OpenForge bases ⇒ OpenForge base ≈ **6 mm** thick.
 - **Connection systems:** DragonLock, **OpenLock** (clip holes at tile *vertices*),
-  **Magnetic** (5 mm magnet holes on tile *edges*), and combinations. Default is
+  **Magnetic** (sockets on tile *edges*), and combinations. Default is
   **topless OpenLock flex** (no overhangs ⇒ no supports).
-- **"Flex magnetic" base** accepts a 5 mm sphere **and** cylindrical magnets:
-  5×3, 5×2, 4×3, 4×2 mm, and 3/16"×1/8". Polarity doesn't matter (they spin).
+- **"Flex magnetic" base** — the current standard, and the one this project uses.
+  Measured from the reference STLs (`docs/OPENFORGE-SPEC.md`): a **vertical 6.00 × 6.00 mm
+  socket, open at the top face, one per inch of edge, with a 1.0 mm flex wall to the tile
+  face**. It accepts a 5 mm sphere **and** cylinders 5×3, 5×2, 4×3, 4×2 (and 3/16"×1/8").
+  The thin wall flexes so two magnets can press together through it.
+- **Two-part tiles:** a tile is a **6 mm base** (carries every socket) plus a **surface**
+  (floor texture or wall body) glued on. Sockets open upward, so the surface closes them —
+  magnets go in before gluing. A wall therefore cannot carry its own socket; its socket
+  lives in the base underneath.
+- **Separate walls** (this project's choice): a **half-inch (12.7 mm) deep wall base**,
+  sockets on the floor-facing edge only, with a **slide-on dovetail** (4.0 mouth / 5.2
+  bottom / 2.2 deep, 0.15 mm/side) and an end stop. No end sockets: walls are held by the
+  floor they stand against.
 - **Materials:** print **clips in PETG** (needs flex); bases/floors in PLA is fine.
 
 ### Minimal compatible starter set (our target)
