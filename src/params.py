@@ -15,22 +15,55 @@ WALL_H = 25.4             # wall height above the base (1 in)
 WALL_CAP = 0.8            # 45 deg top cap chamfer (printable, R1.2)
 WALL_TOTAL = BASE_H + WALL_H
 
-# ---- magnet coupling: OpenForge 2.0 spec (fixed, do not derive) ----------
-# OpenForge magnetic tiles use a 5.0 mm diameter x 3.0 mm deep bore on tile
-# edges. The bore is deliberately oversized so the whole flex-magnetic family
-# drops in: 5x3, 5x2, 4x3, 4x2 mm cylinders and a 5 mm sphere (docs/RESEARCH.md).
-# Compatibility is a hard requirement, so the bore is the spec, not a derived
-# clearance. The reference magnet we design/build around is the 4.0 x 2.0 mm.
-MAG_DIA = 5.0             # OpenForge bore diameter (do not derive from magnet)
-MAG_DEPTH = 3.0           # OpenForge bore depth
+# ---- connector: OpenForge 2.0 magnetic+flex socket (MEASURED) -------------
+# The connector is a VERTICAL pocket in the 6 mm base, open at the TOP face,
+# with a 1.00 mm "flex" wall between the pocket and the tile face. A magnet
+# dropped in is pressed toward the face by its neighbour and the thin wall
+# flexes so the two magnets meet. One socket per inch of edge, centred on each
+# inch segment. Every number below is measured from the reference STL set --
+# see docs/OPENFORGE-SPEC.md (the spec, not this comment, is the source of
+# truth; the socket plan area is arithmetic-verified at 32.14 mm2).
+# The previous design used a horizontal O5.0 x 3.0 bore; that is the older
+# OpenForge convention and is NOT interchangeable with the flex socket.
+SOCKET_W = 6.0            # pocket width along the edge
+SOCKET_ROUND = 3.0        # half-round inner end radius (= SOCKET_W / 2)
+SOCKET_DEPTH = 6.0        # 3.0 straight + 3.0 half round, inward from the wall
+SOCKET_WALL = 1.0         # material between pocket and tile face (the flex wall)
+SOCKET_FLOOR = 1.0        # material under the pocket: socket bottom at z = 1.0
+SOCKET_PITCH = GRID       # one socket per inch segment
+SOCKET_WIN_W = 1.8        # push-out window through the socket floor ...
+SOCKET_WIN_L = 3.9        # ... at the face end; also frees the flex tongue
+SOCKET_AREA = (SOCKET_W * (SOCKET_DEPTH - SOCKET_ROUND)
+               + 3.14159265358979 * SOCKET_ROUND ** 2 / 2)   # 32.14 mm2
+BASE_BAND = 13.7          # measured: a 2x2 base hollows to 23.4 (50.8 - 2*13.7)
+SOCKET_COUNT_PER = 1.0 / SOCKET_PITCH                     # per mm of edge
+
+# ---- LEGACY connector (pre-flex horizontal bore) -------------------------
+# DEPRECATED. The old design drilled an O5.0 x 3.0 bore into the side face. It
+# is NOT the current OpenForge connector and is NOT interchangeable with the
+# flex socket above; it survives only so wall/door/prop builders that have not
+# yet been split into base + surface keep building. Delete each block of users
+# as they migrate (see docs/OPENFORGE-SPEC.md).
+MAG_DIA = 5.0             # legacy bore diameter
+MAG_DEPTH = 3.0           # legacy bore depth
 MAG_R = MAG_DIA / 2
-MAGNET_D = 4.0            # reference magnet in the accepted family
-MAGNET_H = 2.0
+MAG_CLEAN = 1.0           # cutter over-travel past the face
+MAG_Z = BASE_H / 2        # legacy bore centre height
+
+# ---- magnet family the socket accepts ------------------------------------
+# The flex socket takes the 5 mm sphere and 5x3 / 5x2 / 4x3 / 4x2 cylinders.
 MAG_FAMILY = ((5.0, 3.0), (5.0, 2.0), (4.0, 3.0), (4.0, 2.0))
-MAG_CLEAR_RADIAL = (MAG_DIA - MAGNET_D) / 2   # 0.5 mm/side for a 4 mm magnet
-MAG_CLEAR_DEPTH = MAG_DEPTH - MAGNET_H        # 1.0 mm behind a 2 mm magnet
-MAG_Z = BASE_H / 2        # centred in the base so floor and wall magnets align
-MAG_CLEAN = 1.0           # cutter over-travel past the face for a clean cut
+MAGNET_D = 4.0            # reference magnet we build around
+MAGNET_H = 2.0
+
+# ---- two-part tile: base + glued surface (OpenForge architecture) ---------
+# An OpenForge tile is a 6 mm connector BASE plus a surface (floor texture or
+# wall body) glued to it with CA. Sockets are open at the base's top face, so
+# the surface is what closes them: the magnet goes in before gluing.
+# SURFACE_H is OURS, not theirs -- no reference floor part ships in the set we
+# measured. 2.0 leaves 1.2 mm under a 0.8 mm mortar groove (R1.1).
+SURFACE_H = 2.0
+TILE_TOTAL = BASE_H + SURFACE_H          # assembled floor height (8.0 mm)
 
 # ---- clearance policy for parts that slide / slot in -------------------
 CLEAR = 0.3               # slip clearance per side (doors, wheels)

@@ -144,15 +144,124 @@ def heightfield_solid(xs, ys, ztop, zbot):
 
 
 # ------------------------------------------------------------- magnet pockets
-def magnet_cutters(sx, sy, edges=("+x", "-x", "+y", "-y"), z=P.MAG_Z,
-                   spacing=None):
-    """Blind cylindrical pockets opening on each named edge, axis normal to it.
+# ------------------------------------------------------------- magnet pockets
+def socket_outline(edge, u, size, wall=P.SOCKET_WALL, width=P.SOCKET_W,
+                   depth=P.SOCKET_DEPTH, rnd=P.SOCKET_ROUND):
+    """Plan outline of one OpenForge flex socket, in tile coordinates.
 
-    `spacing` places a row at 0 and +/-spacing along each edge (used on 50.8 mm
-    edges so a 10 ft piece mates with either one 10 ft tile or two 5 ft tiles).
+    Built in a local frame first (u = along the edge, v = inward from the tile
+    face), then mapped onto the named edge. A slot `width` wide and `depth`
+    deep, closed at the inner end by a half-round of radius `rnd`, standing
+    `wall` inside the face.
+    """
+    r = width / 2.0
+    straight = depth - rnd
+    pts = [(r, wall), (r, wall + straight)]
+    for i in range(1, 21):                       # inner half round
+        a = np.pi * i / 20
+        pts.append((r * np.cos(a), wall + straight + rnd * np.sin(a)))
+    pts.append((-r, wall))
+
+    out = []
+    for p, q in pts:
+        if edge == "+y":
+            out.append((u + p, size[1] / 2 - q))
+        elif edge == "-y":
+            out.append((u + p, -(size[1] / 2 - q)))
+        elif edge == "+x":
+            out.append((size[0] / 2 - q, u + p))
+        else:                                    # "-x"
+            out.append((-(size[0] / 2 - q), u + p))
+    return Polygon(out).buffer(0)
+
+
+def window_outline(edge, u, size, wall=P.SOCKET_WALL, w=P.SOCKET_WIN_W,
+                   length=P.SOCKET_WIN_L):
+    """Push-out window through the socket floor: a stadium slot starting at the
+    socket's outer edge (leaving the 1 mm flex wall intact) and running inward."""
+    r = w / 2.0
+    length = max(length, w)
+    v0, v1 = wall, wall + length            # slot spans these, rounded at both ends
+    c0, c1 = v0 + r, v1 - r
+    pts = []
+    for i in range(21):                     # inner end
+        a = np.pi * i / 20
+        pts.append((r * np.cos(a), c1 + r * np.sin(a)))
+    for i in range(21):                     # outer end
+        a = np.pi * i / 20
+        pts.append((-r * np.cos(a), c0 - r * np.sin(a)))
+
+    out = []
+    for p, q in pts:
+        if edge == "+y":
+            out.append((u + p, size[1] / 2 - q))
+        elif edge == "-y":
+            out.append((u + p, -(size[1] / 2 - q)))
+        elif edge == "+x":
+            out.append((size[0] / 2 - q, u + p))
+        else:
+            out.append((-(size[0] / 2 - q), u + p))
+    return Polygon(out).buffer(0)
+
+
+def flex_sockets(size, edges=("+x", "-x", "+y", "-y"), height=P.BASE_H):
+    """OpenForge 2.0 flex sockets: one per inch segment on each named edge.
+
+    Vertical pocket open at the top face (the glued surface closes it), plus the
+    push-out window through the socket floor. Returns a list of cutters.
     """
     cuts = []
+    for edge in edges:
+        horiz = edge in ("+x", "-x")
+        n = int(round((size[0] if horiz else size[1]) / P.SOCKET_PITCH))
+        length = size[0] if horiz else size[1]
+        for k in range(n):
+            u = -length / 2 + P.SOCKET_PITCH * (k + 0.5)
+
+            body = trimesh.creation.extrude_polygon(
+                socket_outline(edge, u, size), P.BASE_H)
+            if body.volume < 0:                   # winding depends on the edge
+                body.invert()
+            body.apply_translation([0, 0, P.SOCKET_FLOOR])
+            cuts.append(body)
+
+            win = trimesh.creation.extrude_polygon(
+                window_outline(edge, u, size), 2.0)
+            if win.volume < 0:
+                win.invert()
+            win.apply_translation([0, 0, -0.5])   # through the 1 mm socket floor
+            cuts.append(win)
+    return cuts
+
+
+def base_frame(size, edges=("+x", "-x", "+y", "-y"), hollow=True):
+    """The 6 mm connector base: a slab carrying flex sockets on every edge.
+
+    Larger bases hollow to a through-hole leaving the measured 13.7 mm band
+    (2x2 -> 23.4 square); the glued surface closes it. The 1x1 is solid.
+    """
+    sx, sy = size
+    body = box(-sx / 2, sx / 2, -sy / 2, sy / 2, 0, P.BASE_H)
+    cuts = flex_sockets((sx, sy), edges)
+    if hollow and min(sx, sy) >= P.TILE - 1e-6:
+        hx, hy = sx / 2 - P.BASE_BAND, sy / 2 - P.BASE_BAND
+        if hx > 1 and hy > 1:
+            cuts.append(box(-hx, hx, -hy, hy, -0.5, P.BASE_H + 0.5))
+    return difference([body, union(cuts, engine="manifold")], engine="manifold")
+
+
+def magnet_cutters(sx, sy, edges=("+x", "-x", "+y", "-y"), z=None,
+                   spacing=None):
+    """DEPRECATED horizontal O5 x 3 bore - the pre-flex OpenForge convention.
+
+    Still used by wall/door/prop builders that have not been moved to the base +
+    surface split yet. Floors use `base_frame` (flex sockets). Do not add new
+    callers; see docs/OPENFORGE-SPEC.md.
+    """
+    # legacy numbers: the deprecated connector, kept until its users migrate
     r, depth, cl = P.MAG_R, P.MAG_DEPTH, P.MAG_CLEAN
+    z = P.MAG_Z if z is None else z
+    cuts = []
     length = depth + cl
     us = (0.0,) if not spacing else (0.0, spacing, -spacing)
     for u in us:
