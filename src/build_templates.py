@@ -34,7 +34,10 @@ def well(sx, sy):
 
 
 def _rim(sx, sy):
-    return geo.box(-sx / 2, sx / 2, -sy / 2, sy / 2,
+    """Surface plate, inset by one LOCATE_CLEAR so print variance can never make
+    a top proud of its base (two tiles would otherwise fight at the seam)."""
+    ix, iy = sx - 2 * P.LOCATE_CLEAR, sy - 2 * P.LOCATE_CLEAR
+    return geo.box(-ix / 2, ix / 2, -iy / 2, iy / 2,
                    P.BASE_H, P.BASE_H + P.SURFACE_H)
 
 
@@ -78,10 +81,12 @@ def main():
     skirt = float(v[:, 0].max() - v[:, 0].min())
     wx, wy = well(P.TILE, P.TILE)
     fits = (abs(skirt - (wx - 2 * P.LOCATE_CLEAR)) <= 0.02
-            and top.bounds[1][2] <= P.TILE_TOTAL + 1e-6)
+            and top.bounds[1][2] <= P.TILE_TOTAL + 1e-6
+            and (P.TILE - top.extents[0]) / 2 >= P.CLEAR_MIN - 1e-6)
     ok &= fits
     print(f"  {'ok ' if fits else 'X  '}template_floor_2x2 skirt {skirt:.2f} in well "
-          f"{wx:.2f} (clearance {P.LOCATE_CLEAR} mm/side), top at {top.bounds[1][2]:.2f}")
+          f"{wx:.2f} ({P.LOCATE_CLEAR} mm/side), rim gap to base "
+          f"{(P.TILE - top.extents[0]) / 2:.2f} mm/side, top at {top.bounds[1][2]:.2f}")
 
     for name, (mesh, off) in grid_layout(items, pitch=14.0, cols=4).items():
         m = mesh.copy()
