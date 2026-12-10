@@ -65,6 +65,24 @@ MAGNET_H = 2.0
 SURFACE_H = 2.0
 TILE_TOTAL = BASE_H + SURFACE_H          # assembled floor height (8.0 mm)
 
+# ---- separate wall: its own base + a slide-on dovetail (OURS) -------------
+# A wall cannot carry a socket (a socket must open upward and the wall stands
+# on it), so walls get their own base. Depth = wall thickness: the wall covers
+# its own sockets and traps the magnets, so the wall face is flush with the
+# floor edge (no gap, no ledge) and the wall adds only its own thickness.
+# Joint: dovetail groove in the base, tenon on the wall; slides in from one
+# end, cannot lift (undercut) or shift laterally, and an end stop blocks it
+# sliding back out. No glue required.
+WALL_BASE_D = WALL_T      # 12.7: half-inch wall base (the OpenForge SW depth)
+DT_MOUTH = 4.0            # groove width at the mouth
+DT_BOTTOM = 5.2           # groove width at the bottom (undercut, 15 deg flank)
+DT_DEPTH = 2.2            # groove depth
+DT_CY = 3.5               # groove centre, from the base centre toward the wall
+DT_CLEAR = 0.15           # sliding clearance per side (R2.9 floor is 0.1)
+DT_STOP = 1.2             # end stop so the wall cannot slide out
+DT_TENON_H = DT_DEPTH - 0.2   # tenon never bottoms out in the groove
+WALL_SURFACE_H = TILE_TOTAL + WALL_H - BASE_H   # 27.4: top lands at 33.4
+
 # ---- clearance policy for parts that slide / slot in -------------------
 CLEAR = 0.3               # slip clearance per side (doors, wheels)
 CLEAR_MIN = 0.1           # hard minimum verified for any sliding fit

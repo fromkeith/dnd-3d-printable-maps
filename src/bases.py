@@ -52,24 +52,61 @@ def _floor_slab(sx, sy, long_edge_spacing=None):
 
 
 def floor_base():
-    return _floor_slab(P.TILE, P.TILE)
+    """2x2 floor base on the OpenForge flex spec (docs/OPENFORGE-SPEC.md)."""
+    return geo.base_frame((P.TILE, P.TILE))
 
 
 def floor_half_base():
-    """10 x 5 ft floor base (50.8 x 25.4 mm), magnets on all four edges.
-
-    The two 50.8 mm edges also carry a pocket at +/-12.7 mm so the piece mates
-    with an adjacent pair of 5 x 5 ft tiles as well as a single 2x2 tile.
-    """
-    return _floor_slab(P.TILE, P.GRID, long_edge_spacing=P.GRID / 2)
+    """2x1 floor base (50.8 x 25.4): one socket per inch of edge."""
+    return geo.base_frame((P.TILE, P.GRID), hollow=False)
 
 
 def floor_small_base():
-    """5 x 5 ft floor base (25.4 x 25.4 mm), one magnet per edge."""
-    return _floor_slab(P.GRID, P.GRID)
+    """1x1 floor base (25.4 x 25.4): four sockets, one per edge."""
+    return geo.base_frame((P.GRID, P.GRID), hollow=False)
 
 
 # -------------------------------------------------------------------- walls
+def _prism_x(profile_yz, x0, x1):
+    """Prism from a (y, z) profile extruded along X (convex profiles only)."""
+    pts = [(x0, y, z) for (y, z) in profile_yz] + [(x1, y, z) for (y, z) in profile_yz]
+    return trimesh.convex.convex_hull(np.array(pts, float))
+
+
+def _trapezoid(top, bot, depth, cy, z_top):
+    return [(cy - top / 2, z_top), (cy + top / 2, z_top),
+            (cy + bot / 2, z_top - depth), (cy - bot / 2, z_top - depth)]
+
+
+def separate_wall_base(length=P.TILE):
+    """Base for a SEPARATE wall: half-inch deep, sockets on the floor edge only,
+    and a dovetail groove down the top that the wall slides into.
+
+    The wall covers this base's whole top face, so its face is flush with the
+    floor edge and the magnets are trapped. See docs/OPENFORGE-SPEC.md.
+    """
+    d = P.WALL_BASE_D
+    body = geo.box(-length / 2, length / 2, -d / 2, d / 2, 0, P.BASE_H)
+    cuts = geo.flex_sockets((length, d), edges=("-y",))
+    cuts.append(_prism_x(
+        _trapezoid(P.DT_MOUTH, P.DT_BOTTOM, P.DT_DEPTH + 0.5, P.DT_CY, P.BASE_H + 0.5),
+        -length / 2 + P.DT_STOP, length / 2 + 0.5))
+    return _clean(body, cuts)
+
+
+def separate_wall(length=P.TILE, height=P.WALL_SURFACE_H):
+    """The wall itself: a slab that slides onto a wall_base via the dovetail.
+
+    Print-standing (bed at the wall foot); its top lands level with a finished
+    floor tile (TILE_TOTAL + WALL_H).
+    """
+    d = P.WALL_BASE_D
+    body = geo.box(-length / 2, length / 2, -d / 2, d / 2, P.BASE_H, P.BASE_H + height)
+    tenon = _prism_x(
+        _trapezoid(P.DT_MOUTH - 2 * P.DT_CLEAR, P.DT_BOTTOM - 2 * P.DT_CLEAR,
+                   P.DT_TENON_H, P.DT_CY, P.BASE_H),
+        -length / 2 + P.DT_STOP + 0.2, length / 2 - 0.4)
+    return union([body, tenon], engine="manifold")
 def wall_base(length=P.TILE, height=P.WALL_TOTAL):
     body = geo.wall_body(length, height)
     edges = ("+x", "-x") if length < 40 else ("+x", "-x", "+y", "-y")

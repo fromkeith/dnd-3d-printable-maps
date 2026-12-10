@@ -77,6 +77,11 @@ PARTS = {
     "log": nature.log,
     "tree_trunk": nature.tree_trunk,
     "tree_canopy": nature.tree_canopy,
+    # separate wall surfaces (slide onto base_swall_*)
+    "swall_1x1": lambda: bases.separate_wall(P.GRID),
+    "swall_2x1": lambda: bases.separate_wall(P.TILE),
+    "swall_3x1": lambda: bases.separate_wall(3 * P.GRID),
+    "swall_4x1": lambda: bases.separate_wall(4 * P.GRID),
 }
 
 # unstyled functional primitives (envelope + connectors + openings only)
@@ -103,6 +108,11 @@ BASES = {
     "base_bridge_mid_10": bases.bridge_mid_10_base,
     "base_bridge_end_5": bases.bridge_end_5_base,
     "base_bridge_end_10": bases.bridge_end_10_base,
+    # separate walls: half-inch base + slide-on wall (two parts, dovetail)
+    "base_swall_1x1": lambda: bases.separate_wall_base(P.GRID),
+    "base_swall_2x1": lambda: bases.separate_wall_base(P.TILE),
+    "base_swall_3x1": lambda: bases.separate_wall_base(3 * P.GRID),
+    "base_swall_4x1": lambda: bases.separate_wall_base(4 * P.GRID),
 }
 
 # parts whose print orientation differs from the assembly pose: rotate the STL.

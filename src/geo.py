@@ -212,11 +212,11 @@ def flex_sockets(size, edges=("+x", "-x", "+y", "-y"), height=P.BASE_H):
     """
     cuts = []
     for edge in edges:
-        horiz = edge in ("+x", "-x")
-        n = int(round((size[0] if horiz else size[1]) / P.SOCKET_PITCH))
-        length = size[0] if horiz else size[1]
+        along_x = edge in ("+y", "-y")        # +-Y edges run along X
+        span = size[0] if along_x else size[1]
+        n = int(round(span / P.SOCKET_PITCH))
         for k in range(n):
-            u = -length / 2 + P.SOCKET_PITCH * (k + 0.5)
+            u = -span / 2 + P.SOCKET_PITCH * (k + 0.5)
 
             body = trimesh.creation.extrude_polygon(
                 socket_outline(edge, u, size), P.BASE_H)

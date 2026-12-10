@@ -589,6 +589,20 @@ def _dirt_top(seed):
 
 
 # ------------------------------------------------------------------ dirt tile
+def _clear_sockets(body, size=(P.TILE, P.TILE)):
+    """Re-open the flex sockets after a texture pass.
+
+    The nature heightfields flood the 6x6 socket band. OpenForge compatibility
+    needs the pocket open at the top, so cut it last, straight through whatever
+    the texture added. See docs/OPENFORGE-SPEC.md.
+    """
+    cuts = geo.flex_sockets(size, height=40.0)
+    body = trimesh.boolean.difference(
+        [body, trimesh.boolean.union(cuts, engine="manifold")], engine="manifold")
+    # the texture that bridged the pocket becomes a floating lid: drop it
+    return _largest_body(body)
+
+
 def floor_dirt(seed: int = 1) -> trimesh.Trimesh:
     """Standard 2x2 loose-soil tile: periodic heightfield, clods and crumbs.
     No pegs, pads, flock pits or long crack cuts: a usable dirt floor."""
@@ -647,7 +661,7 @@ def floor_dirt(seed: int = 1) -> trimesh.Trimesh:
     body = union([body] + clods + crumbs + stones, engine="manifold")
     body = intersection([body, geo.box(-T / 2, T / 2, -T / 2, T / 2, 0, 20)],
                         engine="manifold")
-    return _tile_border(body, P.BASE_H + 0.06, 1.5)
+    return _clear_sockets(_tile_border(body, P.BASE_H + 0.06, 1.5))
 
 
 # ------------------------------------------------------------------ moss tile
@@ -715,7 +729,7 @@ def floor_moss(seed: int = 1) -> trimesh.Trimesh:
     body = intersection([body, geo.box(-T / 2, T / 2, -T / 2, T / 2, 0, 20)],
                         engine="manifold")
     body = _largest_body(body)
-    return _tile_border(body, P.BASE_H + 0.05, 1.5)
+    return _clear_sockets(_tile_border(body, P.BASE_H + 0.05, 1.5))
 
 
 # ---------------------------------------------------------------- maple tile
@@ -880,4 +894,4 @@ def floor_gravel(seed: int = 1) -> trimesh.Trimesh:
     body = union(parts, engine="manifold")
     body = intersection([body, geo.box(-T / 2, T / 2, -T / 2, T / 2, 0, 20)],
                         engine="manifold")
-    return _tile_border(body, P.BASE_H + 0.06, 1.5)
+    return _clear_sockets(_tile_border(body, P.BASE_H + 0.06, 1.5))

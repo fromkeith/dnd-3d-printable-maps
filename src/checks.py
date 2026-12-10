@@ -59,8 +59,34 @@ def top_z(mesh, x, y, z=20.0):
     return float(loc[:, 2].max()) if len(loc) else float("nan")
 
 
-def _check_bases(bases):
+def _socket_stats(m, z=None):
+    """Count and mean plan area of the flex sockets in a horizontal section.
+
+    A socket is 32.14 mm2 at mid-height; the dovetail groove (~10 mm2) and the
+    hollowed centre (>100 mm2) are excluded by the area window.
+    """
+    from shapely.geometry import Polygon
+    z = P.BASE_H / 2 if z is None else z
+    try:
+        sec = m.section(plane_origin=[0, 0, z], plane_normal=[0, 0, 1])
+    except Exception:
+        return 0, 0.0
+    if sec is None:
+        return 0, 0.0
+    holes = []
+    for path in sec.discrete:
+        try:
+            a = abs(Polygon(path).area)
+        except Exception:
+            continue
+        if 20.0 < a < 45.0:
+            holes.append(a)
+    return len(holes), (sum(holes) / len(holes) if holes else 0.0)
+
+
+def _check_bases(bases, parts=None):
     """Gate the unstyled primitives: body, spec envelope, connectors, openings."""
+    parts = parts or {}
     for name, m in bases.items():
         check(f"{name} is a watertight volume",
               m.is_watertight and m.is_volume,
@@ -108,28 +134,61 @@ def _check_bases(bases):
               and abs(lo[2]) < 1e-3,
               f"{hi[0]-lo[0]:.1f}x{hi[1]-lo[1]:.1f} h{m.bounds[1][2]:.1f}")
 
-    check("base floor edge magnet is open",
-          pocket_open(bases["base_floor"], [P.TILE / 2 - 0.05, 0, P.MAG_Z],
-                      [-1, 0, 0], P.MAG_DEPTH - 0.4))
-
-    # -- 5x5 / 10x5 floor bases (D&D feet: 1 grid x 1 grid, 2 x 1) -----------
-    for name, sx, sy in (("base_floor_half", P.TILE, P.GRID),
+    # -- OpenForge flex socket spec (docs/OPENFORGE-SPEC.md) ----------------
+    # The socket is the compatibility surface: every floor/wall base must carry
+    # it at the measured size, one per inch of edge, or a neighbouring OpenForge
+    # tile will not attract.
+    for name, sx, sy in (("base_floor", P.TILE, P.TILE),
+                         ("base_floor_half", P.TILE, P.GRID),
                          ("base_floor_small", P.GRID, P.GRID)):
         m = bases[name]
-        for s in (1, -1):
-            check(f"{name} {s:+d}X magnet is open",
-                  pocket_open(m, [s * (sx / 2 - 0.05), 0, P.MAG_Z],
-                              [-s, 0, 0], P.MAG_DEPTH - 0.4))
-            check(f"{name} {s:+d}Y magnet is open",
-                  pocket_open(m, [0, s * (sy / 2 - 0.05), P.MAG_Z],
-                              [0, -s, 0], P.MAG_DEPTH - 0.4))
-    # the 10x5 tile's long edges also mate with a pair of 5x5 tiles
-    for u in (P.GRID / 2, -P.GRID / 2):
-        for s, d in ((1, [0, -1, 0]), (-1, [0, 1, 0])):
-            check(f"base_floor_half {s:+d}Y magnet at x={u:+.1f} is open",
-                  pocket_open(bases["base_floor_half"],
-                              [u, s * (P.GRID / 2 - 0.05), P.MAG_Z],
-                              d, P.MAG_DEPTH - 0.4))
+        want = int(round(2 * (sx + sy) / P.SOCKET_PITCH))
+        got, area = _socket_stats(m)
+        check(f"{name} has one socket per inch of perimeter ({want})",
+              got == want, f"{got} sockets")
+        check(f"{name} socket plan area matches the spec ({P.SOCKET_AREA:.2f} mm2)",
+              abs(area - P.SOCKET_AREA) <= 0.8, f"{area:.2f} mm2")
+        # the first socket on the +Y edge sits at -(sx/2) + pitch/2, not at x=0
+        u = -sx / 2 + P.SOCKET_PITCH / 2
+        y_mid = sy / 2 - P.SOCKET_WALL - (P.SOCKET_DEPTH - P.SOCKET_ROUND) / 2
+        y_floor = sy / 2 - P.SOCKET_WALL - (P.SOCKET_DEPTH - 1.0)
+        check(f"{name} socket is open at the top face",
+              not solid_at(m, [u, y_mid, P.BASE_H - 0.15]),
+              "top of the pocket must be void")
+        check(f"{name} socket floor is {P.SOCKET_FLOOR:.1f} mm thick",
+              solid_at(m, [u, y_floor, P.SOCKET_FLOOR / 2]),
+              "1 mm of material under the pocket, clear of the push-out window")
+
+    # -- separate wall: base depth, socket, dovetail fit ----------------------
+    for name, length in (("base_swall_1x1", P.GRID), ("base_swall_2x1", P.TILE),
+                         ("base_swall_3x1", 3 * P.GRID), ("base_swall_4x1", 4 * P.GRID)):
+        m = bases[name]
+        check(f"{name} is a half-inch wall base ({P.WALL_BASE_D} deep)",
+              abs(m.extents[1] - P.WALL_BASE_D) <= 0.15, f"{m.extents[1]:.2f} mm")
+        want = int(round(length / P.SOCKET_PITCH))
+        got, area = _socket_stats(m)
+        check(f"{name} has {want} socket(s) on the floor-facing edge",
+              got == want, f"{got}")
+        # the dovetail groove is open at the top, and the wall's tenon sits in it
+        gy = P.DT_CY
+        check(f"{name} dovetail groove is open at the top",
+              not solid_at(m, [0.0, gy, P.BASE_H - 0.2]))
+        check(f"{name} dovetail groove keeps a floor under it",
+              solid_at(m, [0.0, gy, P.BASE_H - P.DT_DEPTH - 0.2]))
+
+    for name in ("swall_1x1", "swall_2x1", "swall_3x1", "swall_4x1"):
+        m = parts[name]
+        check(f"{name} is a watertight volume",
+              m.is_watertight and m.is_volume, f"vol={m.volume:.0f}mm3")
+        check(f"{name} top lands level with a finished floor ({P.TILE_TOTAL + P.WALL_H:.1f})",
+              abs(m.bounds[1][2] - (P.TILE_TOTAL + P.WALL_H)) <= 0.15,
+              f"top {m.bounds[1][2]:.2f}")
+        check(f"{name} has a tenon below the wall foot",
+              m.bounds[0][2] <= P.BASE_H - P.DT_TENON_H + 0.05,
+              f"bottom {m.bounds[0][2]:.2f}")
+    check("wall tenon has sliding clearance per side (R2.9 >= 0.1)",
+          P.DT_CLEAR >= P.CLEAR_MIN and P.DT_MOUTH - P.DT_BOTTOM < 0,
+          f"clear {P.DT_CLEAR} mm/side, undercut {P.DT_BOTTOM - P.DT_MOUTH:.1f} mm")
 
     # -- bridge kit: deck flush, clear width, span magnets, shore posts ------
     bridges = (("base_bridge_mid_5", P.BRIDGE_W5, P.BRIDGE_LEN),
@@ -516,12 +575,12 @@ def run_checks(parts, bases=None):
               f"{m.extents[:2]}")
         check(f"{name} has raised pattern relief", m.bounds[1][2] >= min_top,
               f"top {m.bounds[1][2]:.2f}")
-        check(f"{name} +X magnet pocket is open",
-              pocket_open(m, [P.TILE / 2 - 0.05, 0, P.MAG_Z], [-1, 0, 0],
-                          P.MAG_DEPTH - 0.4))
-        check(f"{name} +Y magnet pocket is open",
-              pocket_open(m, [0, P.TILE / 2 - 0.05, P.MAG_Z], [0, -1, 0],
-                          P.MAG_DEPTH - 0.4))
+        check(f"{name} carries the floor base's flex sockets (+X edge)",
+              _socket_stats(m)[0] >= int(round(P.TILE / P.SOCKET_PITCH)),
+              f"{_socket_stats(m)[0]} sockets")
+        check(f"{name} keeps the socket band clear of the texture",
+              not solid_at(m, [-P.TILE / 2 + P.SOCKET_PITCH / 2,
+                               P.TILE / 2 - P.SOCKET_WALL - 1.5, P.BASE_H - 0.15]))
 
     gt = parts["grass_tuft"]
     check("grass tuft is 6-10 mm tall", 6.0 <= gt.extents[2] <= 10.0,
@@ -626,6 +685,6 @@ def run_checks(parts, bases=None):
               False, str(exc))
 
     if bases is not None:
-        _check_bases(bases)
+        _check_bases(bases, parts)
 
     finish()
