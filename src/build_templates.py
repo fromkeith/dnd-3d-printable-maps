@@ -96,13 +96,15 @@ def main():
     scene.export(out)
     print(f"wrote {out} ({len(scene.geometry)} templates)")
 
-    # print files: every template also gets an STL under stl/templates/
+    # print files: floors here; the wall templates are exported by build.py
+    # (stlpaths routes both under stl/templates/) so they are written once.
     tdir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                         "stl", "templates")
     os.makedirs(tdir, exist_ok=True)
-    for tname, tmesh in templates().items():
+    floors = {k: v for k, v in templates().items() if k.startswith("template_floor")}
+    for tname, tmesh in floors.items():
         tmesh.export(os.path.join(tdir, tname + ".stl"))
-    print(f"wrote {len(templates())} STLs to stl/templates/")
+    print(f"wrote {len(floors)} floor STLs to stl/templates/")
     for name in scene.geometry:
         print("  ", name)
     print("\ntemplates fit their bases" if ok else "\nTEMPLATES DO NOT FIT")

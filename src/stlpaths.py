@@ -16,7 +16,9 @@ EXPORT_DIR = os.path.join(ROOT, "exports")
 
 # filename-prefix -> subsystem folder; first match wins. Edit per project.
 SUBSYSTEMS = [
-    ("base_", "bases"),
+    ("template_", "templates"),   # plain surfaces that drop onto a base
+    ("swall_", "templates"),      # separate-wall surface (same catalogue)
+    ("base_", "bases"),           # connector frames
     ("grass", "nature"),
     ("tuft", "nature"),
     ("bush", "nature"),
