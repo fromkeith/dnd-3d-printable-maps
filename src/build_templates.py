@@ -7,32 +7,59 @@ Naming convention (also in docs/OPENFORGE-SPEC.md):
     template_<what>  the plain surface that drops onto a base; styled variants
                      are made by decorating a template, never by adding a
                      connector to a top.
+
+Retention (docs/OPENFORGE-SPEC.md):
+    2x2 and larger bases are hollow with a through-well -> the top carries a
+    SKIRT that drops into the well and a RIM that rests on the 13.7 mm frame,
+    so it is located on four sides. 1-wide bases are solid -> flat top, glued.
 """
 import os
 import sys
 
 import trimesh
+from trimesh.boolean import union
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-import bases                 # noqa: E402
-import geo                   # noqa: E402
-import params as P           # noqa: E402
+import bases                  # noqa: E402
+import geo                    # noqa: E402
+import params as P            # noqa: E402
 from stlpaths import webpath  # noqa: E402
 from build_openforge import grid_layout  # noqa: E402
 
 
-def _top(sx, sy):
-    """A plain floor top: the surface slab that glues onto a floor base."""
-    return geo.box(-sx / 2, sx / 2, -sy / 2, sy / 2, P.BASE_H, P.BASE_H + P.SURFACE_H)
+def well(sx, sy):
+    """Clear opening of a hollow base (the 13.7 band round it is solid)."""
+    return sx - 2 * P.BASE_BAND, sy - 2 * P.BASE_BAND
+
+
+def _rim(sx, sy):
+    return geo.box(-sx / 2, sx / 2, -sy / 2, sy / 2,
+                   P.BASE_H, P.BASE_H + P.SURFACE_H)
+
+
+def flat_top(sx, sy):
+    """Top for a SOLID base (1-wide pieces): flat plate, glued."""
+    return _rim(sx, sy)
+
+
+def insert_top(sx, sy):
+    """Top for a HOLLOW base: rim rests on the frame, skirt drops into the well."""
+    wx, wy = well(sx, sy)
+    skirt = geo.box(-(wx / 2 - P.LOCATE_CLEAR), wx / 2 - P.LOCATE_CLEAR,
+                    -(wy / 2 - P.LOCATE_CLEAR), wy / 2 - P.LOCATE_CLEAR,
+                    P.BASE_H - P.FLOOR_SKIRT_H, P.BASE_H)
+    return union([_rim(sx, sy), skirt], engine="manifold")
 
 
 def templates():
     return {
-        "template_floor_2x2": _top(P.TILE, P.TILE),
-        "template_floor_2x1": _top(P.TILE, P.GRID),
-        "template_floor_1x1": _top(P.GRID, P.GRID),
+        # hollow bases -> drop-in
+        "template_floor_2x2": insert_top(P.TILE, P.TILE),
+        # solid bases -> flat + glue
+        "template_floor_2x1": flat_top(P.TILE, P.GRID),
+        "template_floor_1x1": flat_top(P.GRID, P.GRID),
+        # walls slide onto base_swall_* by the dovetail tenon
         "template_wall_1x1": bases.separate_wall(P.GRID),
         "template_wall_2x1": bases.separate_wall(P.TILE),
         "template_wall_3x1": bases.separate_wall(3 * P.GRID),
@@ -43,6 +70,22 @@ def templates():
 def main():
     scene = trimesh.Scene()
     items = list(templates().items())
+
+    # ---- fit gate: a drop-in top must sit inside the well with clearance ----
+    ok = True
+    pair = {"template_floor_2x2": bases.floor_base()}
+    for name, top in pair.items():
+        b = top
+        wx, wy = well(P.TILE, P.TILE)
+        bb = (b.bounds[1][0] - b.bounds[0][0]) - 2 * P.BASE_BAND
+        fits = (abs(bb - (wx - 2 * P.LOCATE_CLEAR)) <= 0.02
+                and P.TILE - b.extents[0] <= 2 * P.BASE_BAND + 1e-6
+                and b.bounds[1][2] <= P.TILE_TOTAL + 1e-6)
+        ok &= fits
+        print(f"  {'ok ' if fits else 'X  '}{name} skirt {bb:.2f} in well {wx:.2f} "
+              f"(clearance {P.LOCATE_CLEAR} mm/side), rim spans the 13.7 frame, "
+              f"top at {b.bounds[1][2]:.2f}")
+
     for name, (mesh, off) in grid_layout(items, pitch=14.0, cols=4).items():
         m = mesh.copy()
         m.apply_translation(off)
@@ -52,7 +95,8 @@ def main():
     print(f"wrote {out} ({len(scene.geometry)} templates)")
     for name in scene.geometry:
         print("  ", name)
-    return 0
+    print("\ntemplates fit their bases" if ok else "\nTEMPLATES DO NOT FIT")
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":

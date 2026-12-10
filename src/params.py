@@ -57,13 +57,17 @@ MAGNET_D = 4.0            # reference magnet we build around
 MAGNET_H = 2.0
 
 # ---- two-part tile: base + glued surface (OpenForge architecture) ---------
-# An OpenForge tile is a 6 mm connector BASE plus a surface (floor texture or
-# wall body) glued to it with CA. Sockets are open at the base's top face, so
-# the surface is what closes them: the magnet goes in before gluing.
-# SURFACE_H is OURS, not theirs -- no reference floor part ships in the set we
-# measured. 2.0 leaves 1.2 mm under a 0.8 mm mortar groove (R1.1).
-SURFACE_H = 2.0
-TILE_TOTAL = BASE_H + SURFACE_H          # assembled floor height (8.0 mm)
+# An OpenForge tile is a 6 mm connector BASE plus a surface glued to it with CA.
+# Sockets are open at the base's top face, so the surface is what closes them:
+# the magnet goes in before gluing.
+# 2x2 and larger bases are hollow (13.7 band round a through-well); their top
+# DROPS INTO the well and rests on the frame with a rim, so it is located on
+# four sides. 1-wide bases are solid, so their top is flat and glued.
+# SURFACE_H is the rim height: it sets how proud a finished floor is (7.0 total).
+SURFACE_H = 1.0                            # rim / surface plate thickness
+FLOOR_SKIRT_H = 2.0                        # how far the top drops into the well
+LOCATE_CLEAR = 0.15                        # skirt-to-well clearance per side
+TILE_TOTAL = BASE_H + SURFACE_H            # assembled floor height (7.0 mm)
 
 # ---- separate wall: its own base + a slide-on dovetail (OURS) -------------
 # A wall cannot carry a socket (a socket must open upward and the wall stands
