@@ -95,6 +95,14 @@ def main():
     out = webpath("templates.glb")
     scene.export(out)
     print(f"wrote {out} ({len(scene.geometry)} templates)")
+
+    # print files: every template also gets an STL under stl/templates/
+    tdir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                        "stl", "templates")
+    os.makedirs(tdir, exist_ok=True)
+    for tname, tmesh in templates().items():
+        tmesh.export(os.path.join(tdir, tname + ".stl"))
+    print(f"wrote {len(templates())} STLs to stl/templates/")
     for name in scene.geometry:
         print("  ", name)
     print("\ntemplates fit their bases" if ok else "\nTEMPLATES DO NOT FIT")
