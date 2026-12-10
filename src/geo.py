@@ -226,7 +226,7 @@ def _joint_chamfer(u0, u1, v, axis, ztop, zbot, wbot):
 def _floor_flagstones(cuts):
     """Running-bond flagstones with a chamfered, two-level worn mortar joint."""
     zt = P.BASE_H
-    W, BW, D, BD = P.MORTAR_W, P.FLOOR_BEVEL_W, P.MORTAR_D, P.MORTAR_BEVEL_D
+    W, D, BD = P.MORTAR_W, P.MORTAR_D, P.MORTAR_BEVEL_D
 
     def gx(y, x0, x1):
         cuts.append(_joint_chamfer(x0, x1, y, "x", zt, zt - BD, W))
@@ -240,7 +240,13 @@ def _floor_flagstones(cuts):
     for y in (hy0, hy1):
         gx(y, -P.TILE / 2 - 1, P.TILE / 2 + 1)
     for y0, y1, xs in bands:
-        ylo, yhi = y0 + BW / 2 + 0.3, y1 - BW / 2 - 0.3
+        # cross-joints overshoot the longitudinal joint so every T is clean; a
+        # butt-up end leaves a sub-0.6 mm material bridge (R1.1). Keep the
+        # tile-edge band unbroken so two tiles meet on a full-height border.
+        inset = P.FLOOR_BEVEL_W / 2 + 0.3
+        over = W / 2 + 0.2
+        ylo = y0 + inset if abs(y0) > P.TILE / 2 - 0.1 else y0 - over
+        yhi = y1 - inset if abs(y1) > P.TILE / 2 - 0.1 else y1 + over
         for x in xs:
             gy(x, ylo, yhi)
 
