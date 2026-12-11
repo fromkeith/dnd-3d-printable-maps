@@ -142,7 +142,6 @@ def _check_bases(bases, parts=None):
         "base_wall_half": (P.TILE, P.WALL_T, P.BASE_H + P.WALL_H / 2),
         "base_wall_end": (P.GRID, P.WALL_T, P.WALL_TOTAL),
         "base_corner": (P.TILE + P.WALL_T, P.TILE + P.WALL_T, P.WALL_TOTAL),
-        "base_window_square": (P.TILE, P.WALL_T, P.WALL_TOTAL),
         "base_fireplace": (P.TILE, 16.0, P.WALL_TOTAL),
         "base_dais": (P.TILE, P.TILE, P.DAIS_H),
         "base_stair": (P.TILE, P.TILE, P.BASE_H + P.STAIR_H),
@@ -269,11 +268,8 @@ def _check_bases(bases, parts=None):
                       [0, -1, 0], P.MAG_DEPTH - 0.4))
     check("base corner wraps a 2x2 tile",
           pocket_open(bases["base_corner"], [-19.0, 6.35, P.MAG_Z], [1, 0, 0], 50.0))
-    # a doorway is a wall surface on base_swall_2x1 (no full-height door base);
-    # its opening/slot gates live with the parts in run_checks().
-    check("base square window opens",
-          pocket_open(bases["base_window_square"], [0, -P.WALL_T, 19],
-                      [0, 1, 0], 2 * P.WALL_T))
+    # a doorway/window is a wall surface on base_swall_2x1 (no full-height
+    # door or window base); their opening/slot gates live in run_checks().
     check("base fireplace firebox is open",
           pocket_open(bases["base_fireplace"], [0, 9, 10], [0, -1, 0], 6.0))
 
@@ -584,6 +580,26 @@ def run_checks(parts, bases=None, wall_surfaces=()):
           solid_at(sj, [dc, P.DOOR_GROOVE_W / 2 + 0.35, P.DOOR_GROOVE_FLOOR + 0.5]))
     check("single door channel clears the decorated leaf",
           P.DOOR_CHANNEL - (P.DOOR_LEAF_T + P.DOOR_LEAF_DECOR) >= 2 * P.CLEAR_MIN)
+
+    # -- plain square window: wall SURFACE, opening exactly as authored ------
+    ws = parts["window_square"]
+    w0 = P.TILE_TOTAL + P.WINDOW_SQ_SILL
+    w1 = w0 + P.WINDOW_SQ_CLEAR
+    wm = (w0 + w1) / 2
+    check("window_square opening pierces the wall",
+          pocket_open(ws, [0, -P.WALL_T, wm], [0, 1, 0], 2 * P.WALL_T))
+    check("window_square clear opening is 16 wide (as authored, R7.9)",
+          pocket_open(ws, [-P.WINDOW_SQ_CLEAR / 2 + 0.1, 0, wm], [1, 0, 0],
+                      P.WINDOW_SQ_CLEAR - 0.2)
+          and solid_at(ws, [-P.WINDOW_SQ_CLEAR / 2 - 0.5, 0, wm])
+          and solid_at(ws, [P.WINDOW_SQ_CLEAR / 2 + 0.5, 0, wm]),
+          f"{P.WINDOW_SQ_CLEAR:.1f} mm")
+    sill = top_z(ws, 0.0, 0.0, wm)                 # nearest solid below the void
+    head = top_z(ws, 0.0, 0.0, w1 + 1.0)           # nearest solid under the head
+    check("window_square sill and head are as built (R7.9/R7.12)",
+          abs(sill - w0) <= 0.02 and abs(head - w1) <= 0.02,
+          f"sill {sill:.2f} (floor+{sill - P.TILE_TOTAL:.2f}), "
+          f"head {head:.2f} (clear {head - sill:.2f})")
 
     # -- corner footprint ---------------------------------------------------
     c = parts["wall_corner"]

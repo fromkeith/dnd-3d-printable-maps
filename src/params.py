@@ -172,6 +172,15 @@ DOOR_SINGLE_W = 14.0      # clear opening width
 DOOR_TAB_W = 8.0          # grab tab width above the arch
 DOOR_TAB_TOP = DOOR_APEX + 4.0        # grab tab top (protrudes for fingers)
 
+# ---- plain square window (wall surface) ---------------------------------
+# A window is a wall SURFACE: the connector (rib + flex sockets) is in
+# base_swall_2x1, and the opening is cut in the surface. Clear size and the
+# sill/head geometry are the authored ones, now measured from the finished
+# floor plane the surface stands beside.
+WINDOW_SQ_CLEAR = 16.0    # clear square opening (as authored)
+WINDOW_SQ_SILL = 5.0      # sill height above the finished floor plane
+WINDOW_SQ_HEAD = WINDOW_SQ_SILL + WINDOW_SQ_CLEAR   # 21 above the floor
+
 # ---- frieze recess (accepts a separate accent-colour insert) -------------
 FRIEZE_X = 40.0
 FRIEZE_Z0 = 15.0

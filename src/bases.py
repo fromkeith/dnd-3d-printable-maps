@@ -174,14 +174,9 @@ def corner_base():
 # separate door base: a base is a 6 mm connector frame, so a full-height door
 # body cannot live in one (docs/OPENFORGE-SPEC.md, "a wall cannot carry a
 # socket").
-
-
-def window_square_base():
-    """2in wall with a square-ish window opening (16 wide x 16 tall)."""
-    body = geo.wall_body()
-    cuts = geo.magnet_cutters(P.TILE, P.WALL_T)
-    cuts.append(geo.box(-8, 8, -P.WALL_T / 2 - 1, P.WALL_T / 2 + 1, 11, 27))
-    return _clean(body, cuts)
+#
+# The same holds for a window: `geo.window_square` is a wall surface on
+# base_swall_2x1, so there is no base_window_square either.
 
 
 def fireplace_base():

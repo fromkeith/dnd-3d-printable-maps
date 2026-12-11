@@ -19,6 +19,7 @@ SUBSYSTEMS = [
     ("template_", "templates"),   # plain surfaces that drop onto a base
     ("swall_", "templates"),      # separate-wall surface (same catalogue)
     ("base_", "bases"),           # connector frames
+    ("window", "wall"),           # plain window surface (wall family)
     ("grass", "nature"),
     ("tuft", "nature"),
     ("bush", "nature"),

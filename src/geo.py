@@ -1167,6 +1167,22 @@ def wall_art():
     return as_wall_surface(body, P.TILE)
 
 
+def window_square():
+    """Plain square-window wall SURFACE on base_swall_2x1.
+
+    The opening is the authored 16 x 16 (sill 5 mm above the finished floor
+    plane); only its frame moved — the connector now comes from the base, so
+    the surface has no bore of its own. Sits at the same heights and joint as
+    every other wall surface.
+    """
+    body = as_wall_surface(wall_body(), P.TILE)
+    z0 = P.TILE_TOTAL + P.WINDOW_SQ_SILL
+    z1 = z0 + P.WINDOW_SQ_CLEAR
+    cut = box(-P.WINDOW_SQ_CLEAR / 2, P.WINDOW_SQ_CLEAR / 2,
+              -P.WALL_T / 2 - 1, P.WALL_T / 2 + 1, z0, z1)
+    return difference([body, cut], engine="manifold")
+
+
 def wall_window():
     """Barred window SURFACE: gabled opening, iron bars and a sill."""
     body = wall_body()
