@@ -367,15 +367,6 @@ def wrap_demo(parts, base_parts):
     return scene
 
 
-def _face_room(mesh):
-    """Flip a +Y-faced wall piece so its decorated face looks toward -Y."""
-    m = mesh.copy()
-    b = m.bounds
-    pivot = [(b[0][0] + b[1][0]) / 2, (b[0][1] + b[1][1]) / 2, 0]
-    m.apply_transform(trimesh.transformations.rotation_matrix(np.pi, [0, 0, 1], pivot))
-    return m
-
-
 def crypt(parts, base_parts):
     """2x2-tile crypt vignette: catacomb walls, statue, cupboard, gold hoard."""
     g = P.TILE_GAP
@@ -390,7 +381,8 @@ def crypt(parts, base_parts):
 
     # catacomb back wall behind the rear floor row (niches face the room, -Y)
     back = 2 * T + g + g
-    scene["wall_crypt"] = geo.stamp(_face_room(parts["wall_crypt"]), 0, back)
+    place_wall(scene, "wall_crypt", parts, base_parts, "wall_crypt",
+               0, back, deg=180)
     place_wall(scene, "wall_niche", parts, base_parts, "wall_niche",
                step, back, deg=180)
 

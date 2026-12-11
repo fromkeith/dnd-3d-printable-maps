@@ -1466,9 +1466,9 @@ def wall_niche():
 
 
 def wall_crypt():
-    """2in wall with a large arched tomb niche and a low sarcophagus lid."""
+    """2in wall SURFACE with a large arched tomb niche and a low sarcophagus lid."""
     body = wall_body()
-    cuts = magnet_cutters(P.TILE, P.WALL_T)
+    cuts = []
     _ashlar_cuts(cuts, P.TILE, P.WALL_TOTAL)
     _wall_trim(cuts)
     depth = 4.0
@@ -1478,7 +1478,8 @@ def wall_crypt():
     cuts.append(prism_xz(poly, P.WALL_T / 2 - depth, P.WALL_T / 2 + 1))
     body = difference([body, union(cuts, engine="manifold")], engine="manifold")
     lid = box(-11, 11, P.WALL_T / 2 - depth, P.WALL_T / 2 - 0.6, z0, z0 + 4)
-    return union([body, lid], engine="manifold")
+    body = union([body, lid], engine="manifold")
+    return as_wall_surface(body, P.TILE)
 
 
 # --------------------------------------------------------------- prop pieces

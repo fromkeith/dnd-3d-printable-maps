@@ -641,11 +641,11 @@ def run_checks(parts, bases=None, wall_surfaces=()):
           solid_at(wn, [-13, 1.0, 15 + P.SURFACE_H]))
     wc = parts["wall_crypt"]
     check("tomb niche is open from the room face",
-          pocket_open(wc, [0, 7.0, 15], [0, -1, 0], 4.0))
+          pocket_open(wc, [0, 7.0, 15 + P.SURFACE_H], [0, -1, 0], 4.0))
     check("tomb niche is backed by solid wall",
-          solid_at(wc, [0, 1.0, 15]))
+          solid_at(wc, [0, 1.0, 15 + P.SURFACE_H]))
     check("tomb sarcophagus lid sits in the niche",
-          solid_at(wc, [0, 4.0, 7.5]))
+          solid_at(wc, [0, 4.0, 7.5 + P.SURFACE_H]))
 
     # -- new props ----------------------------------------------------------
     for name in ("cupboard", "statue", "gold_pile"):
