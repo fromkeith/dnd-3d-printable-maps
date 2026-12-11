@@ -69,7 +69,11 @@ project default: thick enough that a 0.8 mm mortar groove leaves 4.2 mm under it
   as a named param (`FLOOR_GRATE_H = 4.0` for a sunken drain, `FLOOR_CARPET_H =
   3.7` for a rug, `FLOOR_PLAIN_H = 5.0` for the walkable reference).
 - raised floors (dais, platform) go **above** the default; sunken floors go
-  below it, and may sit down inside the base's well.
+  below it, and may sit down inside the base's well. A raised floor is still a
+  base + surface pair: the surface foot is on the base top (it closes the
+  sockets, so the magnets still go in first) and its **declared rise is measured
+  from `TILE_TOTAL`**, the finished floor plane — a platform or dais top lands
+  12.7 mm above a neighbouring floor, at 23.7.
 - the gate checks each surface against **its own declared height**, not against
   a single number. Wall tops follow the tallest floor in the set.
 

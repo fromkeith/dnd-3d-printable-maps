@@ -8,7 +8,7 @@ functional opening.
 
 Source of truth:
 
-- `src/bases.py` — the 20 base builders.
+- `src/bases.py` — the base builders.
 - `src/params.py` — every dimension/clearance (one surface, R8.2).
 - `src/geo.py` — shared primitives the bases use (`wall_body`, `magnet_cutters`,
   `box`, `cyl`, `frustum`, `prism_xz`, `cyl_axis`, boolean wrappers).
@@ -17,7 +17,7 @@ Source of truth:
 - `web/bases.glb` — live base catalog. `stl/bases/*.stl` — one STL per base.
 - `src/materials.py` — the `base_primitive` family gives bases a neutral grey.
 
-## The 20 bases
+## The bases
 
 | base | bed footprint | height | connectors / openings |
 |---|---|---|---|
@@ -33,19 +33,23 @@ Source of truth:
 | `base_wall_half` | 50.8 × 12.7 | 18.7 | same as wall (6 base + 12.7 parapet) |
 | `base_wall_end` | 25.4 × 12.7 | 31.4 | one end magnet (−X) + side magnets; finished +X edge |
 | `base_corner` | 63.5 × 63.5 | 31.4 | arm-end magnets + 2 inner-face magnets; 50.8 clear opening wraps a 2×2 tile |
-| `base_door_double` | 50.8 × 12.7 | 31.4 | 30 mm pointed opening + 5.0 mm drop-in channel + 4.6 × 1.5 mm threshold groove; end/side magnets |
-| `base_door_single` | 50.8 × 12.7 | 31.4 | 1" door bay (14 mm) + 1" solid pier, centre side magnet in the pier; channel + 4.6 × 1.5 mm threshold groove |
-| `base_window_square` | 50.8 × 12.7 | 31.4 | 16 × 16 rectangular window (z 11–27) through the wall; end/side magnets |
 | `base_fireplace` | 50.8 × 16.0 | 31.4 | gabled firebox + mantel; end magnets only |
-| `base_dais` | 50.8 × 50.8 | 12.7 | no magnets (rests on a floor tile) |
+| `base_dais` | 50.8 × 50.8 | 6.0 | raised-floor connector: 8 flex sockets at z=3, 13.7 hollow band |
 | `base_stair` | 50.8 × 50.8 | 31.4 | no magnets (rests on a floor tile) |
-| `base_platform` | 50.8 × 50.8 | 12.7 | square platform tile: 4 edge magnets; used for interior, edge and square-corner positions |
-| `base_platform_corner_round` | 50.8 × 50.8 | 12.7 | round-corner tile: 4 edge magnets; filleted outer corner, R=25.4 |
+| `base_platform` | 50.8 × 50.8 | 6.0 | raised-floor connector: 8 flex sockets at z=3, 13.7 hollow band |
+| `base_platform_corner_round` | 50.8 × 50.8 | 6.0 | round-corner tile: filleted outer corner, 6 derived flex sockets on the straight edges |
 
 The **10 × 5 ft** and **5 × 5 ft** entries are plain base floors. The styled floor
 catalog (`floor_plain`, `floor_cracked`, `floor_mosaic`, ...) still ships at the
 2 × 2 size; the new sizes are the printable plain pieces and the start point for
 sized styled variants.
+
+**Doors and windows have no base of their own.** A doorway or window is a
+full-height wall, and a base is a 6 mm connector frame, so both are wall
+**surfaces** on `base_swall_2x1` (`door_jamb`, `door_single_jamb`,
+`window_square`); the door leaf is the separate moving part. The old
+`base_door_double` / `base_door_single` / `base_window_square` were one-piece
+walls with the legacy horizontal bore and are gone.
 
 ### Bridge kit (2.5 ft ends, 5 ft middles)
 
@@ -70,34 +74,44 @@ overall bed is 28.6 / 54.0 mm wide and the curb lip rises 2.6 mm above the deck.
 `web/bridge.glb` shows a 25 ft × 5 ft bridge and a 15 ft × 10 ft bridge, each with
 the matching shore floor tiles.
 
-### Raised platform set
+### Raised platform + dais set
 
-The platform set is **two pieces**, not four: `base_platform` is the square tile
-used everywhere (interior, straight edge and square corner), and
-`base_platform_corner_round` is the round-corner tile. Both are a **raised floor
-replacement**: same 50.8 mm footprint and magnet z=3 as `base_floor`, but a
-**12.7 mm top** (the same one-half-inch rise as `base_dais`).
+A raised floor is **two printed pieces like every other tile**: a 6 mm connector
+base (`base_platform`, `base_platform_corner_round`, `base_dais`) plus a
+**surface** (`platform`, `platform_corner_round`, `dais`) that closes the
+sockets. The square platform base is used everywhere (interior, straight edge and
+square corner); the round-corner base is the corner tile.
 
-- **square platform:** all N×M positions use `base_platform`;
-- **round platform:** four `base_platform_corner_round` corners + `base_platform`
-  for every other position;
-- **every tile carries four edge magnets**, including the outer edges, so the
-  platform can butt and magnet to base floors/walls and to other platform tiles.
+The rise is measured from the **finished floor plane** (`TILE_TOTAL` = 11.0), not
+from the bed: every raised surface stands **12.7 mm above a neighbouring floor**,
+so its top is at **23.7**. The surface's foot is still on the base top (6.0) — the
+band 6…11 is the plain floor-level foot — and the gate measures the declared
+12.7 from `TILE_TOTAL` (`checks.surface_height_ok`).
 
-**Round corners use a fixed 25.4 mm outer-corner fillet.** The fillet leaves the
-two outer sides straight, so the round-corner tile keeps the same four magnetic
-edges as every other platform tile. A **2×2 round** platform is a rounded square
-(squircle), not a mathematically perfect circle; a **3×3 round** platform keeps
-the same corner radius. That is deliberate: the round option should read as a
-circle, not be a perfect circle at every size. The **square** option works at any
-size. The practical minimum for a round platform is 2×2 (four corners); a 1×2/1×N
-strip cannot have four distinct corners.
+- **square platform:** all N×M positions use `base_platform` + `platform`;
+- **round platform:** four `base_platform_corner_round` +
+  `platform_corner_round` corners, `base_platform` + `platform` for every other
+  position;
+- **every tile carries flex sockets on all four edges**, including the outer
+  edges, so the platform can butt and magnet to base floors/walls and to other
+  platform tiles.
+
+**Round corners use a fixed 25.4 mm outer-corner fillet.** The fillet is a quarter
+arc tangent to both outer sides, so the sides stay straight where the sockets
+are; the two inch segments the arc consumes carry no socket, which is why the
+round-corner base has **6 sockets, not 8**. A **2×2 round** platform is
+effectively a circle (four quarter arcs); a **3×3 round** platform is a rounded
+square with the same corner radius. The **square** option works at any size. The
+practical minimum for a round platform is 2×2 (four corners); a 1×2/1×N strip
+cannot have four distinct corners. The dais is the same construction with a
+decorated top (chamfer, rune border, token recess).
 
 Spec constants: 25.4 mm grid, 50.8 mm 2×2 tile, 6 mm base, 12.7 mm wall,
-31.4 mm wall height. Magnets: **OpenForge bore Ø5.0 × 3.0 mm** (accepts 5×3,
-5×2, 4×3, 4×2 mm and a 5 mm sphere; reference magnet 4.0 × 2.0 mm), 0.5 mm
-base skin. Sliding fit: ≥0.1 mm/side on the full decorated envelope (the wide
-door channel is 5.0 mm).
+31.4 mm wall height, 23.7 mm raised-floor top. Magnets: the **OpenForge 2.0 flex
+socket** — 6.00 × 6.00 mm vertical pocket, open at the top face, one per inch of
+edge, 1.00 mm flex wall and 1.00 mm floor plus the 1.80 × 3.90 push-out window
+(`docs/OPENFORGE-SPEC.md`). Sliding fit: ≥0.1 mm/side on the full decorated
+envelope (the wide door channel is 5.0 mm).
 
 ## How to clone a base into a new piece
 
@@ -163,10 +177,12 @@ def wall_arrow_slit():
 | `wall_long` | `base_swall_3x1` |
 | `wall_tiny` | `base_swall_1x1` (the surface covers the whole 1 in top: a ½ in wall + a floor-level apron) |
 | `wall_corner` | **still one-piece** (`base_corner` shape, own base band + bores) — see below |
-| `door_jamb` / `door_leaf` | `base_door_double` + leaf |
-| `door_single_jamb` / `door_single_leaf` | `base_door_single` + leaf |
+| `door_jamb` / `door_leaf` | `base_swall_2x1` + leaf (the leaf is a separate moving part) |
+| `door_single_jamb` / `door_single_leaf` | `base_swall_2x1` + leaf |
+| `window_square` | `base_swall_2x1` (16 × 16 clear opening, sill 5 above the floor) |
 | `fireplace` | `base_fireplace` |
-| `dais` | `base_dais` |
+| `dais` | `base_dais` (raised floor: top 23.7) |
+| `platform` / `platform_corner_round` | `base_platform` / `base_platform_corner_round` (top 23.7) |
 | `stair` | `base_stair` |
 
 ### Two-part styled walls (migrated)
@@ -248,7 +264,8 @@ $env:PLAYWRIGHT_BROWSERS_PATH="C:\code\dnd-map\.cache\ms-playwright"
 # viewer: http://localhost:8177/?m=bases.glb  (and ?m=platform.glb)
 ```
 
-`web/platform.glb` is the assembly demo: a 2×2 round (squircle), a 3×3 round
-(squircle), and a 2×2 square platform. `verify_nature.py platform.glb
+`web/platform.glb` is the assembly demo: a 2×2 round (a true circle of four
+quarter arcs), a 3×3 round (rounded square), and a 2×2 square platform, each as
+its connector base + surface pair. `verify_nature.py platform.glb
 platform_demo --shoot` writes the blind kit; the blind guess is recorded in
 `tmp/verify/platform_demo/blind/blind_verdict.md`.
