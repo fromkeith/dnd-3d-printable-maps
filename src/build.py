@@ -118,6 +118,28 @@ BASES = {
 # parts whose print orientation differs from the assembly pose: rotate the STL.
 PRINT_ROT = {"vault_frame": (90.0, [1, 0, 0])}
 
+# ---- two-part styled floors -------------------------------------------------
+# An OpenForge tile is a 6 mm connector BASE plus a SURFACE glued to it
+# (docs/OPENFORGE-SPEC.md). The styled builders in PARTS are the SURFACES: the
+# connector lives in base_floor underneath, never in the top. All styled floors
+# are 2x2, so the one hollow base fits them all (its well locates the skirt).
+FLOOR_BASE = "base_floor"
+STYLED_FLOORS = (
+    "floor_plain",
+)
+assert all(n in PARTS for n in STYLED_FLOORS)
+
+
+def place_floor(scene, key, parts, bases, name, x, y, z=0.0):
+    """Stamp a floor in the assembled pose, with its connector base underneath.
+
+    Every entry in STYLED_FLOORS is a two-part SURFACE and sits on base_floor;
+    a one-piece tile (not in the list) already carries its own base.
+    """
+    scene[key] = geo.stamp(parts[name], x, y, z)
+    if name in STYLED_FLOORS:
+        scene[f"base_floor_{key}"] = geo.stamp(bases[FLOOR_BASE], x, y, z)
+
 
 def build_parts():
     return {name: fn() for name, fn in PARTS.items()}
@@ -149,13 +171,17 @@ def diorama(parts):
         if name not in parts:
             continue
         r, c = divmod(i, COLS)
-        scene[name] = geo.stamp_center(parts[name], c * CELL, -r * CELL, 0.0)
+        # drop each part onto the catalog's ground plane (surfaces are modelled
+        # in their assembled pose, BASE_H above the bed)
+        z = -float(parts[name].bounds[0][2])
+        scene[name] = geo.stamp_center(parts[name], c * CELL, -r * CELL, z)
     for name, m in sorted(parts.items()):          # fallback for anything new
         if name in scene:
             continue
         i = len(scene)
         r, c = divmod(i, COLS)
-        scene[name] = geo.stamp_center(m, c * CELL, -r * CELL, 0.0)
+        scene[name] = geo.stamp_center(m, c * CELL, -r * CELL,
+                                       -float(m.bounds[0][2]))
     return scene
 
 
@@ -169,6 +195,20 @@ def bases_catalog(base_parts):
             continue
         r, c = divmod(i, COLS)
         scene[name] = geo.stamp_center(base_parts[name], c * CELL, -r * CELL, 0.0)
+    return scene
+
+
+def floors_demo(parts, base_parts):
+    """Every styled floor SURFACE assembled on its base_floor (the pairing)."""
+    CELL = 90.0
+    COLS = 4
+    scene = {}
+    for i, name in enumerate(STYLED_FLOORS):
+        r, c = divmod(i, COLS)
+        x, y = c * CELL, -r * CELL
+        scene[f"base_floor_{name}"] = geo.stamp_center(
+            base_parts[FLOOR_BASE], x, y, 0.0)
+        scene[name] = geo.stamp_center(parts[name], x, y, 0.0)
     return scene
 
 
@@ -223,22 +263,22 @@ def platform_demo(base_parts):
     return scene
 
 
-def tiny_demo(parts):
+def tiny_demo(parts, base_parts):
     """One floor tile + the 1in tiny wall, to check the centre floor magnet."""
     g = P.TILE_GAP
     T = P.TILE
     scene = {}
-    scene["floor_plain"] = geo.stamp(parts["floor_plain"], 0, 0)
+    place_floor(scene, "floor_plain", parts, base_parts, "floor_plain", 0, 0)
     scene["wall_tiny"] = geo.stamp(parts["wall_tiny"], T / 2 - P.GRID / 2, T + g)
     return scene
 
 
-def single_door_demo(parts):
+def single_door_demo(parts, base_parts):
     """One floor tile + the 2in single-door piece, to check the floor magnet."""
     g = P.TILE_GAP
     T = P.TILE
     scene = {}
-    scene["floor_plain"] = geo.stamp(parts["floor_plain"], 0, 0)
+    place_floor(scene, "floor_plain", parts, base_parts, "floor_plain", 0, 0)
     scene["door_single_jamb"] = geo.stamp(parts["door_single_jamb"], 0, T + g)
     scene["door_single_leaf"] = geo.upright_leaf(
         parts["door_single_leaf"], T / 2 - P.DOOR_SINGLE_LEN / 2,
@@ -246,14 +286,14 @@ def single_door_demo(parts):
     return scene
 
 
-def wrap_demo(parts):
+def wrap_demo(parts, base_parts):
     """Corner + two floor tiles + a straight wall, to check the wrap and run."""
     g = P.TILE_GAP
     T = P.TILE
     scene = {}
-    scene["floor_plain"] = geo.stamp(parts["floor_plain"], 0, 0)
+    place_floor(scene, "floor_plain", parts, base_parts, "floor_plain", 0, 0)
     scene["wall_corner"] = geo.stamp(parts["wall_corner"], -P.WALL_T, -P.WALL_T)
-    scene["floor_cracked"] = geo.stamp(parts["floor_cracked"], T + g, 0)
+    place_floor(scene, "floor_cracked", parts, base_parts, "floor_cracked", T + g, 0)
     scene["wall_straight"] = geo.stamp(parts["wall_straight"], T + g, -P.WALL_T)
     return scene
 
@@ -267,7 +307,7 @@ def _face_room(mesh):
     return m
 
 
-def crypt(parts):
+def crypt(parts, base_parts):
     """2x2-tile crypt vignette: catacomb walls, statue, cupboard, gold hoard."""
     g = P.TILE_GAP
     T = P.TILE
@@ -275,24 +315,26 @@ def crypt(parts):
     scene = {}
     for i in range(2):
         for j in range(2):
-            src = parts["floor_cracked"] if (i + j) == 1 else parts["floor_plain"]
-            scene[f"floor_{i}{j}"] = geo.stamp(src, i * step, j * step)
+            name = "floor_cracked" if (i + j) == 1 else "floor_plain"
+            place_floor(scene, f"floor_{i}{j}", parts, base_parts, name,
+                        i * step, j * step)
 
     # catacomb back wall behind the rear floor row (niches face the room, -Y)
     back = 2 * T + g + g
     scene["wall_crypt"] = geo.stamp(_face_room(parts["wall_crypt"]), 0, back)
     scene["wall_niche"] = geo.stamp(_face_room(parts["wall_niche"]), step, back)
 
+    # props stand on the finished floor (TILE_TOTAL, not the 6 mm base top)
     statue = parts["statue"].copy()
     statue.apply_transform(trimesh.transformations.rotation_matrix(np.pi, [0, 0, 1]))
-    scene["statue"] = geo.stamp(statue, 0, step, P.BASE_H)
+    scene["statue"] = geo.stamp(statue, 0, step, P.TILE_TOTAL)
 
     cub = parts["cupboard"].copy()
     cub.apply_transform(trimesh.transformations.rotation_matrix(np.pi, [0, 0, 1]))
-    scene["cupboard"] = geo.stamp(cub, step, step + 4, P.BASE_H)
-    scene["gold_pile"] = geo.stamp_center(parts["gold_pile"], T / 2, T / 2, P.BASE_H)
+    scene["cupboard"] = geo.stamp(cub, step, step + 4, P.TILE_TOTAL)
+    scene["gold_pile"] = geo.stamp_center(parts["gold_pile"], T / 2, T / 2, P.TILE_TOTAL)
     scene["sarcophagus"] = geo.stamp_center(parts["sarcophagus"],
-                                            step + T / 2, T / 2, P.BASE_H)
+                                            step + T / 2, T / 2, P.TILE_TOTAL)
     return scene
 
 
@@ -381,7 +423,7 @@ def bridge_demo(base_parts):
     return scene
 
 
-def vault_bay(parts):
+def vault_bay(parts, base_parts):
     """6x6in vault room: wrap corners + one 2in wall per side middle."""
     g = P.TILE_GAP
     T = P.TILE
@@ -396,14 +438,15 @@ def vault_bay(parts):
             if (i, j) == stair_ij:
                 continue
             if (i, j) == (1, 0):
-                src = parts["floor_mosaic"]
+                name = "floor_mosaic"
             elif (i, j) == (1, 2):
-                src = parts["floor_grate"]
+                name = "floor_grate"
             elif (i + j) % 4 == 0:
-                src = parts["floor_cracked"]
+                name = "floor_cracked"
             else:
-                src = parts["floor_plain"]
-            scene[f"floor_{i}{j}"] = geo.stamp(src, i * step, j * step)
+                name = "floor_plain"
+            place_floor(scene, f"floor_{i}{j}", parts, base_parts, name,
+                        i * step, j * step)
     st = parts["stair"].copy()
     st.apply_transform(trimesh.transformations.rotation_matrix(np.pi / 2, [0, 0, 1]))
     scene["stair"] = geo.stamp(st, stair_ij[0] * step, stair_ij[1] * step)
@@ -438,19 +481,21 @@ def vault_bay(parts):
         m.apply_transform(rot)
         scene[f"wall_{side}"] = geo.stamp(m, x, step)
 
-    # dais on the centre tile, four columns around it
-    scene["dais"] = geo.stamp(parts["dais"], step, step, P.BASE_H)
+    # dais on the centre tile, four columns around it (all on the finished floor)
+    scene["dais"] = geo.stamp(parts["dais"], step, step, P.TILE_TOTAL)
     cx, cy = step + T / 2, step + T / 2
     c = P.COL_PLINTH / 2
     for k, (mx, my) in enumerate(((38.1, 38.1), (span - 38.1, 38.1),
                                   (38.1, span - 38.1), (span - 38.1, span - 38.1))):
-        scene[f"column_{k}"] = geo.stamp(parts["column"], mx - c, my - c, P.BASE_H)
+        scene[f"column_{k}"] = geo.stamp(parts["column"], mx - c, my - c, P.TILE_TOTAL)
 
     # props
-    scene["treasure"] = geo.stamp_center(parts["treasure"], cx, cy - 5, P.BASE_H + P.DAIS_H)
-    scene["chest"] = geo.stamp_center(parts["chest"], cx, cy + 17.5, P.BASE_H + P.DAIS_H)
-    scene["brazier"] = geo.stamp_center(parts["brazier"], 127.0, cy, P.BASE_H)
-    scene["barrel"] = geo.stamp_center(parts["barrel"], 12.7, 127.0, P.BASE_H)
+    scene["treasure"] = geo.stamp_center(parts["treasure"], cx, cy - 5,
+                                        P.TILE_TOTAL + P.DAIS_H)
+    scene["chest"] = geo.stamp_center(parts["chest"], cx, cy + 17.5,
+                                      P.TILE_TOTAL + P.DAIS_H)
+    scene["brazier"] = geo.stamp_center(parts["brazier"], 127.0, cy, P.TILE_TOTAL)
+    scene["barrel"] = geo.stamp_center(parts["barrel"], 12.7, 127.0, P.TILE_TOTAL)
     return scene
 
 
@@ -471,6 +516,10 @@ def export_stls(parts):
             ang, axis = PRINT_ROT[name]
             m = mesh.copy()
             m.apply_transform(trimesh.transformations.rotation_matrix(np.radians(ang), axis))
+        # print pose: every STL sits on the bed. Surfaces are modelled in their
+        # assembled pose (rim at BASE_H), so drop them to z=0 for printing (R1.3).
+        if abs(m.bounds[0][2]) > 1e-6:
+            m = m.copy()
             m.apply_translation([0, 0, -m.bounds[0][2]])
         path = stlp(f"{name}.stl")
         m.export(path)
@@ -510,16 +559,17 @@ def main():
     export_stls(base_parts)
     export_glb(diorama(parts), "parts.glb")
     export_glb(bases_catalog(base_parts), "bases.glb")
+    export_glb(floors_demo(parts, base_parts), "floors.glb")
     export_glb(platform_demo(base_parts), "platform.glb")
     export_glb(bridge_demo(base_parts), "bridge.glb")
-    export_glb(vault_bay(parts), "assembly.glb")
-    export_glb(crypt(parts), "crypt.glb")
-    export_glb(wrap_demo(parts), "wrap.glb")
+    export_glb(vault_bay(parts, base_parts), "assembly.glb")
+    export_glb(crypt(parts, base_parts), "crypt.glb")
+    export_glb(wrap_demo(parts, base_parts), "wrap.glb")
     export_glb(nature_demo(parts), "nature.glb")
     export_glb(nature_repeat(parts), "nature_repeat.glb")
     export_glb(tree_demo(parts), "tree.glb")
-    export_glb(single_door_demo(parts), "single_door.glb")
-    export_glb(tiny_demo(parts), "tiny_wall.glb")
+    export_glb(single_door_demo(parts, base_parts), "single_door.glb")
+    export_glb(tiny_demo(parts, base_parts), "tiny_wall.glb")
     print("done.")
 
 

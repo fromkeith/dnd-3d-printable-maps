@@ -290,34 +290,37 @@ def run_checks(parts, bases=None):
         check(f"{name} is ONE connected body (no floating geometry)",
               bc == 1, f"{bc} bodies")
 
-    # -- OpenForge envelope -------------------------------------------------
+    # -- two-part floors: a styled SURFACE on base_floor --------------------
+    # (docs/OPENFORGE-SPEC.md: a tile is a 6 mm connector base + a surface.
+    # The 50.8 footprint and the flex sockets are gated on base_floor below.)
     fp = parts["floor_plain"]
-    check("floor is 50.8 x 50.8 footprint",
-          np.allclose(fp.extents[:2], [P.TILE, P.TILE], atol=0.02), f"{fp.extents[:2]}")
-    check("floor base is 6 mm",
-          abs(fp.bounds[0][2]) < 1e-6 and abs(fp.bounds[1][2] - P.BASE_H) < 0.02,
-          f"z {fp.bounds[:, 2]}")
+    rim = P.TILE - 2 * P.LOCATE_CLEAR
+    check("floor plain surface is 50.8 minus 2*LOCATE_CLEAR (sits on its base)",
+          np.allclose(fp.extents[:2], [rim, rim], atol=0.02), f"{fp.extents[:2]}")
+    check("floor plain surface top is its declared height",
+          abs((fp.bounds[1][2] - P.BASE_H) - P.FLOOR_PLAIN_H) <= 0.05,
+          f"{fp.bounds[1][2] - P.BASE_H:.2f} mm above the base")
 
     # -- floor wear: settled stones, not milled rectangles (R1.1/R1.13) ------
+    TOP = P.BASE_H + P.FLOOR_PLAIN_H
     cells = geo.flagstone_cells()
     centres = [top_z(fp, c.centroid.x, c.centroid.y) for c in cells]
     check("floor wear settles EVERY stone (whole top lowered, not a spot recess)",
-          max(centres) <= P.BASE_H - 0.05,
+          max(centres) <= TOP - 0.05,
           f"stone centres {min(centres):.2f}..{max(centres):.2f}")
     check("floor stones settle to different heights (uneven floor, no uniform cut)",
           max(centres) - min(centres) >= 0.15,
           f"spread {max(centres) - min(centres):.2f} mm")
-    skin_top = min(top_z(fp, P.TILE / 2 - P.MAG_DEPTH, 0.0),
-                   top_z(fp, -P.TILE / 2 + P.MAG_DEPTH, 0.0),
-                   top_z(fp, 0.0, P.TILE / 2 - P.MAG_DEPTH),
-                   top_z(fp, 0.0, -P.TILE / 2 + P.MAG_DEPTH))
-    check("floor wear keeps the OpenForge magnet skin >=0.4 mm (R1.12)",
-          skin_top >= P.MAG_Z + P.MAG_R + 0.4,
-          f"skin {skin_top - (P.MAG_Z + P.MAG_R):.2f} mm")
-    check("floor wear leaves the tile border near full height (tile butts flat)",
-          min(top_z(fp, s * (P.TILE / 2 - 0.05), t * (P.TILE / 2 - 0.05))
-              for s in (-1, 1) for t in (-1, 1)) >= P.BASE_H - 0.05,
-          "corners")
+    hy0, _ = geo.flagstone_long_joints()
+    joint_floor = top_z(fp, P.TILE / 8, hy0)          # between two cross-joints
+    check("floor surface keeps >=0.6 mm of plate under the mortar groove (R1.1)",
+          joint_floor - P.BASE_H >= 0.6,
+          f"{joint_floor - P.BASE_H:.2f} mm plate under the joint")
+    check("floor wear leaves the rim edge at nominal height (tiles butt flat)",
+          min(top_z(fp, s * (P.TILE / 2 - P.LOCATE_CLEAR - 0.05),
+                    t * (P.TILE / 2 - P.LOCATE_CLEAR - 0.05))
+              for s in (-1, 1) for t in (-1, 1)) >= TOP - 0.05,
+          "rim corners")
     check("floor wear max cut <= 1.0 mm (R1.1 printability)",
           P.WEAR_SINK_MIN - P.WEAR_JITTER >= 0.10
           and (P.WEAR_SINK_MAX + P.WEAR_JITTER + P.WEAR_TILT
@@ -332,8 +335,44 @@ def run_checks(parts, bases=None):
             if abs(edge) < P.TILE / 2 - 0.5:
                 joint_ends.append(top_z(fp, x, y))
     check("floor cross-joints reach the longitudinal joint (no bridge, R1.1)",
-          max(joint_ends) <= P.BASE_H - 0.5,
+          max(joint_ends) <= TOP - 0.5,
           f"highest joint end {max(joint_ends):.2f}")
+
+    # -- every styled floor: declared surface height, skirt, socket band ----
+    # The old horizontal O5x3 bore is gone with the one-piece slab: the magnet
+    # lives in base_floor's flex socket, and the surface must stay out of that
+    # band (it closes the socket mouths from the top only).
+    floors = {
+        "floor_plain": P.FLOOR_PLAIN_H,
+    }
+    well = P.TILE - 2 * P.BASE_BAND
+    band_probes = ((20.0, 0.0), (-20.0, 0.0), (0.0, 20.0), (0.0, -20.0))
+    for name, h in floors.items():
+        m = parts[name]
+        check(f"{name} surface height is its declared {h:.1f} mm (R7.12)",
+              abs((m.bounds[1][2] - P.BASE_H) - h) <= 0.05,
+              f"{m.bounds[1][2] - P.BASE_H:.2f} mm above the base")
+        check(f"{name} surface rim is {rim:.2f} mm (LOCATE_CLEAR inset)",
+              np.allclose(m.extents[:2], [rim, rim], atol=0.02), f"{m.extents[:2]}")
+        check(f"{name} skirt drops {P.FLOOR_SKIRT_H:.1f} mm into the base well",
+              abs(m.bounds[0][2] - (P.BASE_H - P.FLOOR_SKIRT_H)) <= 0.05,
+              f"z0 {m.bounds[0][2]:.2f}")
+        v = np.asarray(m.vertices)
+        sk = v[v[:, 2] < P.BASE_H - 0.01]
+        skirt = float(sk[:, 0].max() - sk[:, 0].min()) if len(sk) else 0.0
+        check(f"{name} skirt locates in the 23.4 well ({P.LOCATE_CLEAR} mm/side)",
+              abs(skirt - (well - 2 * P.LOCATE_CLEAR)) <= 0.02,
+              f"{skirt:.2f} mm in {well:.2f} mm well")
+        check(f"{name} never intrudes on the base socket band",
+              not any(solid_at(m, [x, y, P.BASE_H - 0.5]) for x, y in band_probes),
+              "surface is void over the 13.7 mm band")
+        check(f"{name} rim clears the tile face (two tiles butt, R2.1)",
+              (P.TILE - m.extents[0]) / 2 >= P.CLEAR_MIN - 1e-6,
+              f"{(P.TILE - m.extents[0]) / 2:.2f} mm/side")
+        if bases is not None:
+            clash = geo.intersection([bases["base_floor"], m], engine="manifold")
+            check(f"{name} does not interpenetrate base_floor (R2.2)",
+                  clash.volume <= 1e-3, f"{clash.volume:.3f} mm3")
 
     # -- magnet pockets: OpenForge bore, open at the face, blind inside ------
     check("magnet bore is the OpenForge spec (5.0 dia x 3.0 deep, R7.12)",
@@ -355,12 +394,6 @@ def run_checks(parts, bases=None):
     check("corner inner magnet pocket is open",
           pocket_open(parts["wall_corner"], [-19.0, 6.35, P.MAG_Z], [-1, 0, 0],
                       P.MAG_DEPTH - 0.4))
-    check("floor +X magnet pocket is open",
-          pocket_open(fp, [P.TILE / 2 - 0.05, 0, P.MAG_Z], [-1, 0, 0], P.MAG_DEPTH - 0.4))
-    check("floor +Y magnet pocket is open",
-          pocket_open(fp, [0, P.TILE / 2 - 0.05, P.MAG_Z], [0, -1, 0], P.MAG_DEPTH - 0.4))
-    check("floor +X magnet pocket is blind",
-          solid_at(fp, [P.TILE / 2 - P.MAG_DEPTH - 0.8, 0, P.MAG_Z]))
     w0 = parts["wall_straight"]
     check("wall end magnet pocket is open",
           pocket_open(w0, [P.TILE / 2 - 0.05, 0, P.MAG_Z], [-1, 0, 0], P.MAG_DEPTH - 0.4))
@@ -627,7 +660,7 @@ def run_checks(parts, bases=None):
     check("spec constants: 25.4 grid / 50.8 tile / 6 base / 12.7 wall",
           abs(P.GRID - 25.4) < 1e-6 and abs(P.TILE - 50.8) < 1e-6
           and abs(P.BASE_H - 6.0) < 1e-6 and abs(P.WALL_T - 12.7) < 1e-6)
-    FLOOR_NAMES = ("floor_plain", "floor_cracked", "floor_mosaic", "floor_grate",
+    FLOOR_NAMES = ("floor_cracked", "floor_mosaic", "floor_grate",
                    "floor_large", "floor_rock", "floor_carpet", "floor_dirt",
                    "floor_moss", "floor_maple", "floor_gravel")
     for name in FLOOR_NAMES:

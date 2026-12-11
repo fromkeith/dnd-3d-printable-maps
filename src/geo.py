@@ -250,6 +250,37 @@ def base_frame(size, edges=("+x", "-x", "+y", "-y"), hollow=True):
     return difference([body, union(cuts, engine="manifold")], engine="manifold")
 
 
+# ----------------------------------------------------- two-part tile surfaces
+def surface_rim(sx, sy, h):
+    """The surface plate of a two-part tile: sits ON the base, top at BASE_H+h.
+
+    Inset by LOCATE_CLEAR on every face so print variance can never make a top
+    proud of its base (two tiles would then fight at the seam).
+    """
+    ix, iy = sx - 2 * P.LOCATE_CLEAR, sy - 2 * P.LOCATE_CLEAR
+    return box(-ix / 2, ix / 2, -iy / 2, iy / 2, P.BASE_H, P.BASE_H + h)
+
+
+def surface_skirt(sx, sy):
+    """Locating skirt that drops into a hollow base's well (2x2 and larger).
+
+    Four-sided location: the top cannot slide or rock, and it stays centred
+    while the CA cures (docs/OPENFORGE-SPEC.md).
+    """
+    wx, wy = sx - 2 * P.BASE_BAND, sy - 2 * P.BASE_BAND
+    return box(-(wx / 2 - P.LOCATE_CLEAR), wx / 2 - P.LOCATE_CLEAR,
+               -(wy / 2 - P.LOCATE_CLEAR), wy / 2 - P.LOCATE_CLEAR,
+               P.BASE_H - P.FLOOR_SKIRT_H, P.BASE_H)
+
+
+def surface_body(sx, sy, h, skirt=True):
+    """A styled floor surface: rim plate at BASE_H..BASE_H+h (+ locating skirt)."""
+    body = surface_rim(sx, sy, h)
+    if skirt:
+        body = union([body, surface_skirt(sx, sy)], engine="manifold")
+    return body
+
+
 def magnet_cutters(sx, sy, edges=("+x", "-x", "+y", "-y"), z=None,
                    spacing=None):
     """DEPRECATED horizontal O5 x 3 bore - the pre-flex OpenForge convention.
@@ -319,6 +350,11 @@ def flagstone_joints():
     return [(x, y0, y1) for y0, y1, xs in bands for x in xs]
 
 
+def flagstone_long_joints():
+    """The two longitudinal (constant-Y) joint centrelines."""
+    return _flagstone_layout()[0]
+
+
 def _joint_chamfer(u0, u1, v, axis, ztop, zbot, wbot):
     """Wandering chamfer along a joint: the surface width varies segment to segment.
 
@@ -338,9 +374,13 @@ def _joint_chamfer(u0, u1, v, axis, ztop, zbot, wbot):
     return union(parts, engine="manifold")
 
 
-def _floor_flagstones(cuts):
-    """Running-bond flagstones with a chamfered, two-level worn mortar joint."""
-    zt = P.BASE_H
+def _floor_flagstones(cuts, ztop=P.BASE_H):
+    """Running-bond flagstones with a chamfered, two-level worn mortar joint.
+
+    `ztop` is the stone surface: BASE_H for a one-piece tile (the nature tiles
+    carve into their base slab), BASE_H + <surface height> for a two-part top.
+    """
+    zt = ztop
     W, D, BD = P.MORTAR_W, P.MORTAR_D, P.MORTAR_BEVEL_D
 
     def gx(y, x0, x1):
@@ -366,26 +406,29 @@ def _floor_flagstones(cuts):
             gy(x, ylo, yhi)
 
 
-def _floor_weathering(cuts):
+def _floor_weathering(cuts, ztop=P.BASE_H):
     """Settle and soften the flagstones so the floor reads worn, not milled.
 
     A flat recess at one depth reads as a machined rectangle. Real traffic wear
     is uneven: every stone settles a little differently, each top tips slightly
     out of level, and the arris rolls over where feet cross it. The field is cut
-    from the same cells as the joints (R8.1) and a local keep-out around each
-    magnet bore protects the OpenForge 0.5 mm skin (R1.12). Every cut is
-    subtractive, <=1 mm, so the part stays one body above the base (R1.1/R7.13).
+    from the same cells as the joints (R8.1). Every cut is subtractive, <=1 mm,
+    so the surface stays one body above the base (R1.1/R7.13).
     """
+    zt = ztop
     cells = flagstone_cells()
     step = P.WEAR_GRID
-    # grid must include the tile border (+/-TILE/2) exactly and extend past it,
-    # so wear is zero on the seam and the tile never gets an off-grid chamfer
-    n_tile = 2 * max(1, int(round(P.TILE / (2.0 * step))))
-    h = P.TILE / n_tile
-    pad = 2
-    xs = np.arange(-P.TILE / 2 - pad * h, P.TILE / 2 + pad * h + h / 2, h)
+    # Grid nodes land exactly on the surface rim (+/- (TILE/2 - LOCATE_CLEAR)) and
+    # run one cell past it: the outer edge is then cut to exactly nominal height
+    # (two tiles butt without a step) and the cutter never shares a face with the
+    # surface side.
+    edge = P.TILE / 2 - P.LOCATE_CLEAR
+    n_tile = 2 * max(1, int(round(edge / step)))
+    h = 2.0 * edge / n_tile
+    xs = np.arange(-edge - h, edge + h + h / 2, h)
     ys = xs.copy()
     X, Y = np.meshgrid(xs, ys)              # row = y, col = x
+    rim = edge
     wear = np.zeros(X.shape)
 
     rng = np.random.default_rng(P.WEAR_SEED)
@@ -416,37 +459,47 @@ def _floor_weathering(cuts):
         r = np.clip(edge / P.WEAR_RAMP, 0.0, 1.0)
         wear = np.maximum(wear, prof * r * r * (3.0 - 2.0 * r))
 
-    # the seam nodes can land a float-epsilon inside a cell; the tile border must
+    # a seam node can land a float-epsilon inside a cell; the surface rim must
     # stay at nominal height so two tiles butt without a step
-    wear[(np.isclose(np.abs(X), P.TILE / 2, atol=1e-6)) |
-         (np.isclose(np.abs(Y), P.TILE / 2, atol=1e-6))] = 0.0
-
-    for mx, my in ((P.TILE / 2 - P.MAG_DEPTH, 0.0),
-                   (-P.TILE / 2 + P.MAG_DEPTH, 0.0),
-                   (0.0, P.TILE / 2 - P.MAG_DEPTH),
-                   (0.0, -P.TILE / 2 + P.MAG_DEPTH)):
-        r = np.hypot(X - mx, Y - my)
-        k = np.clip((r - P.WEAR_MAG_KEEP_R0) / P.WEAR_MAG_KEEP_R1, 0.0, 1.0)
-        wear *= k * k * (3.0 - 2.0 * k)
+    wear[(np.abs(X) >= rim - 1e-6) | (np.abs(Y) >= rim - 1e-6)] = 0.0
 
     cuts.append(heightfield_solid(
-        xs, ys, P.BASE_H + 2.0, P.BASE_H - np.maximum(wear, P.WEAR_MIN_CUT)))
+        xs, ys, zt + 2.0, zt - np.maximum(wear, P.WEAR_MIN_CUT)))
 
 
 def floor_tile(cracked=False, base=None):
-    body = base.copy() if base is not None else box(
-        -P.TILE / 2, P.TILE / 2, -P.TILE / 2, P.TILE / 2, 0, P.BASE_H)
-    cuts = [] if base is not None else magnet_cutters(P.TILE, P.TILE)
-    _floor_flagstones(cuts)
-    _floor_weathering(cuts)
+    """Flagstone floor.
+
+    Two modes, one geometry (docs/OPENFORGE-SPEC.md):
+      - `base=None`  -> a two-part SURFACE (rim at BASE_H..BASE_H+h + a skirt
+        that drops into the hollow base_floor's well);
+      - `base=...`   -> the legacy one-piece tile used by the nature floors:
+        the stone pattern is carved into the supplied base's top face.
+
+    `cracked=True` has not been migrated yet (MIGRATING below); it still builds
+    the old one-piece slab with the deprecated horizontal bore.
+    """
+    MIGRATING = cracked
+    if base is None and not MIGRATING:
+        h = P.FLOOR_PLAIN_H
+        body = surface_body(P.TILE, P.TILE, h)
+        zt = P.BASE_H + h
+        cuts = []
+    else:
+        body = base.copy() if base is not None else box(
+            -P.TILE / 2, P.TILE / 2, -P.TILE / 2, P.TILE / 2, 0, P.BASE_H)
+        zt = P.BASE_H
+        cuts = [] if base is not None else magnet_cutters(P.TILE, P.TILE)
+    _floor_flagstones(cuts, zt)
+    _floor_weathering(cuts, zt)
     if cracked:
         # a jagged crack and one sunken broken slab
         pts = [(-18, -22), (-9, -10), (-13, -2), (-2, 4), (-4, 13), (6, 22)]
         crack = LineString(pts).buffer(P.CRACK_W / 2, cap_style=2)
         cm = trimesh.creation.extrude_polygon(crack, height=1.0)
-        cm.apply_translation([0, 0, P.BASE_H - 0.8])   # groove on the top, not through
+        cm.apply_translation([0, 0, zt - 0.8])   # groove on the top, not through
         cuts.append(cm)
-        cuts.append(box(6, 20, -22, -8, P.BASE_H - 1.2, P.BASE_H + 1))
+        cuts.append(box(6, 20, -22, -8, zt - 1.2, zt + 1))
     cutter = union(cuts, engine="manifold")
     return difference([body, cutter], engine="manifold")
 

@@ -69,7 +69,14 @@ MAGNET_H = 2.0
 SURFACE_H = 5.0                            # rim / surface plate thickness
 FLOOR_SKIRT_H = 2.0                        # how far the top drops into the well
 LOCATE_CLEAR = 0.15                        # skirt-to-well clearance per side
-TILE_TOTAL = BASE_H + SURFACE_H            # assembled floor height (8.0 mm)
+TILE_TOTAL = BASE_H + SURFACE_H            # assembled floor height (11.0 mm)
+
+# ---- per-floor surface heights (R2.5: named, each with its own reason) ----
+# A styled floor is a SURFACE on a base; the height is how far it stands above
+# the 6 mm base. SURFACE_H is the default walkable plate, not a spec: a sunken
+# floor is thinner, a hewn one can rise to the same plane. Every height is
+# declared here and gated against the as-built mesh (checks.py, R7.12).
+FLOOR_PLAIN_H = SURFACE_H        # walkable reference: butts level with template_floor_2x2
 
 # ---- separate wall: its own base + a slide-on dovetail (OURS) -------------
 # A wall cannot carry a socket (a socket must open upward and the wall stands
@@ -110,8 +117,8 @@ CRACK_W = 0.9             # cracked-floor crack width
 # A flat recess cut at one depth reads as a milled rectangle. Real traffic wear
 # is uneven: every stone settles a little differently, each top tips slightly
 # out of level, and the arris rolls over where feet cross it. The relief derives
-# from the same stone cells as the joints (R8.1); every cut stays above the
-# OpenForge magnet skin (R1.12).
+# from the same stone cells as the joints (R8.1); every cut stays inside the
+# surface plate, which sits on the base's 6 mm connector frame.
 WEAR_GRID = 1.0          # mm pitch of the wear heightfield (smooth, cheap)
 WEAR_RAMP = 1.2          # mm arris chamfer: the stone stays flat, only its edge rolls
 WEAR_SINK_MIN = 0.18     # shallowest settled stone (subtle, still reads)
@@ -123,8 +130,6 @@ WEAR_PATH = ((-19.0, -19.0), (19.0, 19.0))  # traffic line across the tile
 WEAR_PATH_GAIN = 0.18    # extra sink for stones on the traffic line
 WEAR_PATH_HALF = 9.0     # mm half-width of the traffic band
 WEAR_MIN_CUT = 0.002     # keeps the relief off the nominal top (no coplanar CSG)
-WEAR_MAG_KEEP_R0 = 3.6   # mm around a bore's inner end left at full height
-WEAR_MAG_KEEP_R1 = 2.4   # mm blend from that keep-out to full wear
 WEAR_SEED = 11           # deterministic settle scatter (rebuilds reproduce)
 
 # ---- doorway: a drop-in leaf that lifts out the top (DM opens/closes) ----
