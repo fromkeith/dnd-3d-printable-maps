@@ -518,11 +518,12 @@ def vault_bay(parts, base_parts):
     span = 3 * T + 2 * g                  # floor block extent
     scene = {}
 
-    # floors (stair replaces the left-middle tile)
+    # floors (stair and dais replace the tiles at their cells)
     stair_ij = (0, 1)
+    dais_ij = (1, 1)
     for i in range(3):
         for j in range(3):
-            if (i, j) == stair_ij:
+            if (i, j) in (stair_ij, dais_ij):
                 continue
             if (i, j) == (1, 0):
                 name = "floor_mosaic"
@@ -566,9 +567,11 @@ def vault_bay(parts, base_parts):
         place_wall(scene, f"wall_{side}", parts, base_parts, "wall_straight",
                    x, step, deg=90)
 
-    # dais on the centre tile, four columns around it (all on the finished floor)
-    scene["dais"] = geo.stamp(parts["dais"], step, step, P.TILE_TOTAL)
+    # dais replaces the centre floor tile (2x2 raised floor: base + surface),
+    # four columns around it (all standing on the finished floor)
     cx, cy = step + T / 2, step + T / 2
+    scene["base_dais"] = geo.stamp_center(base_parts["base_dais"], cx, cy, 0.0)
+    scene["dais"] = geo.stamp_pose_center(parts["dais"], cx, cy, 0.0)
     c = P.COL_PLINTH / 2
     for k, (mx, my) in enumerate(((38.1, 38.1), (span - 38.1, 38.1),
                                   (38.1, span - 38.1), (span - 38.1, span - 38.1))):

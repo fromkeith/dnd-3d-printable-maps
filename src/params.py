@@ -197,8 +197,10 @@ COL_CAP_H = 3.0
 STAIR_STEPS = 6
 STAIR_H = 25.4            # rises one story above the base top
 
-# ---- dais (raised vault platform) ---------------------------------------
-DAIS_H = 12.7             # one 0.5 in tier above the floor
+# ---- dais (raised vault floor) ------------------------------------------
+# A raised FLOOR: the dais surface stands DAIS_H above the FINISHED FLOOR
+# plane (TILE_TOTAL + DAIS_H = 23.7), on its own 6 mm connector base.
+DAIS_H = 12.7             # one 0.5 in tier above the finished floor
 DAIS_CHAMFER = 2.0        # 45 deg top edge
 DAIS_INSET = 6.0          # rune-border groove inset from the edge
 DAIS_RECESS_R = 11.0      # central token recess

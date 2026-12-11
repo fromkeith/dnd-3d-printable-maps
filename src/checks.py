@@ -155,7 +155,7 @@ def _check_bases(bases, parts=None):
         "base_wall_end": (P.GRID, P.WALL_T, P.WALL_TOTAL),
         "base_corner": (P.TILE + P.WALL_T, P.TILE + P.WALL_T, P.WALL_TOTAL),
         "base_fireplace": (P.TILE, 16.0, P.WALL_TOTAL),
-        "base_dais": (P.TILE, P.TILE, P.DAIS_H),
+        "base_dais": (P.TILE, P.TILE, P.BASE_H),
         "base_stair": (P.TILE, P.TILE, P.BASE_H + P.STAIR_H),
         "base_platform": (P.TILE, P.TILE, P.BASE_H),
         "base_platform_corner_round": (P.TILE, P.TILE, P.BASE_H),
@@ -290,7 +290,8 @@ def _check_bases(bases, parts=None):
     # carry the same four-edge flex sockets as base_floor (magnet z=3). The
     # round-corner base is hollow (the surface skirt locates in its well) and
     # its fillet removes two inch segments, so the derived socket set is 6.
-    for name, want in (("base_platform", 8), ("base_platform_corner_round", 6)):
+    for name, want in (("base_platform", 8), ("base_dais", 8),
+                       ("base_platform_corner_round", 6)):
         m = bases[name]
         got, area = _socket_stats(m)
         check(f"{name} has {want} flex socket(s) on its straight edges",
@@ -634,7 +635,8 @@ def run_checks(parts, bases=None, wall_surfaces=()):
     # (it closes the sockets), but its DECLARED rise is what it adds to a
     # walkable floor, so the height gate takes the floor plane as its datum.
     raised = {"platform": P.PLATFORM_H,
-              "platform_corner_round": P.PLATFORM_H}
+              "platform_corner_round": P.PLATFORM_H,
+              "dais": P.DAIS_H}
     for name, rise in raised.items():
         m = parts[name]
         check(f"{name} is a raised-floor SURFACE (rim on the base top)",
@@ -656,7 +658,8 @@ def run_checks(parts, bases=None, wall_surfaces=()):
               not any(solid_at(m, [x, y, P.BASE_H - 0.5]) for x, y in band_probes),
               "surface is void over the 13.7 mm band")
         if bases is not None:
-            key = ("base_platform_corner_round" if name.endswith("round")
+            key = ("base_dais" if name == "dais"
+                   else "base_platform_corner_round" if name.endswith("round")
                    else "base_platform")
             clash = geo.intersection([bases[key], m], engine="manifold")
             check(f"{name} does not interpenetrate {key} (R2.2)",
@@ -666,15 +669,12 @@ def run_checks(parts, bases=None, wall_surfaces=()):
     check("platform_corner_round keeps the filleted corner on the surface",
           solid_at(pc, [0, 0, top])
           and not solid_at(pc, [P.TILE / 2 - 0.5, P.TILE / 2 - 0.5, top]))
-    # -- dais ---------------------------------------------------------------
     d = parts["dais"]
-    check("dais is 50.8 x 50.8 x 12.7",
-          np.allclose(d.extents[:2], [P.TILE, P.TILE], atol=0.02)
-          and abs(d.extents[2] - P.DAIS_H) < 0.02, f"{d.extents}")
+    dtop = P.TILE_TOTAL + P.DAIS_H
     check("dais token recess is open from the top",
-          pocket_open(d, [0, 0, P.DAIS_H - 0.4], [0, 0, 1], 0.6))
+          pocket_open(d, [0, 0, dtop - 0.4], [0, 0, 1], 0.6))
     check("dais recess floor is solid",
-          solid_at(d, [0, 0, P.DAIS_H - P.DAIS_RECESS_D - 0.7]))
+          solid_at(d, [0, 0, dtop - P.DAIS_RECESS_D - 0.7]))
 
     # -- round vault door ---------------------------------------------------
     vf = parts["vault_frame"]

@@ -955,7 +955,12 @@ def platform_corner_round():
 
 # --------------------------------------------------------------------- dais
 def dais():
-    """Raised 2x2 vault platform: 45 deg edge, rune border, corner bosses, recess."""
+    """Raised dais SURFACE on base_dais: 45 deg edge, rune border, recess.
+
+    Authored in the old one-piece frame (0..DAIS_H) and then lifted so its top
+    sits TILE_TOTAL + DAIS_H; the decorated body is inset to the surface rim and
+    gets the floor-level foot (BASE_H..TILE_TOTAL) plus the locating skirt.
+    """
     h = P.DAIS_H
     body = box(-P.TILE / 2, P.TILE / 2, -P.TILE / 2, P.TILE / 2,
                0, h - P.DAIS_CHAMFER + 0.01)
@@ -984,7 +989,13 @@ def dais():
             b.apply_transform(trimesh.transformations.rotation_matrix(np.pi / 4, [0, 0, 1]))
             b.apply_translation([sx * inset, sy * inset, 0])
             cuts.append(b)
-    return difference([body, union(cuts, engine="manifold")], engine="manifold")
+    body = difference([body, union(cuts, engine="manifold")], engine="manifold")
+    # lift the authored field to the raised plane, inset it to the surface rim
+    body.apply_translation([0, 0, P.TILE_TOTAL])
+    s = (P.TILE - 2 * P.LOCATE_CLEAR) / P.TILE
+    body.apply_scale([s, s, 1.0])
+    foot = surface_rim(P.TILE, P.TILE, P.SURFACE_H + 0.02)
+    return union([body, foot, surface_skirt(P.TILE, P.TILE)], engine="manifold")
 
 
 # -------------------------------------------------------------- vault door

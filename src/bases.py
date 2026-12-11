@@ -195,13 +195,13 @@ def fireplace_base():
 
 # --------------------------------------------------------------- raised set
 def dais_base():
-    """Plain 2x2 raised platform with a 45 deg edge (sits on a floor)."""
-    h = P.DAIS_H
-    body = geo.box(-P.TILE / 2, P.TILE / 2, -P.TILE / 2, P.TILE / 2,
-                   0, h - P.DAIS_CHAMFER + 0.01)
-    cap = geo.frustum(P.TILE, P.TILE, h - P.DAIS_CHAMFER,
-                      P.TILE - 2 * P.DAIS_CHAMFER, P.TILE - 2 * P.DAIS_CHAMFER, h)
-    return union([body, cap], engine="manifold")
+    """6 mm connector base for the raised dais (a raised FLOOR replacement).
+
+    The dais is not stacked on a floor tile: it replaces one, so it mates to
+    the surrounding grid with the same four-edge flex sockets as base_floor.
+    The dais surface's 5 mm floor-level foot closes the sockets.
+    """
+    return geo.base_frame((P.TILE, P.TILE))
 
 
 # --------------------------------------------------- modular raised platform
