@@ -126,6 +126,7 @@ PRINT_ROT = {"vault_frame": (90.0, [1, 0, 0])}
 FLOOR_BASE = "base_floor"
 STYLED_FLOORS = (
     "floor_plain",
+    "floor_cracked",
 )
 assert all(n in PARTS for n in STYLED_FLOORS)
 

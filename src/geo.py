@@ -475,21 +475,16 @@ def floor_tile(cracked=False, base=None):
         that drops into the hollow base_floor's well);
       - `base=...`   -> the legacy one-piece tile used by the nature floors:
         the stone pattern is carved into the supplied base's top face.
-
-    `cracked=True` has not been migrated yet (MIGRATING below); it still builds
-    the old one-piece slab with the deprecated horizontal bore.
     """
-    MIGRATING = cracked
-    if base is None and not MIGRATING:
-        h = P.FLOOR_PLAIN_H
+    if base is None:
+        h = P.FLOOR_CRACKED_H if cracked else P.FLOOR_PLAIN_H
         body = surface_body(P.TILE, P.TILE, h)
         zt = P.BASE_H + h
         cuts = []
     else:
-        body = base.copy() if base is not None else box(
-            -P.TILE / 2, P.TILE / 2, -P.TILE / 2, P.TILE / 2, 0, P.BASE_H)
+        body = base.copy()
         zt = P.BASE_H
-        cuts = [] if base is not None else magnet_cutters(P.TILE, P.TILE)
+        cuts = []
     _floor_flagstones(cuts, zt)
     _floor_weathering(cuts, zt)
     if cracked:

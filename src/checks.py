@@ -344,6 +344,7 @@ def run_checks(parts, bases=None):
     # band (it closes the socket mouths from the top only).
     floors = {
         "floor_plain": P.FLOOR_PLAIN_H,
+        "floor_cracked": P.FLOOR_CRACKED_H,
     }
     well = P.TILE - 2 * P.BASE_BAND
     band_probes = ((20.0, 0.0), (-20.0, 0.0), (0.0, 20.0), (0.0, -20.0))
@@ -660,7 +661,7 @@ def run_checks(parts, bases=None):
     check("spec constants: 25.4 grid / 50.8 tile / 6 base / 12.7 wall",
           abs(P.GRID - 25.4) < 1e-6 and abs(P.TILE - 50.8) < 1e-6
           and abs(P.BASE_H - 6.0) < 1e-6 and abs(P.WALL_T - 12.7) < 1e-6)
-    FLOOR_NAMES = ("floor_cracked", "floor_mosaic", "floor_grate",
+    FLOOR_NAMES = ("floor_mosaic", "floor_grate",
                    "floor_large", "floor_rock", "floor_carpet", "floor_dirt",
                    "floor_moss", "floor_maple", "floor_gravel")
     for name in FLOOR_NAMES:
