@@ -1040,9 +1040,9 @@ def sarcophagus():
 
 # --------------------------------------------------- material / feature pieces
 def wall_rubble():
-    """Rough rubble masonry: irregular courses, deep joints, proud stones."""
+    """Rough rubble masonry SURFACE: irregular courses, deep joints, proud stones."""
     body = wall_body()
-    cuts = magnet_cutters(P.TILE, P.WALL_T)
+    cuts = []
     W, BW, D, BD = P.MORTAR_W, P.MORTAR_BEVEL_W, P.MORTAR_D, P.MORTAR_BEVEL_D
     courses = [7.0, 11.5, 15.0, 20.0, 24.5, 28.5]
     joints = {0: [-16, -7, 3, 12], 1: [-19, -9, 1, 11, 19],
@@ -1068,7 +1068,8 @@ def wall_rubble():
                        (-3, 9.5, 6, 2.8), (16, 13, 6, 3.2)):
         adds.append(box(x - w / 2, x + w / 2, P.WALL_T / 2 - 0.1,
                         P.WALL_T / 2 + 0.8, z - h / 2, z + h / 2))
-    return union([body] + adds, engine="manifold")
+    body = union([body] + adds, engine="manifold")
+    return as_wall_surface(body, P.TILE)
 
 
 def wall_wood():
