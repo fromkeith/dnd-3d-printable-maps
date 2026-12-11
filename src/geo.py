@@ -1101,9 +1101,9 @@ def wall_wood():
 
 
 def wall_steel():
-    """Riveted steel plate wall: plate seams, rivets and vertical ribs."""
+    """Riveted steel plate wall SURFACE: plate seams, rivets and vertical ribs."""
     body = wall_body()
-    cuts = magnet_cutters(P.TILE, P.WALL_T)
+    cuts = []
     for sign in (1, -1):
         yf = sign * P.WALL_T / 2
 
@@ -1127,7 +1127,8 @@ def wall_steel():
         for x in (-8.5, 8.5):
             a, b = yb - sign * 0.3, yb + sign * 1.0
             adds.append(box(x - 1.4, x + 1.4, min(a, b), max(a, b), 7, 28))
-    return union([body] + adds, engine="manifold")
+    body = union([body] + adds, engine="manifold")
+    return as_wall_surface(body, P.TILE)
 
 
 def wall_art():
