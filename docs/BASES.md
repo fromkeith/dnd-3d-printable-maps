@@ -159,15 +159,62 @@ def wall_arrow_slit():
 | styled part(s) | base primitive |
 |---|---|
 | `floor_plain`, `floor_cracked`, `floor_large`, `floor_rock`, `floor_carpet`, `floor_mosaic`, `floor_grate` | `base_floor` (+ relief/raised layer) |
-| `wall_straight`, `wall_rubble`, `wall_wood`, `wall_steel`, `wall_art`, `wall_window`, `wall_mossy`, `wall_pilaster`, `wall_niche`, `wall_crypt`, `wall_arch` | `base_wall` (+ style or opening) |
-| `wall_long` | `base_wall_long` |
-| `wall_corner` | `base_corner` |
+| `wall_straight`, `wall_rubble`, `wall_wood`, `wall_steel`, `wall_art`, `wall_window`, `wall_mossy`, `wall_pilaster`, `wall_niche`, `wall_crypt`, `wall_arch` | `base_swall_2x1` (+ style or opening) |
+| `wall_long` | `base_swall_3x1` |
+| `wall_tiny` | `base_swall_1x1` (the surface covers the whole 1 in top: a ½ in wall + a floor-level apron) |
+| `wall_corner` | **still one-piece** (`base_corner` shape, own base band + bores) — see below |
 | `door_jamb` / `door_leaf` | `base_door_double` + leaf |
 | `door_single_jamb` / `door_single_leaf` | `base_door_single` + leaf |
 | `fireplace` | `base_fireplace` |
 | `dais` | `base_dais` |
 | `stair` | `base_stair` |
-| `wall_tiny` | special 1" base with a ½" wall on one half (center side magnet) — a variation, not a plain base; the plain edge is `base_wall_end` |
+
+### Two-part styled walls (migrated)
+
+Every straight styled wall is a **SURFACE**, not a whole tile: it slides onto
+`base_swall_<n>x1`, which carries the flex sockets and the dovetail rib. The
+surface has no connector or magnet bore of its own.
+
+- **Frame:** the decoration is still authored in the old one-piece frame (base
+  band 0..6, wall above). `geo.as_wall_surface()` lifts the decorated body one
+  surface thickness (`SURFACE_H`) so its visible field starts at the **finished
+  floor plane** (`TILE_TOTAL`), cuts the old base band away at `BASE_H`, and cuts
+  the shared locating groove. Nothing is retyped, so a style pass converts with a
+  two-line change (R8.1).
+- **Height:** foot at `BASE_H` (6.0), foot band 6→11 is plain (it sits beside the
+  floor), decorated field 11→35.6, top **36.4** = `TILE_TOTAL + WALL_H`, level
+  with `template_wall_*`.
+- **Joint:** the groove is cut by `geo.wall_surface_groove()`, the same cutter
+  `bases.separate_wall()` uses — open at +X, closed at the -X stop end. The
+  nominal pose overlaps the rib by 1.26 mm3 at the stop end (the groove closes
+  0.2 mm before the rib ends); that is the printed template's seat, budgeted as
+  `checks.STOP_SEAT_MM3`, so `assembly_check` needs
+  `--allow base_wall_<x>:wall_<x>` for a wall demo.
+- **Print pose:** exported in the assembled pose, standing on its 12.7 mm foot
+  (bottom at `z = BASE_H`), like `template_wall_*`; the slicer drops it.
+- **Demos:** `build.place_wall()` stamps surface + base together (by origin, not
+  bbox — decoration may bulge past the base) and derives the base from the
+  as-built length. `web/walls.glb` shows every pair plus one exploded joint.
+
+### Why `wall_corner` is not converted yet
+
+The corner is an **L** (63.5 × 63.5, arms 12.7 wide). A rigid L surface cannot
+slide onto a rigid L base along a straight line: the second arm would have to
+sweep through the base's second arm. It needs its own `base_corner_l` and a
+different joint, not a variation of `base_swall_*`:
+
+- **recommended:** a **drop-on** corner — two mitred ribs on the L base and two
+  matching grooves in the surface that are open at the **bottom** (drop straight
+  down, glue + gravity retain; XY located by the ribs). The base also needs
+  flex sockets on its **two inner (floor-facing) faces**, 2 per 50.8 edge,
+  aligned with the wrapped 2x2 tile's socket pitch.
+- **alternative:** a slide-on corner with a real rib on one arm only and a flat
+  seat on the other (locates and holds lift along one arm, glue along the other),
+  which keeps the slide-on insertion path.
+
+Either way the corner's arm-end and inner-face horizontal bores (the legacy
+Ø5 × 3 system) go away with its base band. Until then `wall_corner` is the only
+one-piece wall and stands 5 mm shorter than the surfaces in the demos.
 
 `vault_frame` / `vault_wheel`, props and nature do **not** have bases yet. If you
 need themes for them, add `base_vault_frame`, `base_shelf`, `base_brazier`,
