@@ -446,6 +446,14 @@ def run_checks(parts, bases=None, wall_surfaces=()):
         if bases is not None:
             _wall_seat_gate(name, m, bases[base_key])
 
+    # No one-piece straight wall may creep back in. The L corner is the only
+    # exception: a rigid L cannot slide onto a rigid L (docs/BASES.md).
+    straight = [n for n in parts if n.startswith("wall_") and n != "wall_corner"]
+    check("every straight styled wall is a two-part surface on a base",
+          bool(straight)
+          and all(parts[n].bounds[0][2] >= P.BASE_H - 0.01 for n in straight),
+          f"{len(straight)} walls, corner excluded")
+
     # -- magnet pockets: OpenForge bore, open at the face, blind inside ------
     check("magnet bore is the OpenForge spec (5.0 dia x 3.0 deep, R7.12)",
           abs(P.MAG_DIA - 5.0) < 1e-9 and abs(P.MAG_DEPTH - 3.0) < 1e-9,
