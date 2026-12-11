@@ -1390,16 +1390,17 @@ def floor_grate():
 
 
 def wall_arch():
-    """2in open archway/passage (no door); 45 deg gable soffit + keystone boss."""
+    """2in open archway/passage SURFACE (no door); 45 deg gable soffit + keystone."""
     body = wall_body()
-    cuts = magnet_cutters(P.TILE, P.WALL_T)
+    cuts = []
     _ashlar_cuts(cuts, P.TILE, P.WALL_TOTAL)
     _wall_trim(cuts)
     poly = [(-15, 6), (15, 6), (15, 11), (0, 26), (-15, 11)]
     cuts.append(prism_xz(poly, -P.WALL_T / 2 - 1, P.WALL_T / 2 + 1))
     body = difference([body, union(cuts, engine="manifold")], engine="manifold")
     keystone = box(-3, 3, P.WALL_T / 2 - 0.1, P.WALL_T / 2 + 0.9, 26.5, 30)
-    return union([body, keystone], engine="manifold")
+    body = union([body, keystone], engine="manifold")
+    return as_wall_surface(body, P.TILE)
 
 
 def wall_pilaster():

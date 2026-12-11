@@ -602,8 +602,8 @@ def run_checks(parts, bases=None, wall_surfaces=()):
           pit - P.BASE_H >= 0.6, f"{pit - P.BASE_H:.2f} mm under the pit")
     wa = parts["wall_arch"]
     check("arch passage pierces the wall",
-          pocket_open(wa, [0, -P.WALL_T, 8], [0, 1, 0], 2 * P.WALL_T))
-    check("arch keeps a lintel", solid_at(wa, [0, 0, 28]))
+          pocket_open(wa, [0, -P.WALL_T, 8 + P.SURFACE_H], [0, 1, 0], 2 * P.WALL_T))
+    check("arch keeps a lintel", solid_at(wa, [0, 0, 28 + P.SURFACE_H]))
     wp = parts["wall_pilaster"]
     check("pilaster half-column projects from the wall",
           wp.extents[1] > P.WALL_T + 2, f"{wp.extents[1]:.1f}")
