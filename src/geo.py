@@ -1157,9 +1157,9 @@ def wall_art():
 
 
 def wall_window():
-    """Barred window: gabled opening, iron bars and a sill."""
+    """Barred window SURFACE: gabled opening, iron bars and a sill."""
     body = wall_body()
-    cuts = magnet_cutters(P.TILE, P.WALL_T)
+    cuts = []
     _ashlar_cuts(cuts, P.TILE, P.WALL_TOTAL)
     poly = [(-10, 12), (10, 12), (10, 16), (0, 26), (-10, 16)]
     cuts.append(prism_xz(poly, -P.WALL_T / 2 - 1, P.WALL_T / 2 + 1))
@@ -1167,7 +1167,8 @@ def wall_window():
     yf = P.WALL_T / 2
     sill = box(-12, 12, yf - 0.1, yf + 2.5, 10.5, 12)
     bars = [box(x - 0.5, x + 0.5, -yf, yf, 12, 20) for x in (-4.0, 4.0)]
-    return union([body, sill] + bars, engine="manifold")
+    body = union([body, sill] + bars, engine="manifold")
+    return as_wall_surface(body, P.TILE)
 
 
 def wall_mossy():

@@ -620,7 +620,8 @@ def run_checks(parts, bases=None, wall_surfaces=()):
         m = parts[name]
         check(f"{name} is a 2in wall", m.extents[1] >= P.WALL_T - 0.1, f"Y {m.extents[1]:.1f}")
     check("window pierces the wall",
-          pocket_open(parts["wall_window"], [0, -P.WALL_T, 14], [0, 1, 0], 2 * P.WALL_T))
+          pocket_open(parts["wall_window"], [0, -P.WALL_T, 14 + P.SURFACE_H],
+                      [0, 1, 0], 2 * P.WALL_T))
     check("mossy wall has a broken top",
           parts["wall_mossy"].extents[2] < P.WALL_TOTAL - 0.5,
           f"{parts['wall_mossy'].extents[2]:.1f}")
