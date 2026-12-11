@@ -1525,6 +1525,15 @@ def stamp_center(mesh, cx, cy, z=0.0):
     return m
 
 
+def stamp_pose_center(mesh, cx, cy, z=0.0):
+    """Footprint centre at (cx,cy), keeping the part's own z (assembled pose)."""
+    m = mesh.copy()
+    b = m.bounds
+    m.apply_translation([cx - (b[0][0] + b[1][0]) / 2,
+                         cy - (b[0][1] + b[1][1]) / 2, z])
+    return m
+
+
 def stamp_origin(mesh, x, y, z=0.0):
     """World placement: the part's LOCAL ORIGIN at (x,y), resting on z.
 

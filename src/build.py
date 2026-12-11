@@ -139,12 +139,16 @@ assert all(n in PARTS for n in STYLED_FLOORS)
 def place_floor(scene, key, parts, bases, name, x, y, z=0.0):
     """Stamp a floor in the assembled pose, with its connector base underneath.
 
-    Every entry in STYLED_FLOORS is a two-part SURFACE and sits on base_floor;
-    a one-piece tile (not in the list) already carries its own base.
+    `x, y` is the floor's footprint MIN CORNER (the layout convention in the
+    demos); both the base and the surface are centred on that 2x2 cell so the
+    surface rim keeps its LOCATE_CLEAR on all four sides. Every entry in
+    STYLED_FLOORS is a two-part SURFACE; a one-piece tile (not in the list)
+    already carries its own base.
     """
-    scene[key] = geo.stamp(parts[name], x, y, z)
+    cx, cy = x + P.TILE / 2, y + P.TILE / 2
+    scene[key] = geo.stamp_pose_center(parts[name], cx, cy, z)
     if name in STYLED_FLOORS:
-        scene[f"base_floor_{key}"] = geo.stamp(bases[FLOOR_BASE], x, y, z)
+        scene[f"base_floor_{key}"] = geo.stamp_center(bases[FLOOR_BASE], cx, cy, z)
 
 
 def build_parts():
@@ -214,7 +218,7 @@ def floors_demo(parts, base_parts):
         x, y = c * CELL, -r * CELL
         scene[f"base_floor_{name}"] = geo.stamp_center(
             base_parts[FLOOR_BASE], x, y, 0.0)
-        scene[name] = geo.stamp_center(parts[name], x, y, 0.0)
+        scene[name] = geo.stamp_pose_center(parts[name], x, y, 0.0)
     return scene
 
 
@@ -522,10 +526,6 @@ def export_stls(parts):
             ang, axis = PRINT_ROT[name]
             m = mesh.copy()
             m.apply_transform(trimesh.transformations.rotation_matrix(np.radians(ang), axis))
-        # print pose: every STL sits on the bed. Surfaces are modelled in their
-        # assembled pose (rim at BASE_H), so drop them to z=0 for printing (R1.3).
-        if abs(m.bounds[0][2]) > 1e-6:
-            m = m.copy()
             m.apply_translation([0, 0, -m.bounds[0][2]])
         path = stlp(f"{name}.stl")
         m.export(path)
