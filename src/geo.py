@@ -1073,9 +1073,9 @@ def wall_rubble():
 
 
 def wall_wood():
-    """Plank wall: vertical boards, top/bottom beams, iron studs."""
+    """Plank wall SURFACE: vertical boards, top/bottom beams, iron studs."""
     body = wall_body()
-    cuts = magnet_cutters(P.TILE, P.WALL_T)
+    cuts = []
     for sign in (1, -1):
         yf = sign * P.WALL_T / 2
 
@@ -1096,7 +1096,8 @@ def wall_wood():
                 s = trimesh.creation.icosphere(subdivisions=1, radius=0.6)
                 s.apply_translation([x, yb, z])
                 adds.append(s)
-    return union([body] + adds, engine="manifold")
+    body = union([body] + adds, engine="manifold")
+    return as_wall_surface(body, P.TILE)
 
 
 def wall_steel():
