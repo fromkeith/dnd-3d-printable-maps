@@ -174,9 +174,10 @@ def styled_walls(parts):
 def place_wall(scene, key, parts, base_parts, name, x, y, z=0.0, deg=0.0):
     """Stamp a wall SURFACE on its connector base (the two-part pairing).
 
-    `x, y` is the footprint MIN CORNER, as in the demos. The base and the
-    surface share the footprint, so both are stamped from that corner and the
-    groove/rib stay aligned; `deg` rotates the pair together.
+    `x, y` is the footprint MIN CORNER, as in the demos. Both halves are
+    modelled around the shared origin, so they are placed by origin (a
+    decorated face may bulge past the base footprint, so a bbox-centre placement
+    would drag the wall off its base). `deg` rotates the pair together.
     """
     m = parts[name].copy()
     b = base_parts[bases.wall_base_name(m.extents[0])].copy()
@@ -184,8 +185,9 @@ def place_wall(scene, key, parts, base_parts, name, x, y, z=0.0, deg=0.0):
         R = trimesh.transformations.rotation_matrix(np.radians(deg), [0, 0, 1])
         m.apply_transform(R)
         b.apply_transform(R)
-    scene[key] = geo.stamp(m, x, y, z)
-    scene[f"base_{key}"] = geo.stamp(b, x, y, z)
+    cx, cy = x + b.extents[0] / 2, y + b.extents[1] / 2
+    scene[key] = geo.stamp_pose_origin(m, cx, cy, z)
+    scene[f"base_{key}"] = geo.stamp_pose_origin(b, cx, cy, z)
 
 
 def build_parts():

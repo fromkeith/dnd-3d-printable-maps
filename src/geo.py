@@ -1603,6 +1603,18 @@ def stamp_pose_center(mesh, cx, cy, z=0.0):
     return m
 
 
+def stamp_pose_origin(mesh, x, y, z=0.0):
+    """Local origin at (x,y), keeping the part's own z (assembled pose).
+
+    Both halves of a two-part tile are modelled around the same origin, so
+    placing them by origin (not by bbox) keeps a decorated surface registered
+    to its base even when decoration bulges past the base footprint.
+    """
+    m = mesh.copy()
+    m.apply_translation([x, y, z])
+    return m
+
+
 def stamp_origin(mesh, x, y, z=0.0):
     """World placement: the part's LOCAL ORIGIN at (x,y), resting on z.
 
