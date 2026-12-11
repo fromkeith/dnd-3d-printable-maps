@@ -346,6 +346,7 @@ def run_checks(parts, bases=None):
         "floor_plain": P.FLOOR_PLAIN_H,
         "floor_cracked": P.FLOOR_CRACKED_H,
         "floor_large": P.FLOOR_LARGE_H,
+        "floor_mosaic": P.FLOOR_MOSAIC_H,
     }
     well = P.TILE - 2 * P.BASE_BAND
     band_probes = ((20.0, 0.0), (-20.0, 0.0), (0.0, 20.0), (0.0, -20.0))
@@ -517,8 +518,16 @@ def run_checks(parts, bases=None):
 
     # -- new tiles ----------------------------------------------------------
     fm = parts["floor_mosaic"]
-    check("mosaic floor keeps the 2x2 footprint",
-          np.allclose(fm.extents[:2], [P.TILE, P.TILE], atol=0.02), f"{fm.extents[:2]}")
+    check("mosaic floor surface keeps the tile rim",
+          np.allclose(fm.extents[:2], [rim, rim], atol=0.02), f"{fm.extents[:2]}")
+    mtop = P.BASE_H + P.FLOOR_MOSAIC_H
+    check("mosaic ring and cross sit flush with the surface top",
+          abs(top_z(fm, 0.0, 10.5) - mtop) <= 0.1
+          and abs(top_z(fm, 0.0, 0.0) - mtop) <= 0.1,
+          f"ring {top_z(fm, 0.0, 10.5):.2f}, cross {top_z(fm, 0.0, 0.0):.2f}")
+    check("mosaic medallion is recessed 0.8 into the surface",
+          abs((mtop - top_z(fm, 0.0, 13.0)) - 0.8) <= 0.1,
+          f"{mtop - top_z(fm, 0.0, 13.0):.2f} mm recess")
     fg = parts["floor_grate"]
     check("grate has a bar", solid_at(fg, [0, 0, 4.2]))
     check("grate is open between bars", not solid_at(fg, [2.25, 2.25, 5.0]))
@@ -662,7 +671,7 @@ def run_checks(parts, bases=None):
     check("spec constants: 25.4 grid / 50.8 tile / 6 base / 12.7 wall",
           abs(P.GRID - 25.4) < 1e-6 and abs(P.TILE - 50.8) < 1e-6
           and abs(P.BASE_H - 6.0) < 1e-6 and abs(P.WALL_T - 12.7) < 1e-6)
-    FLOOR_NAMES = ("floor_mosaic", "floor_grate",
+    FLOOR_NAMES = ("floor_grate",
                    "floor_rock", "floor_carpet", "floor_dirt",
                    "floor_moss", "floor_maple", "floor_gravel")
     for name in FLOOR_NAMES:

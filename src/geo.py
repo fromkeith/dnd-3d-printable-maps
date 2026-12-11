@@ -1269,18 +1269,25 @@ def frieze():
 
 # --------------------------------------------------------------- new tiles
 def floor_mosaic():
-    """Flagstone floor with a recessed rune medallion (flush inlay ring + cross)."""
-    body = box(-P.TILE / 2, P.TILE / 2, -P.TILE / 2, P.TILE / 2, 0, P.BASE_H)
-    cuts = magnet_cutters(P.TILE, P.TILE)
-    _floor_flagstones(cuts)
-    cuts.append(cyl(15, P.BASE_H - 0.8, P.BASE_H + 1, sections=72))
+    """Flagstone floor with a recessed rune medallion (flush inlay ring + cross).
+
+    A two-part SURFACE on `base_floor`; the medallion is recessed 0.8 into the
+    same walkable plate.
+    """
+    h = P.FLOOR_MOSAIC_H
+    body = surface_body(P.TILE, P.TILE, h)
+    zt = P.BASE_H + h
+    cuts = []
+    _floor_flagstones(cuts, zt)
+    cuts.append(cyl(15, zt - 0.8, zt + 1, sections=72))
     body = difference([body, union(cuts, engine="manifold")], engine="manifold")
-    zr = P.BASE_H - 0.8
+    zr = zt - 0.8
     ring = trimesh.creation.torus(major_radius=10.5, minor_radius=0.8,
                                   major_segments=64, minor_segments=10)
     ring.apply_translation([0, 0, zr])
-    cross = [box(-1.2, 1.2, -8, 8, zr, zr + 0.8),
-             box(-8, 8, -1.2, 1.2, zr, zr + 0.8)]
+    # cross embeds 0.2 below the recess floor so the union is one body (R7.13)
+    cross = [box(-1.2, 1.2, -8, 8, zr - 0.2, zr + 0.8),
+             box(-8, 8, -1.2, 1.2, zr - 0.2, zr + 0.8)]
     return union([body, ring] + cross, engine="manifold")
 
 
