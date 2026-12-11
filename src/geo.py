@@ -1211,19 +1211,24 @@ def floor_rock():
 
 
 def floor_carpet():
-    """Rug on a flagstone base: raised bordered mat with a woven grid."""
-    body = box(-P.TILE / 2, P.TILE / 2, -P.TILE / 2, P.TILE / 2, 0, P.BASE_H)
-    cuts = magnet_cutters(P.TILE, P.TILE)
-    body = difference([body, union(cuts, engine="manifold")], engine="manifold")
-    rug = box(-23, 23, -23, 23, P.BASE_H, P.BASE_H + 1.2)
+    """Rug on a stone margin: raised bordered mat with a woven grid.
+
+    A two-part SURFACE on `base_floor`. The rug embeds 0.3 mm into the stone
+    plate so the part is one body (R7.13); its pile tops out at FLOOR_CARPET_H.
+    """
+    h = P.FLOOR_CARPET_H
+    plate_h = P.FLOOR_CARPET_PLATE_H
+    body = surface_body(P.TILE, P.TILE, plate_h)
+    zt = P.BASE_H + plate_h
+    rug = box(-23, 23, -23, 23, zt - 0.3, zt + 1.2)
     body = union([body, rug], engine="manifold")
     weave = []
     for x in np.arange(-20, 20.1, 3.0):
-        weave.append(box(x - 0.35, x + 0.35, -20, 20, P.BASE_H + 0.85, P.BASE_H + 1.6))
+        weave.append(box(x - 0.35, x + 0.35, -20, 20, zt + 0.85, zt + 1.6))
     for y in np.arange(-20, 20.1, 3.0):
-        weave.append(box(-20, 20, y - 0.35, y + 0.35, P.BASE_H + 0.85, P.BASE_H + 1.6))
-    weave.append(box(-21, 21, 20.6, 21.6, P.BASE_H, P.BASE_H + 1.7))
-    weave.append(box(-21, 21, -21.6, -20.6, P.BASE_H, P.BASE_H + 1.7))
+        weave.append(box(-20, 20, y - 0.35, y + 0.35, zt + 0.85, zt + 1.6))
+    weave.append(box(-21, 21, 20.6, 21.6, zt - 0.2, zt + 1.7))
+    weave.append(box(-21, 21, -21.6, -20.6, zt - 0.2, zt + 1.7))
     return difference([body, union(weave, engine="manifold")], engine="manifold")
 
 

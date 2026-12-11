@@ -86,6 +86,8 @@ FLOOR_GRATE_BAR_H = 1.2          # bar height above the pit floor (bar top 1.3 b
 FLOOR_ROCK_H = 5.0               # hewn rock reaches the walkable plane (plate + plate relief)
 FLOOR_ROCK_PLATE_H = 2.0         # solid plate under the rock plates (they embed 0.5, R7.13)
 FLOOR_ROCK_LOW_H = 3.2           # lowest rock plate top: relief varies 1.2..3.0 above the plate
+FLOOR_CARPET_H = 3.7             # rug lies in a stone margin: pile tops 1.3 below a walkable floor
+FLOOR_CARPET_PLATE_H = 2.5       # stone margin the rug lies on (rug embeds 0.3 into it, R7.13)
 
 # ---- separate wall: its own base + a slide-on dovetail (OURS) -------------
 # A wall cannot carry a socket (a socket must open upward and the wall stands
