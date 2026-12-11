@@ -67,17 +67,6 @@ def floor_small_base():
 
 
 # -------------------------------------------------------------------- walls
-def _prism_x(profile_yz, x0, x1):
-    """Prism from a (y, z) profile extruded along X (convex profiles only)."""
-    pts = [(x0, y, z) for (y, z) in profile_yz] + [(x1, y, z) for (y, z) in profile_yz]
-    return trimesh.convex.convex_hull(np.array(pts, float))
-
-
-def _trapezoid(top, bot, depth, cy, z_top):
-    return [(cy - top / 2, z_top), (cy + top / 2, z_top),
-            (cy + bot / 2, z_top - depth), (cy - bot / 2, z_top - depth)]
-
-
 def separate_wall_base(length=P.TILE):
     """Base for a SEPARATE wall: half-inch deep, sockets on the floor edge only.
 
@@ -89,9 +78,9 @@ def separate_wall_base(length=P.TILE):
     """
     d = P.WALL_BASE_D
     body = geo.box(-length / 2, length / 2, -d / 2, d / 2, 0, P.BASE_H)
-    rib = _prism_x(
-        _trapezoid(P.DT_BOTTOM, P.DT_MOUTH, P.DT_DEPTH, P.DT_CY,
-                   P.BASE_H + P.DT_DEPTH),
+    rib = geo.prism_x(
+        geo.trapezoid(P.DT_BOTTOM, P.DT_MOUTH, P.DT_DEPTH, P.DT_CY,
+                      P.BASE_H + P.DT_DEPTH),
         -length / 2 + P.DT_STOP, length / 2 - 0.4)
     body = union([body, rib], engine="manifold")
     cuts = geo.flex_sockets((length, d), edges=("-y",))
@@ -107,11 +96,21 @@ def separate_wall(length=P.TILE, height=P.WALL_SURFACE_H):
     """
     d = P.WALL_BASE_D
     body = geo.box(-length / 2, length / 2, -d / 2, d / 2, P.BASE_H, P.BASE_H + height)
-    groove = _prism_x(
-        _trapezoid(P.DT_BOTTOM + 2 * P.DT_CLEAR, P.DT_MOUTH + 2 * P.DT_CLEAR,
-                   P.DT_DEPTH + 0.2, P.DT_CY, P.BASE_H + P.DT_DEPTH + 0.2),
-        -length / 2 + P.DT_STOP + 0.2, length / 2 + 0.5)   # OPEN at +X so it can slide on
-    return _clean(body, [groove])
+    return _clean(body, [geo.wall_surface_groove(length)])
+
+
+def wall_base_name(length):
+    """The base_swall_<n>x1 key for a wall surface length (derived, R8.1).
+
+    A styled wall surface never names its base: the connector is fixed by its
+    as-built length (one socket per inch of edge), so 1/2/3/4 in -> 1x1..4x1.
+    """
+    n = int(round(length / P.GRID))
+    if abs(length - n * P.GRID) > 0.2:
+        raise ValueError(f"no base_swall for a {length:.2f} mm wall")
+    return f"base_swall_{n}x1"
+
+
 def wall_base(length=P.TILE, height=P.WALL_TOTAL):
     body = geo.wall_body(length, height)
     edges = ("+x", "-x") if length < 40 else ("+x", "-x", "+y", "-y")

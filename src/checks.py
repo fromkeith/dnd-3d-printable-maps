@@ -13,9 +13,15 @@ import numpy as np
 import params as P
 import geo
 import materials
+import bases as baselib
 from stlpaths import webpath
 
 _results = []
+
+# A wall surface bottoms out on the rib's -X end: its groove closes DT_STOP
+# before the rib does, so the designed contact is a 0.2 mm crush *inside the
+# seat* (1.26 mm3). Anything else touching the base is body dig (R2.2/R2.4).
+STOP_SEAT_MM3 = 1.5
 
 
 def check(name, ok, detail=""):
@@ -57,6 +63,39 @@ def top_z(mesh, x, y, z=20.0):
         np.array([[float(x), float(y), float(z)]]),
         np.array([[0.0, 0.0, -1.0]]), multiple_hits=True)
     return float(loc[:, 2].max()) if len(loc) else float("nan")
+
+
+def _wall_groove_gates(name, m):
+    """The slide-on joint every wall surface carries (template or styled).
+
+    A groove in the foot rides over the rib on base_swall_<length>: void where
+    the undercut rib sits, solid above it, and RUN OUT through the +X end (a
+    closed groove cannot go on; it must be closed at the -X stop end).
+    """
+    gz = P.BASE_H + P.DT_DEPTH * 0.5
+    half = m.extents[0] / 2
+    check(f"{name} has a locating groove in its foot",
+          not solid_at(m, [0.0, P.DT_CY, gz])
+          and solid_at(m, [0.0, P.DT_CY, P.BASE_H + P.DT_DEPTH + 1.0])
+          and abs(m.bounds[0][2] - P.BASE_H) <= 0.05,
+          f"foot {m.bounds[0][2]:.2f}, groove under the rib")
+    check(f"{name} groove is open at one end so the wall can slide on",
+          not solid_at(m, [half - 0.05, P.DT_CY, gz])
+          and solid_at(m, [-half + 0.1, P.DT_CY, gz]),
+          "open at +X, closed at the stop end")
+
+
+def _wall_seat_gate(name, m, base):
+    """No body dig into the connector base: only the stop-end seat may touch.
+
+    Volume, not just a boolean (R2.2): the designed seat is a 1.26 mm3 crush,
+    while a groove cut 0.05 mm narrow or a foot 0.05 mm low is already 10s of
+    mm3, so the cap is sharp. Coplanar faces at BASE_H add no volume.
+    """
+    clash = geo.intersection([base, m], engine="manifold")
+    vol = 0.0 if clash is None else float(clash.volume)
+    check(f"{name} touches its base only at the stop-end seat (R2.2/R2.4)",
+          vol <= STOP_SEAT_MM3, f"{vol:.2f} mm3 (seat budget {STOP_SEAT_MM3})")
 
 
 def _socket_stats(m, z=None):
@@ -186,18 +225,7 @@ def _check_bases(bases, parts=None):
         check(f"{name} top lands level with a finished floor ({P.TILE_TOTAL + P.WALL_H:.1f})",
               abs(m.bounds[1][2] - (P.TILE_TOTAL + P.WALL_H)) <= 0.15,
               f"top {m.bounds[1][2]:.2f}")
-        check(f"{name} has a locating groove in its foot",
-              not solid_at(m, [0.0, P.DT_CY, P.BASE_H + P.DT_DEPTH * 0.5])
-              and solid_at(m, [0.0, P.DT_CY, P.BASE_H + P.DT_DEPTH + 1.0])
-              and abs(m.bounds[0][2] - P.BASE_H) <= 0.05,
-              f"foot {m.bounds[0][2]:.2f}, groove under the rib")
-        # a slide-on groove MUST run out through one end, or the wall can't go on
-        half = m.extents[0] / 2
-        gz = P.BASE_H + P.DT_DEPTH * 0.5
-        check(f"{name} groove is open at one end so the wall can slide on",
-              not solid_at(m, [half - 0.05, P.DT_CY, gz])
-              and solid_at(m, [-half + 0.1, P.DT_CY, gz]),
-              "open at +X, closed at the stop end")
+        _wall_groove_gates(name, m)
     check("wall tenon has sliding clearance per side (R2.9 >= 0.1)",
           P.DT_CLEAR >= P.CLEAR_MIN and P.DT_MOUTH - P.DT_BOTTOM < 0,
           f"clear {P.DT_CLEAR} mm/side, undercut {P.DT_BOTTOM - P.DT_MOUTH:.1f} mm")
@@ -288,7 +316,7 @@ def _check_bases(bases, parts=None):
                            [t / 2 - 0.5, t / 2 - 0.5, P.MAG_Z]))
 
 
-def run_checks(parts, bases=None):
+def run_checks(parts, bases=None, wall_surfaces=()):
     for name, m in parts.items():
         check(f"{name} is a watertight volume",
               m.is_watertight and m.is_volume,
@@ -387,6 +415,37 @@ def run_checks(parts, bases=None):
             check(f"{name} does not interpenetrate base_floor (R2.2)",
                   clash.volume <= 1e-3, f"{clash.volume:.3f} mm3")
 
+    # -- two-part walls: every styled wall is a SURFACE on base_swall_<n>x1 --
+    # (docs/OPENFORGE-SPEC.md: the base carries the rib + flex sockets, so the
+    # surface has no bore of its own. It covers the base's top face and its foot
+    # lands exactly on BASE_H, so it closes the sockets without entering them.)
+    wall_top = P.TILE_TOTAL + P.WALL_H
+    for name in wall_surfaces:
+        m = parts[name]
+        length = m.extents[0]
+        base_key = baselib.wall_base_name(length)
+        check(f"{name} is a wall SURFACE on {base_key} (foot on the base top)",
+              abs(m.bounds[0][2] - P.BASE_H) <= 0.05,
+              f"foot z {m.bounds[0][2]:.3f}")
+        if name != "wall_mossy":               # deliberately broken top
+            check(f"{name} top is {wall_top:.1f} (wall on a finished floor, R7.12)",
+                  abs(m.bounds[1][2] - wall_top) <= 0.15,
+                  f"top {m.bounds[1][2]:.2f}")
+        v = np.asarray(m.vertices)
+        foot = v[v[:, 2] <= P.BASE_H + 0.3]
+        fx = float(foot[:, 0].max() - foot[:, 0].min())
+        fy = float(foot[:, 1].max() - foot[:, 1].min())
+        check(f"{name} foot is {length:.1f} x {P.WALL_T:.1f} on the base",
+              abs(fx - length) <= 0.15 and abs(fy - P.WALL_T) <= 0.15,
+              f"{fx:.2f} x {fy:.2f}")
+        check(f"{name} never intrudes on the base socket band",
+              m.bounds[0][2] >= P.BASE_H - 1e-3
+              and not solid_at(m, [0.0, -P.WALL_T / 2, P.BASE_H - 0.5]),
+              "surface is void below the base top")
+        _wall_groove_gates(name, m)
+        if bases is not None:
+            _wall_seat_gate(name, m, bases[base_key])
+
     # -- magnet pockets: OpenForge bore, open at the face, blind inside ------
     check("magnet bore is the OpenForge spec (5.0 dia x 3.0 deep, R7.12)",
           abs(P.MAG_DIA - 5.0) < 1e-9 and abs(P.MAG_DEPTH - 3.0) < 1e-9,
@@ -407,18 +466,14 @@ def run_checks(parts, bases=None):
     check("corner inner magnet pocket is open",
           pocket_open(parts["wall_corner"], [-19.0, 6.35, P.MAG_Z], [-1, 0, 0],
                       P.MAG_DEPTH - 0.4))
-    w0 = parts["wall_straight"]
-    check("wall end magnet pocket is open",
-          pocket_open(w0, [P.TILE / 2 - 0.05, 0, P.MAG_Z], [-1, 0, 0], P.MAG_DEPTH - 0.4))
-    check("wall side magnet pocket is open",
-          pocket_open(w0, [0, P.WALL_T / 2 - 0.05, P.MAG_Z], [0, -1, 0], P.MAG_DEPTH - 0.4))
 
     # -- wall envelope ------------------------------------------------------
     w = parts["wall_straight"]
     check("wall thickness is 12.7",
           abs(w.extents[1] - P.WALL_T) < 0.02, f"{w.extents[1]:.2f}")
-    check("wall height is 31.4",
-          abs(w.bounds[1][2] - P.WALL_TOTAL) < 0.02, f"{w.bounds[1][2]:.2f}")
+    check("wall height is 36.4 (wall surface on a finished floor)",
+          abs(w.bounds[1][2] - (P.TILE_TOTAL + P.WALL_H)) < 0.02,
+          f"{w.bounds[1][2]:.2f}")
 
     # -- doorway: actually open through the wall, jambs solid ---------------
     dj = parts["door_jamb"]
@@ -709,6 +764,8 @@ def run_checks(parts, bases=None):
         "fireplace": (P.TILE, 16.0),
     }
     for name, (ex, ey) in WALL_SPEC.items():
+        if name in wall_surfaces:       # converted: gated as a SURFACE above
+            continue
         m = parts[name]
         lo, hi = bed_box(m)
         check(f"{name} bed footprint is {ex:.1f} x {ey:.1f}",

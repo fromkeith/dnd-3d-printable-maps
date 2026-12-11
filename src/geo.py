@@ -66,6 +66,22 @@ def frustum(sx0, sy0, z0, sx1, sy1, z1, cx=0.0, cy=0.0):
     return trimesh.convex.convex_hull(pts)
 
 
+def prism_x(profile_yz, x0, x1):
+    """Prism from a (y, z) profile extruded along X (convex profiles only).
+
+    Shared by the wall joint: the rib on base_swall_* and the matching groove
+    in every wall surface are the same trapezoid, so they cannot drift.
+    """
+    pts = [(x0, y, z) for (y, z) in profile_yz] + [(x1, y, z) for (y, z) in profile_yz]
+    return trimesh.convex.convex_hull(np.array(pts, float))
+
+
+def trapezoid(top, bot, depth, cy, z_top):
+    """(y, z) profile of a dovetail: `top` wide at z_top, `bot` at z_top-depth."""
+    return [(cy - top / 2, z_top), (cy + top / 2, z_top),
+            (cy + bot / 2, z_top - depth), (cy - bot / 2, z_top - depth)]
+
+
 def chamfer_groove(u0, u1, v, ztop, zbot, wtop, wbot, axis="x"):
     """Trapezoidal chamfer along a joint: wide at the surface, narrow below.
 
@@ -501,13 +517,51 @@ def floor_tile(cracked=False, base=None):
 
 # -------------------------------------------------------------------- walls
 def wall_body(length=P.TILE, height=P.WALL_TOTAL):
-    """Base + upright wall + 45 deg top cap, along X, thickness in Y."""
+    """Base + upright wall + 45 deg top cap, along X, thickness in Y.
+
+    One-piece frame: the 0..BASE_H band is the connector. Two-part wall
+    SURFACES are made from this with `as_wall_surface` (below), which shifts the
+    decorated body up one surface thickness and cuts the old base band away.
+    """
     base = box(-length / 2, length / 2, -P.WALL_T / 2, P.WALL_T / 2, 0, P.BASE_H + 0.01)
     upright = box(-length / 2, length / 2, -P.WALL_T / 2, P.WALL_T / 2,
                   P.BASE_H, height - P.WALL_CAP + 0.01)
     cap = frustum(length, P.WALL_T, height - P.WALL_CAP,
                   length - 2 * P.WALL_CAP, P.WALL_T - 2 * P.WALL_CAP, height)
     return union([base, upright, cap], engine="manifold")
+
+
+def wall_surface_groove(length=P.TILE):
+    """The undercut locating groove in a wall surface's foot (shared joint).
+
+    The joint is INVERTED: a rib stands on base_swall_<length> and this groove
+    rides over it. It is OPEN at +X (the wall slides on from that end) and
+    closed at the -X stop end by DT_STOP. `bases.separate_wall` and every
+    styled wall surface cut this same cutter, so the validated fit cannot fork.
+    """
+    return prism_x(
+        trapezoid(P.DT_BOTTOM + 2 * P.DT_CLEAR, P.DT_MOUTH + 2 * P.DT_CLEAR,
+                  P.DT_DEPTH + 0.2, P.DT_CY, P.BASE_H + P.DT_DEPTH + 0.2),
+        -length / 2 + P.DT_STOP + 0.2, length / 2 + 0.5)
+
+
+def as_wall_surface(one_piece, length):
+    """Turn a one-piece styled wall into a two-part SURFACE.
+
+    The styled builders are authored in the historic one-piece frame (their own
+    0..BASE_H base band, wall above it, decoration written against that frame).
+    A surface sits ON `base_swall_<length>` instead: its visible field must start
+    at the FINISHED FLOOR plane (TILE_TOTAL), so the decorated body shifts up one
+    surface thickness, the old base band is cut away at BASE_H, and the locating
+    groove is cut in the new foot. No decoration is retyped (R8.1): the whole
+    authored field moves together.
+    """
+    m = one_piece.copy()
+    m.apply_translation([0.0, 0.0, P.SURFACE_H])
+    b = m.bounds
+    foot = box(b[0][0] - 1.0, b[1][0] + 1.0, b[0][1] - 1.0, b[1][1] + 1.0,
+               b[0][2] - 1.0, P.BASE_H)
+    return difference([m, foot, wall_surface_groove(length)], engine="manifold")
 
 
 def _face_cuts(cuts, axis, coord, sign, u0, u1, zlo, zhi):
@@ -584,11 +638,14 @@ def _stone_wear(cuts, length=P.TILE):
 
 
 def wall_segment(length=P.TILE, frieze=True):
-    """A straight wall of any length; 1 in / 2 in / 3 in cover room runs."""
+    """A straight wall SURFACE of any length; 1 in / 2 in / 3 in room runs.
+
+    Two-part: it slides onto `base_swall_<length>` and carries no connector or
+    magnet of its own (docs/OPENFORGE-SPEC.md). The decoration is authored in
+    the one-piece frame and lifted onto the base by `as_wall_surface`.
+    """
     body = wall_body(length)
-    # very short fillers keep only end magnets (side magnets would collide)
-    edges = ("+x", "-x") if length < 40 else ("+x", "-x", "+y", "-y")
-    cuts = magnet_cutters(length, P.WALL_T, edges=edges)
+    cuts = []
     _ashlar_cuts(cuts, length, P.WALL_TOTAL)
     _wall_trim(cuts, length)
     if length >= 40:
@@ -597,7 +654,8 @@ def wall_segment(length=P.TILE, frieze=True):
         cuts.append(box(-P.FRIEZE_X / 2, P.FRIEZE_X / 2,
                         P.WALL_T / 2 - P.FRIEZE_DEPTH, P.WALL_T / 2 + 1,
                         P.FRIEZE_Z0, P.FRIEZE_Z1))
-    return difference([body, union(cuts, engine="manifold")], engine="manifold")
+    body = difference([body, union(cuts, engine="manifold")], engine="manifold")
+    return as_wall_surface(body, length)
 
 
 def wall_straight():

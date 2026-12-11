@@ -151,6 +151,43 @@ def place_floor(scene, key, parts, bases, name, x, y, z=0.0):
         scene[f"base_floor_{key}"] = geo.stamp_center(bases[FLOOR_BASE], cx, cy, z)
 
 
+# ---- two-part styled walls ---------------------------------------------------
+# Same architecture as the floors: the styled `wall_*` builder is the SURFACE;
+# the connector (rib + flex sockets) lives in `base_swall_<n>x1` underneath.
+# Which base a surface rides is derived from its as-built length, never a table
+# (R8.1). `wall_corner` is an L footprint and does not fit the slide-on joint.
+WALL_EXCEPTIONS = ("wall_corner",)
+
+
+def styled_walls(parts):
+    """The styled walls already converted to two-part SURFACES (R8.1, derived).
+
+    A converted surface's foot lands on the base top (BASE_H); a one-piece wall
+    still standing on the bed (z=0) has not been migrated yet, so no hand-kept
+    list is needed and a surface cannot silently drop out of the checks.
+    """
+    return tuple(sorted(n for n, m in parts.items()
+                        if n.startswith("wall_") and n not in WALL_EXCEPTIONS
+                        and m.bounds[0][2] > 1.0))
+
+
+def place_wall(scene, key, parts, base_parts, name, x, y, z=0.0, deg=0.0):
+    """Stamp a wall SURFACE on its connector base (the two-part pairing).
+
+    `x, y` is the footprint MIN CORNER, as in the demos. The base and the
+    surface share the footprint, so both are stamped from that corner and the
+    groove/rib stay aligned; `deg` rotates the pair together.
+    """
+    m = parts[name].copy()
+    b = base_parts[bases.wall_base_name(m.extents[0])].copy()
+    if deg:
+        R = trimesh.transformations.rotation_matrix(np.radians(deg), [0, 0, 1])
+        m.apply_transform(R)
+        b.apply_transform(R)
+    scene[key] = geo.stamp(m, x, y, z)
+    scene[f"base_{key}"] = geo.stamp(b, x, y, z)
+
+
 def build_parts():
     return {name: fn() for name, fn in PARTS.items()}
 
@@ -219,6 +256,26 @@ def floors_demo(parts, base_parts):
         scene[f"base_floor_{name}"] = geo.stamp_center(
             base_parts[FLOOR_BASE], x, y, 0.0)
         scene[name] = geo.stamp_pose_center(parts[name], x, y, 0.0)
+    return scene
+
+
+def walls_demo(parts, base_parts):
+    """Every styled wall SURFACE assembled on its base_swall_* (the pairing).
+
+    The last cell shows one pair exploded (surface lifted clear) so the rib on
+    the base and the groove in the wall's foot can be read.
+    """
+    names = styled_walls(parts)
+    CELLX, CELLY, COLS = 90.0, 40.0, 3
+    scene = {}
+    for i, name in enumerate(names):
+        r, c = divmod(i, COLS)
+        place_wall(scene, name, parts, base_parts, name, c * CELLX, -r * CELLY)
+    if names:
+        r, c = divmod(len(names), COLS)
+        place_wall(scene, "wall_exploded", parts, base_parts, names[0],
+                   c * CELLX, -r * CELLY)
+        scene["wall_exploded"].apply_translation([0, 0, 8.0])
     return scene
 
 
@@ -304,7 +361,8 @@ def wrap_demo(parts, base_parts):
     place_floor(scene, "floor_plain", parts, base_parts, "floor_plain", 0, 0)
     scene["wall_corner"] = geo.stamp(parts["wall_corner"], -P.WALL_T, -P.WALL_T)
     place_floor(scene, "floor_cracked", parts, base_parts, "floor_cracked", T + g, 0)
-    scene["wall_straight"] = geo.stamp(parts["wall_straight"], T + g, -P.WALL_T)
+    place_wall(scene, "wall_straight", parts, base_parts, "wall_straight",
+               T + g, -P.WALL_T)
     return scene
 
 
@@ -485,11 +543,9 @@ def vault_bay(parts, base_parts):
                                           span + P.WALL_T / 2, P.DOOR_GROOVE_FLOOR)
 
     # side middles: 2in straight walls, rotated to run along Y
-    rot = trimesh.transformations.rotation_matrix(np.pi / 2, [0, 0, 1])
     for side, x in (("left", -P.WALL_T), ("right", span)):
-        m = parts["wall_straight"].copy()
-        m.apply_transform(rot)
-        scene[f"wall_{side}"] = geo.stamp(m, x, step)
+        place_wall(scene, f"wall_{side}", parts, base_parts, "wall_straight",
+                   x, step, deg=90)
 
     # dais on the centre tile, four columns around it (all on the finished floor)
     scene["dais"] = geo.stamp(parts["dais"], step, step, P.TILE_TOTAL)
@@ -558,7 +614,7 @@ def main():
     materials.write_viewer_json(webpath("materials.json"))
 
     print("checking invariants ...")
-    checks.run_checks(parts, base_parts)
+    checks.run_checks(parts, base_parts, styled_walls(parts))
 
     print("exporting ...")
     export_stls(parts)
@@ -566,6 +622,7 @@ def main():
     export_glb(diorama(parts), "parts.glb")
     export_glb(bases_catalog(base_parts), "bases.glb")
     export_glb(floors_demo(parts, base_parts), "floors.glb")
+    export_glb(walls_demo(parts, base_parts), "walls.glb")
     export_glb(platform_demo(base_parts), "platform.glb")
     export_glb(bridge_demo(base_parts), "bridge.glb")
     export_glb(vault_bay(parts, base_parts), "assembly.glb")
