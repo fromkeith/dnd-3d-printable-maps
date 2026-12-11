@@ -391,7 +391,8 @@ def crypt(parts, base_parts):
     # catacomb back wall behind the rear floor row (niches face the room, -Y)
     back = 2 * T + g + g
     scene["wall_crypt"] = geo.stamp(_face_room(parts["wall_crypt"]), 0, back)
-    scene["wall_niche"] = geo.stamp(_face_room(parts["wall_niche"]), step, back)
+    place_wall(scene, "wall_niche", parts, base_parts, "wall_niche",
+               step, back, deg=180)
 
     # props stand on the finished floor (TILE_TOTAL, not the 6 mm base top)
     statue = parts["statue"].copy()

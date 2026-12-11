@@ -1449,9 +1449,9 @@ def stairs_spiral():
 
 # ------------------------------------------------------------- catacomb walls
 def wall_niche():
-    """2in wall with two side-by-side arched ossuary niches (45 deg tops)."""
+    """2in wall SURFACE with two side-by-side arched ossuary niches (45 deg tops)."""
     body = wall_body()
-    cuts = magnet_cutters(P.TILE, P.WALL_T)
+    cuts = []
     _ashlar_cuts(cuts, P.TILE, P.WALL_TOTAL)
     _wall_trim(cuts)
     depth = 4.0
@@ -1461,7 +1461,8 @@ def wall_niche():
         poly = [(cx - hw, z0), (cx + hw, z0), (cx + hw, spring),
                 (cx, apex), (cx - hw, spring)]
         cuts.append(prism_xz(poly, P.WALL_T / 2 - depth, P.WALL_T / 2 + 1))
-    return difference([body, union(cuts, engine="manifold")], engine="manifold")
+    body = difference([body, union(cuts, engine="manifold")], engine="manifold")
+    return as_wall_surface(body, P.TILE)
 
 
 def wall_crypt():

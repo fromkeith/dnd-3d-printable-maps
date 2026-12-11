@@ -632,11 +632,13 @@ def run_checks(parts, bases=None, wall_surfaces=()):
     check("fireplace has a projecting mantel", fp.extents[1] >= 18, f"{fp.extents[1]:.1f}")
 
     # -- catacomb walls -----------------------------------------------------
+    # wall surfaces are lifted SURFACE_H off the one-piece frame, so the niche
+    # probes move up with them (the niche is authored at z 8..22).
     wn = parts["wall_niche"]
     check("ossuary niche is open from the room face",
-          pocket_open(wn, [-13, 7.0, 15], [0, -1, 0], 4.0))
+          pocket_open(wn, [-13, 7.0, 15 + P.SURFACE_H], [0, -1, 0], 4.0))
     check("ossuary niche is backed by solid wall",
-          solid_at(wn, [-13, 1.0, 15]))
+          solid_at(wn, [-13, 1.0, 15 + P.SURFACE_H]))
     wc = parts["wall_crypt"]
     check("tomb niche is open from the room face",
           pocket_open(wc, [0, 7.0, 15], [0, -1, 0], 4.0))
