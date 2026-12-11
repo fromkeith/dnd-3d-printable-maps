@@ -205,9 +205,10 @@ DAIS_RECESS_R = 11.0      # central token recess
 DAIS_RECESS_D = 0.8
 
 # ---- modular raised platform (new base set) ------------------------------
-# The platform is a raised floor replacement: same 50.8 footprint and magnet z
-# as base_floor, but a 12.7 top (one 0.5 in rise). Multiple tiles make any size.
-PLATFORM_H = 12.7         # top height; matches the dais rise
+# The platform is a raised floor replacement: same 50.8 footprint and socket
+# z as base_floor, but its surface top stands PLATFORM_H above the FINISHED
+# FLOOR plane (TILE_TOTAL), not above the bed. Multiple tiles make any size.
+PLATFORM_H = 12.7         # rise above the finished floor (top at TILE_TOTAL + 12.7)
 PLATFORM_ROUND_R = GRID   # outer-corner fillet; keeps four straight magnet edges
 
 # ---- bridge kit (base set) ----------------------------------------------

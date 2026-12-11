@@ -201,7 +201,7 @@ FAMILIES = [
     },
     {
         "name": "stone",
-        "match": ["floor", "stone", "wall", "column", "dais", "stair",
+        "match": ["floor", "stone", "wall", "column", "dais", "platform", "stair",
                   "sarcophagus", "statue", "frieze", "fireplace", "rubble",
                   "pilaster", "jamb", "arch", "crypt", "niche", "window", "door"],
         "color": "#8A8780",

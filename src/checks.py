@@ -65,6 +65,18 @@ def top_z(mesh, x, y, z=20.0):
     return float(loc[:, 2].max()) if len(loc) else float("nan")
 
 
+def surface_height_ok(part, declared, ref_z):
+    """A surface's declared height, measured from an explicit REFERENCE PLANE.
+
+    Floor surfaces declare their plate thickness above the base top
+    (`ref_z = BASE_H`). Raised floors (platform, dais) declare the rise they
+    add to a walkable floor, so their reference is the FINISHED FLOOR plane
+    (`ref_z = TILE_TOTAL`). Making the datum explicit means neither family can
+    be measured from the wrong face: the gate reads the as-built top (R7.12).
+    """
+    return abs(part.bounds[1][2] - (ref_z + declared)) <= 0.05
+
+
 def _wall_groove_gates(name, m):
     """The slide-on joint every wall surface carries (template or styled).
 
@@ -145,8 +157,8 @@ def _check_bases(bases, parts=None):
         "base_fireplace": (P.TILE, 16.0, P.WALL_TOTAL),
         "base_dais": (P.TILE, P.TILE, P.DAIS_H),
         "base_stair": (P.TILE, P.TILE, P.BASE_H + P.STAIR_H),
-        "base_platform": (P.TILE, P.TILE, P.PLATFORM_H),
-        "base_platform_corner_round": (P.TILE, P.TILE, P.PLATFORM_H),
+        "base_platform": (P.TILE, P.TILE, P.BASE_H),
+        "base_platform_corner_round": (P.TILE, P.TILE, P.BASE_H),
         "base_bridge_mid_5": (P.BRIDGE_LEN,
                               P.BRIDGE_W5 + 2 * P.BRIDGE_CURB_W,
                               P.BASE_H + P.BRIDGE_CURB_H),
@@ -273,27 +285,36 @@ def _check_bases(bases, parts=None):
     check("base fireplace firebox is open",
           pocket_open(bases["base_fireplace"], [0, 9, 10], [0, -1, 0], 6.0))
 
-    # -- modular raised platform set -----------------------------------------
+    # -- modular raised platform set + dais: connector bases -----------------
+    # The platform and the dais are raised FLOOR replacements, so their bases
+    # carry the same four-edge flex sockets as base_floor (magnet z=3). The
+    # round-corner base is hollow (the surface skirt locates in its well) and
+    # its fillet removes two inch segments, so the derived socket set is 6.
+    for name, want in (("base_platform", 8), ("base_platform_corner_round", 6)):
+        m = bases[name]
+        got, area = _socket_stats(m)
+        check(f"{name} has {want} flex socket(s) on its straight edges",
+              got == want, f"{got} sockets")
+        check(f"{name} socket plan area matches the spec ({P.SOCKET_AREA:.2f} mm2)",
+              abs(area - P.SOCKET_AREA) <= 0.8, f"{area:.2f} mm2")
+        u = -P.TILE / 2 + P.SOCKET_PITCH / 2
+        y_mid = P.TILE / 2 - P.SOCKET_WALL - (P.SOCKET_DEPTH - P.SOCKET_ROUND) / 2
+        check(f"{name} socket is open at the top face (surface closes it)",
+              not solid_at(m, [u, y_mid, P.BASE_H - 0.15]))
     t = P.TILE
-    check("platform interior magnet is open",
-          pocket_open(bases["base_platform"],
-                      [t / 2 - 0.05, 0, P.MAG_Z], [-1, 0, 0], P.MAG_DEPTH - 0.4))
-    check("platform round corner has four magnets",
-          pocket_open(bases["base_platform_corner_round"],
-                      [-t / 2 + 0.05, 0, P.MAG_Z], [1, 0, 0], P.MAG_DEPTH - 0.4)
-          and pocket_open(bases["base_platform_corner_round"],
-                          [0, -t / 2 + 0.05, P.MAG_Z], [0, 1, 0],
-                          P.MAG_DEPTH - 0.4)
-          and pocket_open(bases["base_platform_corner_round"],
-                          [t / 2 - 0.05, 0, P.MAG_Z], [-1, 0, 0],
-                          P.MAG_DEPTH - 0.4)
-          and pocket_open(bases["base_platform_corner_round"],
-                          [0, t / 2 - 0.05, P.MAG_Z], [0, -1, 0],
-                          P.MAG_DEPTH - 0.4))
+    cr = bases["base_platform_corner_round"]
+    ins = t / 2 - 4.0
+    check("platform round corner has a socket on all four edges",
+          not solid_at(cr, [ins, -P.GRID / 2, P.MAG_Z])
+          and not solid_at(cr, [-ins, P.GRID / 2, P.MAG_Z])
+          and not solid_at(cr, [-P.GRID / 2, ins, P.MAG_Z])
+          and not solid_at(cr, [P.GRID / 2, -ins, P.MAG_Z]))
+    check("platform round corner drops the two sockets the fillet removes",
+          solid_at(cr, [t / 2 - 4.0, P.GRID / 2, P.MAG_Z]),
+          "no socket in the arc segment (+X,+12.7)")
     check("platform round corner outer corner is a fillet",
-          solid_at(bases["base_platform_corner_round"], [0, 0, P.MAG_Z])
-          and not solid_at(bases["base_platform_corner_round"],
-                           [t / 2 - 0.5, t / 2 - 0.5, P.MAG_Z]))
+          solid_at(cr, [20.0, -20.0, P.MAG_Z])
+          and not solid_at(cr, [t / 2 - 0.5, t / 2 - 0.5, P.MAG_Z]))
 
 
 def run_checks(parts, bases=None, wall_surfaces=()):
@@ -608,6 +629,43 @@ def run_checks(parts, bases=None, wall_surfaces=()):
           and pocket_open(c, [-19.0, 6.35, P.MAG_Z], [1, 0, 0], 50.0),
           f"{c.extents[:2]}")
 
+    # -- raised floors: platform + dais, measured from the finished floor -----
+    # A raised floor replaces a floor tile: its foot is on the connector base
+    # (it closes the sockets), but its DECLARED rise is what it adds to a
+    # walkable floor, so the height gate takes the floor plane as its datum.
+    raised = {"platform": P.PLATFORM_H,
+              "platform_corner_round": P.PLATFORM_H}
+    for name, rise in raised.items():
+        m = parts[name]
+        check(f"{name} is a raised-floor SURFACE (rim on the base top)",
+              solid_at(m, [P.TILE / 2 - 1.2, 0.0, P.BASE_H + 0.2])
+              and not solid_at(m, [P.TILE / 2 - 1.2, 0.0, P.BASE_H - 1.0]),
+              "rim face starts at BASE_H; only the skirt goes below")
+        check(f"{name} rises {rise:.1f} above the finished floor (R7.12)",
+              surface_height_ok(m, rise, P.TILE_TOTAL),
+              f"top {m.bounds[1][2]:.2f} = floor {P.TILE_TOTAL:.1f} "
+              f"+ {m.bounds[1][2] - P.TILE_TOTAL:.2f}")
+        check(f"{name} rim clears the tile face (two tiles butt, R2.1)",
+              (P.TILE - m.extents[0]) / 2 >= P.CLEAR_MIN - 1e-6
+              and (P.TILE - m.extents[1]) / 2 >= P.CLEAR_MIN - 1e-6,
+              f"{m.extents[0]:.2f} x {m.extents[1]:.2f}")
+        check(f"{name} skirt drops {P.FLOOR_SKIRT_H:.1f} mm into the base well",
+              abs(m.bounds[0][2] - (P.BASE_H - P.FLOOR_SKIRT_H)) <= 0.05,
+              f"z0 {m.bounds[0][2]:.2f}")
+        check(f"{name} never intrudes on the base socket band",
+              not any(solid_at(m, [x, y, P.BASE_H - 0.5]) for x, y in band_probes),
+              "surface is void over the 13.7 mm band")
+        if bases is not None:
+            key = ("base_platform_corner_round" if name.endswith("round")
+                   else "base_platform")
+            clash = geo.intersection([bases[key], m], engine="manifold")
+            check(f"{name} does not interpenetrate {key} (R2.2)",
+                  clash.volume <= 1e-3, f"{clash.volume:.3f} mm3")
+    pc = parts["platform_corner_round"]
+    top = P.TILE_TOTAL + P.PLATFORM_H - 0.5
+    check("platform_corner_round keeps the filleted corner on the surface",
+          solid_at(pc, [0, 0, top])
+          and not solid_at(pc, [P.TILE / 2 - 0.5, P.TILE / 2 - 0.5, top]))
     # -- dais ---------------------------------------------------------------
     d = parts["dais"]
     check("dais is 50.8 x 50.8 x 12.7",

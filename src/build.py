@@ -53,6 +53,8 @@ PARTS = {
     "door_single_leaf": geo.door_single_leaf,
     "column": geo.column,
     "dais": geo.dais,
+    "platform": geo.platform,
+    "platform_corner_round": geo.platform_corner_round,
     "stair": geo.stair,
     "stairs_spiral": geo.stairs_spiral,
     "sarcophagus": geo.sarcophagus,
@@ -225,7 +227,8 @@ def diorama(parts):
         "door_jamb", "door_leaf", "door_single_jamb", "door_single_leaf",
         "vault_frame", "vault_wheel",
         "stair", "stairs_spiral",
-        "column", "dais", "chest", "barrel", "brazier", "treasure", "cupboard",
+        "column", "dais", "platform", "platform_corner_round",
+        "chest", "barrel", "brazier", "treasure", "cupboard",
         "statue", "gold_pile", "sarcophagus", "table", "frieze",
     ]
     scene = {}
@@ -294,11 +297,12 @@ def walls_demo(parts, base_parts):
     return scene
 
 
-def platform_demo(base_parts):
-    """Three assembled raised platforms (no base floor around, so the set reads).
+def platform_demo(parts, base_parts):
+    """Three assembled raised platforms: base + surface, as they print.
 
     Top-left: 2x2 square-corner platform. Centre: 3x3 round-corner platform
     (rounded square). Bottom-right: 2x2 round-corner platform (a true circle).
+    The pair is rotated together so each round-corner tile's fillet points out.
     """
     T, g = P.TILE, P.TILE_GAP
     step = T + g
@@ -307,27 +311,28 @@ def platform_demo(base_parts):
     def cell(r, c):
         return ((c - (N - 1) / 2) * step, ((N - 1) / 2 - r) * step)
 
+    SQ = ("base_platform", "platform", 0)
     pieces = {}
     # 2x2 square platform at rows 0..1, cols 0..1: all square tiles
     for r in (0, 1):
         for c in (0, 1):
-            pieces[(r, c)] = ("base_platform", 0)
+            pieces[(r, c)] = SQ
     # 3x3 round platform at rows 2..4, cols 2..4: four round corners + square tiles
     pieces.update({
-        (2, 2): ("base_platform_corner_round", 90),
-        (2, 4): ("base_platform_corner_round", 0),
-        (4, 2): ("base_platform_corner_round", 180),
-        (4, 4): ("base_platform_corner_round", -90),
+        (2, 2): ("base_platform_corner_round", "platform_corner_round", 90),
+        (2, 4): ("base_platform_corner_round", "platform_corner_round", 0),
+        (4, 2): ("base_platform_corner_round", "platform_corner_round", 180),
+        (4, 4): ("base_platform_corner_round", "platform_corner_round", -90),
     })
     for r in (2, 3, 4):
         for c in (2, 3, 4):
-            pieces.setdefault((r, c), ("base_platform", 0))
+            pieces.setdefault((r, c), SQ)
     # 2x2 round platform at rows 5..6, cols 5..6: four round corners
     pieces.update({
-        (5, 5): ("base_platform_corner_round", 90),
-        (5, 6): ("base_platform_corner_round", 0),
-        (6, 5): ("base_platform_corner_round", 180),
-        (6, 6): ("base_platform_corner_round", -90),
+        (5, 5): ("base_platform_corner_round", "platform_corner_round", 90),
+        (5, 6): ("base_platform_corner_round", "platform_corner_round", 0),
+        (6, 5): ("base_platform_corner_round", "platform_corner_round", 180),
+        (6, 6): ("base_platform_corner_round", "platform_corner_round", -90),
     })
 
     scene = {}
@@ -336,12 +341,16 @@ def platform_demo(base_parts):
             if (r, c) not in pieces:
                 continue
             x, y = cell(r, c)
-            name, rot = pieces[(r, c)]
-            m = base_parts[name].copy()
+            base, surf, rot = pieces[(r, c)]
+            b = base_parts[base].copy()
+            s = parts[surf].copy()
             if rot:
-                m.apply_transform(trimesh.transformations.rotation_matrix(
-                    np.radians(rot), [0, 0, 1]))
-            scene[f"{name}_{r}_{c}"] = geo.stamp_center(m, x, y, 0.0)
+                R = trimesh.transformations.rotation_matrix(
+                    np.radians(rot), [0, 0, 1])
+                b.apply_transform(R)
+                s.apply_transform(R)
+            scene[f"{base}_{r}_{c}"] = geo.stamp_center(b, x, y, 0.0)
+            scene[f"{surf}_{r}_{c}"] = geo.stamp_pose_center(s, x, y, 0.0)
     return scene
 
 
@@ -633,7 +642,7 @@ def main():
     export_glb(bases_catalog(base_parts), "bases.glb")
     export_glb(floors_demo(parts, base_parts), "floors.glb")
     export_glb(walls_demo(parts, base_parts), "walls.glb")
-    export_glb(platform_demo(base_parts), "platform.glb")
+    export_glb(platform_demo(parts, base_parts), "platform.glb")
     export_glb(bridge_demo(base_parts), "bridge.glb")
     export_glb(vault_bay(parts, base_parts), "assembly.glb")
     export_glb(crypt(parts, base_parts), "crypt.glb")

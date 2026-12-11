@@ -250,6 +250,46 @@ def flex_sockets(size, edges=("+x", "-x", "+y", "-y"), height=P.BASE_H):
     return cuts
 
 
+def socket_at(size, edge, u):
+    """One flex socket (pocket + push-out window) at segment centre `u`.
+
+    Same cutters as `flex_sockets`; called directly for a footprint whose edge
+    is only partly straight, so the segment set is derived from the outline.
+    """
+    body = trimesh.creation.extrude_polygon(
+        socket_outline(edge, u, size), P.BASE_H)
+    if body.volume < 0:                       # winding depends on the edge
+        body.invert()
+    body.apply_translation([0, 0, P.SOCKET_FLOOR])
+    win = trimesh.creation.extrude_polygon(
+        window_outline(edge, u, size), 2.0)
+    if win.volume < 0:
+        win.invert()
+    win.apply_translation([0, 0, -0.5])       # through the 1 mm socket floor
+    return [body, win]
+
+
+def socket_inside(shape, edge, u, size, margin=0.05):
+    """True if the socket at `u` on `edge` lies wholly inside the tile outline."""
+    return shape.buffer(-margin).contains(socket_outline(edge, u, size))
+
+
+def round_corner_shape(size=P.TILE, r=P.PLATFORM_ROUND_R):
+    """Plan outline of a square tile with its +X/+Y outer corner filleted.
+
+    The fillet is a quarter arc tangent to both outer sides, so the two sides
+    stay straight where the sockets are: a raised platform corner reads as a
+    circle at 2x2 and as a rounded square at 3x3 (docs/BASES.md).
+    """
+    from shapely.geometry import Point, box as shp_box
+    t = size
+    square = shp_box(-t / 2, -t / 2, t / 2, t / 2)
+    corner = shp_box(t / 2 - r, t / 2 - r, t / 2, t / 2)
+    fillet = corner.difference(
+        Point(t / 2 - r, t / 2 - r).buffer(r, resolution=64))
+    return square.difference(fillet)
+
+
 def base_frame(size, edges=("+x", "-x", "+y", "-y"), hollow=True):
     """The 6 mm connector base: a slab carrying flex sockets on every edge.
 
@@ -885,6 +925,32 @@ def stair():
         boxes.append(box(x0, P.TILE / 2, -P.TILE / 2, P.TILE / 2,
                          0, P.BASE_H + (i + 1) * rise))
     return union(boxes, engine="manifold")
+
+
+# ------------------------------------------------------------ raised floors
+def platform():
+    """Plain raised-floor SURFACE on base_platform.
+
+    It is a floor tile lifted one half-inch: the foot is on the base top (it
+    closes the flex sockets, R1.12), the 5 mm band BASE_H..TILE_TOTAL is the
+    floor-level foot, and the raised field runs TILE_TOTAL..TILE_TOTAL +
+    PLATFORM_H so the top is 12.7 above a neighbouring finished floor.
+    """
+    return surface_body(P.TILE, P.TILE, P.SURFACE_H + P.PLATFORM_H)
+
+
+def platform_corner_round():
+    """Raised-floor SURFACE with the filleted outer corner (round-corner tile).
+
+    The plan outline is the base outline inset by LOCATE_CLEAR on all sides, so
+    two platform tiles keep the same seam clearance as floor tiles.
+    """
+    t = P.TILE
+    shape = round_corner_shape(t).buffer(-P.LOCATE_CLEAR, resolution=64)
+    body = trimesh.creation.extrude_polygon(
+        shape, height=P.SURFACE_H + P.PLATFORM_H)
+    body.apply_translation([0, 0, P.BASE_H])
+    return union([body, surface_skirt(t, t)], engine="manifold")
 
 
 # --------------------------------------------------------------------- dais

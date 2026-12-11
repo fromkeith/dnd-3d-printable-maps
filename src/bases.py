@@ -14,7 +14,7 @@ so connectors and spec dimensions match exactly.
 """
 import numpy as np
 import trimesh
-from shapely.geometry import Point, Polygon, box as shp_box
+from shapely.geometry import Polygon
 from trimesh.boolean import union, difference
 
 import params as P
@@ -206,33 +206,51 @@ def dais_base():
 
 # --------------------------------------------------- modular raised platform
 def _platform_tile(edges):
-    """Plain 50.8 square platform tile; magnets only on the named edges."""
+    """Plain 50.8 square 6 mm connector base; sockets on the named edges."""
     t = P.TILE
-    body = geo.box(-t / 2, t / 2, -t / 2, t / 2, 0, P.PLATFORM_H)
-    return _clean(body, geo.magnet_cutters(t, t, edges=edges))
+    return geo.base_frame((t, t), edges)
+
+
+def _sockets_for(shape, size, edges=("+x", "-x", "+y", "-y")):
+    """One flex socket per inch segment that is still straight on `shape`."""
+    cuts = []
+    for edge in edges:
+        along_x = edge in ("+y", "-y")
+        span = size[0] if along_x else size[1]
+        n = int(round(span / P.SOCKET_PITCH))
+        for k in range(n):
+            u = -span / 2 + P.SOCKET_PITCH * (k + 0.5)
+            if geo.socket_inside(shape, edge, u, size):
+                cuts += geo.socket_at(size, edge, u)
+    return cuts
 
 
 def platform_base():
-    """Interior raised-platform floor: four edge magnets, plain 12.7 top."""
+    """Connector base for the raised platform: four edges, eight flex sockets.
+
+    Deliberately the same connector as base_floor (the platform is a raised
+    floor replacement, so it must mate at z=3); the raised body is the
+    `platform` surface that sits on this base.
+    """
     return _platform_tile(("+x", "-x", "+y", "-y"))
 
 
 def platform_corner_round_base():
-    """Round perimeter corner: square with a filleted +X/+Y outer corner.
+    """Round-corner connector base: filleted outer corner, sockets derived.
 
-    The fillet keeps the two outer sides straight so this tile retains the same
-    four edge magnets as every other platform tile. Four of these at 2x2 make a
-    rounded square (a squircle); at 3x3+ the straight edge tiles keep the same
-    corner radius. That is the intended 'idea of a circle', not a perfect circle.
+    The R=25.4 fillet consumes the two inch segments nearest the corner, so the
+    sockets are placed only on segments that are still straight (6 of 8): the
+    tile keeps a real flex socket on all four edges without cutting into the
+    arc (docs/BASES.md). The base is hollow to the measured 13.7 band so the
+    surface skirt locates in the well.
     """
     t, r = P.TILE, P.PLATFORM_ROUND_R
-    square = shp_box(-t / 2, -t / 2, t / 2, t / 2)
-    corner = shp_box(t / 2 - r, t / 2 - r, t / 2, t / 2)
-    fillet = corner.difference(
-        Point(t / 2 - r, t / 2 - r).buffer(r, resolution=64))
-    shape = square.difference(fillet)
-    body = trimesh.creation.extrude_polygon(shape, height=P.PLATFORM_H)
-    return _clean(body, geo.magnet_cutters(t, t))
+    shape = geo.round_corner_shape(t, r)
+    body = trimesh.creation.extrude_polygon(shape, height=P.BASE_H)
+    cuts = _sockets_for(shape, (t, t))
+    hx, hy = t / 2 - P.BASE_BAND, t / 2 - P.BASE_BAND
+    cuts.append(geo.box(-hx, hx, -hy, hy, -0.5, P.BASE_H + 0.5))
+    return _clean(body, cuts)
 
 
 def stair_base():

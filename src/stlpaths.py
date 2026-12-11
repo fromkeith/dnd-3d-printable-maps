@@ -26,6 +26,7 @@ SUBSYSTEMS = [
     ("log", "nature"),
     ("tree", "nature"),
     ("floor", "floor"),
+    ("platform", "floor"),        # raised-floor surfaces live with the floors
     ("wall", "wall"),
     ("door", "door"),
     ("vault", "vault"),
