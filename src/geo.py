@@ -1132,9 +1132,9 @@ def wall_steel():
 
 
 def wall_art():
-    """Carved wall panel with a raised frame and crossed-axe motif."""
+    """Carved wall panel SURFACE with a raised frame and crossed-axe motif."""
     body = wall_body()
-    cuts = magnet_cutters(P.TILE, P.WALL_T)
+    cuts = []
     _ashlar_cuts(cuts, P.TILE, P.WALL_TOTAL)
     cuts.append(box(-17, 17, P.WALL_T / 2 - 1.0, P.WALL_T / 2 + 1, 11, 24))
     body = difference([body, union(cuts, engine="manifold")], engine="manifold")
@@ -1152,7 +1152,8 @@ def wall_art():
     boss.apply_transform(trimesh.transformations.rotation_matrix(np.pi / 4, [0, 1, 0]))
     boss.apply_translation([0, 0, 17.5])
     adds.append(boss)
-    return union([body] + adds, engine="manifold")
+    body = union([body] + adds, engine="manifold")
+    return as_wall_surface(body, P.TILE)
 
 
 def wall_window():
