@@ -667,11 +667,11 @@ def wall_long():
 
 
 def wall_tiny():
-    """1 in base with a 0.5 in wall on one half.
+    """1 in SURFACE with a 0.5 in wall on one half (base_swall_1x1 underneath).
 
-    The long-side magnet sits at the piece centre (x=0) in the solid base, so it
-    bonds to the 2x2 floor tile's edge magnet; only one half carries wall content
-    (the other half is an open base apron). The end magnets join adjacent walls.
+    The surface covers the whole 1 in base top, so it caps the base's flex
+    socket: only one half carries wall content (the other half is a plain apron
+    that finishes flush with a floor tile). The connector lives in the base.
     """
     L = P.GRID
     h = P.WALL_TOTAL
@@ -681,11 +681,12 @@ def wall_tiny():
     cap = frustum(L / 2, P.WALL_T, h - P.WALL_CAP,
                   L / 2 - 2 * P.WALL_CAP, P.WALL_T - 2 * P.WALL_CAP, h, cx=-L / 4)
     body = union([base, upright, cap], engine="manifold")
-    cuts = magnet_cutters(L, P.WALL_T)          # ends + side magnet at x=0
+    cuts = []
     zlo, zhi = P.BASE_H + 1.0, h - P.WALL_CAP - 0.5
     _face_cuts(cuts, "y", P.WALL_T / 2, +1, -L / 2, 0, zlo, zhi)
     _face_cuts(cuts, "y", -P.WALL_T / 2, -1, -L / 2, 0, zlo, zhi)
-    return difference([body, union(cuts, engine="manifold")], engine="manifold")
+    body = difference([body, union(cuts, engine="manifold")], engine="manifold")
+    return as_wall_surface(body, L)
 
 
 def wall_corner():

@@ -331,12 +331,13 @@ def platform_demo(base_parts):
 
 
 def tiny_demo(parts, base_parts):
-    """One floor tile + the 1in tiny wall, to check the centre floor magnet."""
+    """One floor tile + the 1in tiny wall on its base, to check the floor seam."""
     g = P.TILE_GAP
     T = P.TILE
     scene = {}
     place_floor(scene, "floor_plain", parts, base_parts, "floor_plain", 0, 0)
-    scene["wall_tiny"] = geo.stamp(parts["wall_tiny"], T / 2 - P.GRID / 2, T + g)
+    place_wall(scene, "wall_tiny", parts, base_parts, "wall_tiny",
+               T / 2 - P.GRID / 2, T + g)
     return scene
 
 
