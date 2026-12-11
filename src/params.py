@@ -83,6 +83,9 @@ FLOOR_MOSAIC_H = SURFACE_H       # medallion is recessed 0.8 into the same walka
 FLOOR_GRATE_H = 4.0              # sunken drain: the grate top sits 1.0 below a walkable floor
 FLOOR_GRATE_PIT_D = 2.5          # drain pit depth below the grate top face (>= 0.6 stays solid)
 FLOOR_GRATE_BAR_H = 1.2          # bar height above the pit floor (bar top 1.3 below the rim)
+FLOOR_ROCK_H = 5.0               # hewn rock reaches the walkable plane (plate + plate relief)
+FLOOR_ROCK_PLATE_H = 2.0         # solid plate under the rock plates (they embed 0.5, R7.13)
+FLOOR_ROCK_LOW_H = 3.2           # lowest rock plate top: relief varies 1.2..3.0 above the plate
 
 # ---- separate wall: its own base + a slide-on dovetail (OURS) -------------
 # A wall cannot carry a socket (a socket must open upward and the wall stands

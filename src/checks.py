@@ -348,6 +348,7 @@ def run_checks(parts, bases=None):
         "floor_large": P.FLOOR_LARGE_H,
         "floor_mosaic": P.FLOOR_MOSAIC_H,
         "floor_grate": P.FLOOR_GRATE_H,
+        "floor_rock": P.FLOOR_ROCK_H,
     }
     well = P.TILE - 2 * P.BASE_BAND
     band_probes = ((20.0, 0.0), (-20.0, 0.0), (0.0, 20.0), (0.0, -20.0))
@@ -560,7 +561,7 @@ def run_checks(parts, bases=None):
     check("mossy wall has a broken top",
           parts["wall_mossy"].extents[2] < P.WALL_TOTAL - 0.5,
           f"{parts['wall_mossy'].extents[2]:.1f}")
-    for name in ("floor_rock", "floor_carpet"):
+    for name in ("floor_carpet",):
         m = parts[name]
         check(f"{name} is 2x2",
               np.allclose(m.extents[:2], [P.TILE, P.TILE], atol=0.02), f"{m.extents[:2]}")
@@ -676,7 +677,7 @@ def run_checks(parts, bases=None):
     check("spec constants: 25.4 grid / 50.8 tile / 6 base / 12.7 wall",
           abs(P.GRID - 25.4) < 1e-6 and abs(P.TILE - 50.8) < 1e-6
           and abs(P.BASE_H - 6.0) < 1e-6 and abs(P.WALL_T - 12.7) < 1e-6)
-    FLOOR_NAMES = ("floor_rock", "floor_carpet", "floor_dirt",
+    FLOOR_NAMES = ("floor_carpet", "floor_dirt",
                    "floor_moss", "floor_maple", "floor_gravel")
     for name in FLOOR_NAMES:
         lo, hi = bed_box(parts[name])

@@ -1163,10 +1163,15 @@ def _scaled_loop(poly, factor):
 
 
 def floor_rock():
-    """Cracked natural rock floor: convex Voronoi plates at varied heights."""
-    body = box(-P.TILE / 2, P.TILE / 2, -P.TILE / 2, P.TILE / 2, 0, P.BASE_H)
-    cuts = magnet_cutters(P.TILE, P.TILE)
-    body = difference([body, union(cuts, engine="manifold")], engine="manifold")
+    """Cracked natural rock floor: convex Voronoi plates at varied heights.
+
+    A two-part SURFACE on `base_floor`: a solid plate carries the rock plates,
+    and the tallest plate lands exactly on FLOOR_ROCK_H so the floor reads level
+    with the dressed tiles.
+    """
+    h = P.FLOOR_ROCK_H
+    plate_h = P.FLOOR_ROCK_PLATE_H
+    body = surface_body(P.TILE, P.TILE, plate_h)
     rng = np.random.default_rng(7)
     inset = P.TILE / 2 - 0.8
     far = 4 * inset
@@ -1174,7 +1179,7 @@ def floor_rock():
     vor = Voronoi(np.vstack([pts, [[-far, -far], [far, -far],
                                    [-far, far], [far, far]]]))
     tile = Polygon([(-inset, -inset), (inset, -inset), (inset, inset), (-inset, inset)])
-    plates = []
+    cells, heights = [], []
     for reg in vor.regions:
         if not reg or -1 in reg:
             continue
@@ -1190,13 +1195,19 @@ def floor_rock():
             continue
         if cell.geom_type == "MultiPolygon":
             cell = max(cell.geoms, key=lambda g: g.area)
-        h = 1.3 + 1.8 * rng.random()
-        bottom = [(x, y, P.BASE_H - 0.5) for (x, y) in list(cell.exterior.coords)[:-1]]
-        top = [(x, y, P.BASE_H + h) for (x, y) in _scaled_loop(cell, 0.88)]
+        cells.append(cell)
+        heights.append(P.FLOOR_ROCK_LOW_H
+                       + (h - P.FLOOR_ROCK_LOW_H) * rng.random())
+    # normalise so the tallest plate is exactly the declared surface height
+    scale = h / max(heights)
+    plates = []
+    for cell, top_h in zip(cells, heights):
+        top_h *= scale
+        bottom = [(x, y, P.BASE_H + plate_h - 0.5)
+                  for (x, y) in list(cell.exterior.coords)[:-1]]
+        top = [(x, y, P.BASE_H + top_h) for (x, y) in _scaled_loop(cell, 0.88)]
         plates.append(trimesh.convex.convex_hull(np.array(bottom + top)))
-    return intersection([union([body] + plates, engine="manifold"),
-                         box(-P.TILE / 2, P.TILE / 2, -P.TILE / 2, P.TILE / 2, 0, 20)],
-                        engine="manifold")
+    return union([body] + plates, engine="manifold")
 
 
 def floor_carpet():
