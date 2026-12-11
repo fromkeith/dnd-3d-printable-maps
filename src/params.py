@@ -66,7 +66,7 @@ MAGNET_H = 2.0
 # SURFACE_H is the rim height: it sets how proud a finished floor is, and it
 # has to carry the decoration. Styled surfaces cut 0.8 mm mortar grooves, so
 # 1.0 mm would leave 0.2 mm under them (R1.1 needs 0.6). 2.0 mm leaves 1.2 mm.
-SURFACE_H = 2.0                            # rim / surface plate thickness
+SURFACE_H = 5.0                            # rim / surface plate thickness
 FLOOR_SKIRT_H = 2.0                        # how far the top drops into the well
 LOCATE_CLEAR = 0.15                        # skirt-to-well clearance per side
 TILE_TOTAL = BASE_H + SURFACE_H            # assembled floor height (8.0 mm)
@@ -80,10 +80,10 @@ TILE_TOTAL = BASE_H + SURFACE_H            # assembled floor height (8.0 mm)
 # end, cannot lift (undercut) or shift laterally, and an end stop blocks it
 # sliding back out. No glue required.
 WALL_BASE_D = WALL_T      # 12.7: half-inch wall base (the OpenForge SW depth)
-DT_MOUTH = 4.0            # groove width at the mouth
-DT_BOTTOM = 5.2           # groove width at the bottom (undercut, 15 deg flank)
-DT_DEPTH = 2.2            # groove depth
-DT_CY = 3.5               # groove centre, from the base centre toward the wall
+DT_MOUTH = 3.0            # groove/rib width at the mouth
+DT_BOTTOM = 4.0           # width at the undercut end (15 deg flank)
+DT_DEPTH = 1.8            # groove depth / rib height
+DT_CY = 3.3               # centre, from the base centre toward the wall
 DT_CLEAR = 0.15           # sliding clearance per side (R2.9 floor is 0.1)
 DT_STOP = 1.2             # end stop so the wall cannot slide out
 DT_TENON_H = DT_DEPTH - 0.2   # tenon never bottoms out in the groove
