@@ -347,6 +347,7 @@ def run_checks(parts, bases=None):
         "floor_cracked": P.FLOOR_CRACKED_H,
         "floor_large": P.FLOOR_LARGE_H,
         "floor_mosaic": P.FLOOR_MOSAIC_H,
+        "floor_grate": P.FLOOR_GRATE_H,
     }
     well = P.TILE - 2 * P.BASE_BAND
     band_probes = ((20.0, 0.0), (-20.0, 0.0), (0.0, 20.0), (0.0, -20.0))
@@ -529,8 +530,12 @@ def run_checks(parts, bases=None):
           abs((mtop - top_z(fm, 0.0, 13.0)) - 0.8) <= 0.1,
           f"{mtop - top_z(fm, 0.0, 13.0):.2f} mm recess")
     fg = parts["floor_grate"]
-    check("grate has a bar", solid_at(fg, [0, 0, 4.2]))
-    check("grate is open between bars", not solid_at(fg, [2.25, 2.25, 5.0]))
+    pit = (P.BASE_H + P.FLOOR_GRATE_H) - P.FLOOR_GRATE_PIT_D
+    check("grate has a bar", solid_at(fg, [0, 0, pit + P.FLOOR_GRATE_BAR_H - 0.2]))
+    check("grate is open between bars",
+          not solid_at(fg, [2.25, 2.25, pit + P.FLOOR_GRATE_BAR_H - 0.2]))
+    check("grate keeps a solid plate under the pit (R1.1)",
+          pit - P.BASE_H >= 0.6, f"{pit - P.BASE_H:.2f} mm under the pit")
     wa = parts["wall_arch"]
     check("arch passage pierces the wall",
           pocket_open(wa, [0, -P.WALL_T, 8], [0, 1, 0], 2 * P.WALL_T))
@@ -671,8 +676,7 @@ def run_checks(parts, bases=None):
     check("spec constants: 25.4 grid / 50.8 tile / 6 base / 12.7 wall",
           abs(P.GRID - 25.4) < 1e-6 and abs(P.TILE - 50.8) < 1e-6
           and abs(P.BASE_H - 6.0) < 1e-6 and abs(P.WALL_T - 12.7) < 1e-6)
-    FLOOR_NAMES = ("floor_grate",
-                   "floor_rock", "floor_carpet", "floor_dirt",
+    FLOOR_NAMES = ("floor_rock", "floor_carpet", "floor_dirt",
                    "floor_moss", "floor_maple", "floor_gravel")
     for name in FLOOR_NAMES:
         lo, hi = bed_box(parts[name])

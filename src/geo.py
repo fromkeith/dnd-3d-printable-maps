@@ -1292,14 +1292,25 @@ def floor_mosaic():
 
 
 def floor_grate():
-    """Dwarven drain grate: sunken pit with a raised bar grid."""
-    body = box(-P.TILE / 2, P.TILE / 2, -P.TILE / 2, P.TILE / 2, 0, P.BASE_H)
-    cuts = magnet_cutters(P.TILE, P.TILE)
-    _floor_flagstones(cuts)
-    cuts.append(box(-13, 13, -13, 13, 3.5, P.BASE_H + 1))
+    """Dwarven drain grate: sunken pit with a raised bar grid.
+
+    A two-part SURFACE on `base_floor`. The grate top is deliberately 1 mm
+    lower than a walkable floor (FLOOR_GRATE_H), and the pit floor stays above
+    the base top so the surface is still a solid, printable plate.
+    """
+    h = P.FLOOR_GRATE_H
+    body = surface_body(P.TILE, P.TILE, h)
+    zt = P.BASE_H + h
+    pit = zt - P.FLOOR_GRATE_PIT_D
+    cuts = []
+    _floor_flagstones(cuts, zt)
+    cuts.append(box(-13, 13, -13, 13, pit, zt + 1))
     body = difference([body, union(cuts, engine="manifold")], engine="manifold")
-    bars = [box(-13, 13, y - 0.7, y + 0.7, 3.5, 4.7) for y in (-9, -4.5, 0, 4.5, 9)]
-    bars += [box(x - 0.7, x + 0.7, -13, 13, 3.5, 4.7) for x in (-9, 0, 9)]
+    # bars embed 0.3 into the pit floor so they print as one body (R7.13)
+    b0 = pit - 0.3
+    b1 = pit + P.FLOOR_GRATE_BAR_H
+    bars = [box(-13, 13, y - 0.7, y + 0.7, b0, b1) for y in (-9, -4.5, 0, 4.5, 9)]
+    bars += [box(x - 0.7, x + 0.7, -13, 13, b0, b1) for x in (-9, 0, 9)]
     return union([body] + bars, engine="manifold")
 
 

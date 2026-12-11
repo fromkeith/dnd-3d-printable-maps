@@ -80,6 +80,9 @@ FLOOR_PLAIN_H = SURFACE_H        # walkable reference: butts level with template
 FLOOR_CRACKED_H = SURFACE_H      # same plate as plain so a cracked tile butts level with it
 FLOOR_LARGE_H = SURFACE_H        # large slabs are the same walkable plane as plain
 FLOOR_MOSAIC_H = SURFACE_H       # medallion is recessed 0.8 into the same walkable plate
+FLOOR_GRATE_H = 4.0              # sunken drain: the grate top sits 1.0 below a walkable floor
+FLOOR_GRATE_PIT_D = 2.5          # drain pit depth below the grate top face (>= 0.6 stays solid)
+FLOOR_GRATE_BAR_H = 1.2          # bar height above the pit floor (bar top 1.3 below the rim)
 
 # ---- separate wall: its own base + a slide-on dovetail (OURS) -------------
 # A wall cannot carry a socket (a socket must open upward and the wall stands
