@@ -110,7 +110,7 @@ def separate_wall(length=P.TILE, height=P.WALL_SURFACE_H):
     groove = _prism_x(
         _trapezoid(P.DT_BOTTOM + 2 * P.DT_CLEAR, P.DT_MOUTH + 2 * P.DT_CLEAR,
                    P.DT_DEPTH + 0.2, P.DT_CY, P.BASE_H + P.DT_DEPTH + 0.2),
-        -length / 2 + P.DT_STOP + 0.2, length / 2 - 0.6)
+        -length / 2 + P.DT_STOP + 0.2, length / 2 + 0.5)   # OPEN at +X so it can slide on
     return _clean(body, [groove])
 def wall_base(length=P.TILE, height=P.WALL_TOTAL):
     body = geo.wall_body(length, height)

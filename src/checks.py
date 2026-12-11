@@ -191,6 +191,13 @@ def _check_bases(bases, parts=None):
               and solid_at(m, [0.0, P.DT_CY, P.BASE_H + P.DT_DEPTH + 1.0])
               and abs(m.bounds[0][2] - P.BASE_H) <= 0.05,
               f"foot {m.bounds[0][2]:.2f}, groove under the rib")
+        # a slide-on groove MUST run out through one end, or the wall can't go on
+        half = m.extents[0] / 2
+        gz = P.BASE_H + P.DT_DEPTH * 0.5
+        check(f"{name} groove is open at one end so the wall can slide on",
+              not solid_at(m, [half - 0.05, P.DT_CY, gz])
+              and solid_at(m, [-half + 0.1, P.DT_CY, gz]),
+              "open at +X, closed at the stop end")
     check("wall tenon has sliding clearance per side (R2.9 >= 0.1)",
           P.DT_CLEAR >= P.CLEAR_MIN and P.DT_MOUTH - P.DT_BOTTOM < 0,
           f"clear {P.DT_CLEAR} mm/side, undercut {P.DT_BOTTOM - P.DT_MOUTH:.1f} mm")
