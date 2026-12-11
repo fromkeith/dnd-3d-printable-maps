@@ -1404,9 +1404,9 @@ def wall_arch():
 
 
 def wall_pilaster():
-    """2in wall with an engaged, fluted half-column and moulded base/capital."""
+    """2in wall SURFACE with an engaged, fluted half-column and moulded base/capital."""
     body = wall_body()
-    cuts = magnet_cutters(P.TILE, P.WALL_T)
+    cuts = []
     _ashlar_cuts(cuts, P.TILE, P.WALL_TOTAL)
     _wall_trim(cuts)
     body = difference([body, union(cuts, engine="manifold")], engine="manifold")
@@ -1422,7 +1422,8 @@ def wall_pilaster():
         c = cyl(0.7, P.BASE_H + 2, 24,
                 center=(r * 0.98 * np.cos(a), y0 + r * 0.98 * np.sin(a)), sections=12)
         flutes.append(c)
-    return difference([body, union(flutes, engine="manifold")], engine="manifold")
+    body = difference([body, union(flutes, engine="manifold")], engine="manifold")
+    return as_wall_surface(body, P.TILE)
 
 
 def annular_sector(r_in, r_out, a0, a1, n=18):
