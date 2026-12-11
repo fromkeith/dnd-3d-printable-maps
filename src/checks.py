@@ -623,7 +623,7 @@ def run_checks(parts, bases=None, wall_surfaces=()):
           pocket_open(parts["wall_window"], [0, -P.WALL_T, 14 + P.SURFACE_H],
                       [0, 1, 0], 2 * P.WALL_T))
     check("mossy wall has a broken top",
-          parts["wall_mossy"].extents[2] < P.WALL_TOTAL - 0.5,
+          parts["wall_mossy"].extents[2] < P.WALL_SURFACE_H - 0.5,
           f"{parts['wall_mossy'].extents[2]:.1f}")
     check("table fits inside a tile",
           max(parts["table"].extents[:2]) <= P.TILE + 0.01)

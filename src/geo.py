@@ -1172,9 +1172,9 @@ def wall_window():
 
 
 def wall_mossy():
-    """Weathered outside wall: broken top edge, moss and creeping vines."""
+    """Weathered outside wall SURFACE: broken top edge, moss and creeping vines."""
     body = wall_body()
-    cuts = magnet_cutters(P.TILE, P.WALL_T)
+    cuts = []
     _ashlar_cuts(cuts, P.TILE, P.WALL_TOTAL)
     cuts.append(box(-P.TILE, P.TILE, -P.WALL_T, P.WALL_T, 30.8, 35))  # weathered top
     for x, w in ((-22, 12), (-4, 14), (18, 12)):
@@ -1193,7 +1193,8 @@ def wall_mossy():
         adds.append(s)
     for x, z0, z1 in ((-18, 18, 27), (-2, 22, 29), (14, 16, 26)):
         adds.append(box(x - 0.5, x + 0.5, yf - 0.4, yf + 0.4, z0, z1))
-    return union([body] + adds, engine="manifold")
+    body = union([body] + adds, engine="manifold")
+    return as_wall_surface(body, P.TILE)
 
 
 def floor_large():
