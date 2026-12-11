@@ -61,9 +61,17 @@ part and must be paired with a base.
 ## What is ours, not theirs
 
 The surface thickness is **not** measurable from the files we have (only bases
-ship in this set). The project uses `SURFACE_H = 2.0`, chosen so a 0.8 mm mortar
-groove still leaves 1.2 mm of material (R1.1). If someone measures a reference
-floor part, change that one number and nothing else.
+ship in this set), and it is **not a fixed spec**. `SURFACE_H = 5.0` is the
+project default: thick enough that a 0.8 mm mortar groove leaves 4.2 mm under it
+(R1.1), which is what the styled floors need. For the record:
+
+- **height is a range, not a requirement.** Each surface declares its own height
+  as a named param (`FLOOR_GRATE_H = 4.0` for a sunken drain, `FLOOR_CARPET_H =
+  3.7` for a rug, `FLOOR_PLAIN_H = 5.0` for the walkable reference).
+- raised floors (dais, platform) go **above** the default; sunken floors go
+  below it, and may sit down inside the base's well.
+- the gate checks each surface against **its own declared height**, not against
+  a single number. Wall tops follow the tallest floor in the set.
 
 ## Naming: `base_*` vs `template_*`
 
@@ -78,6 +86,23 @@ The two halves of a tile are named so the viewer tells you which is which:
 set lives in `web/openforge.glb`). `web/templates.glb` is the plain tops.
 Styled variants (brick, wood, dwarven, nature) are made by **decorating a
 template**, never by adding a connector to a top.
+
+### How a floor top is retained (decided)
+
+Measured split of the imported bases: `1x1`, `1x2`, `2x1`, `3x1`, `4x1`,
+`1x3`, `1x4` are **solid**; `2x2` and larger are **hollow** with a 13.7 mm
+band around a square well (2x2 → 23.4, 4x4 → 74.2, 6x6 → 124.8).
+
+- **2x2 and larger:** the top drops **into the well** — four-sided location, no
+  sliding, no rocking. It carries a 2 mm skirt into the well and a rim that rests
+  on the 13.7 mm frame; the rim is 0.15 mm/side inside the base footprint so two
+  tiles never fight at the seam while the glue sets.
+- **1-wide pieces (solid, no well): flat top, glued.** Glue is enough at that
+  size; no recess is worth cutting.
+
+Assembled heights, as built: base 6.0 + surface (5.0 default) = **11.0**, wall
+tops **36.4**. A reference OpenForge floor tile assembles nearer 7-8 mm, so this
+set sits taller on purpose — the extra depth is where the relief lives.
 
 ## Compatibility checklist
 
