@@ -127,6 +127,7 @@ FLOOR_BASE = "base_floor"
 STYLED_FLOORS = (
     "floor_plain",
     "floor_cracked",
+    "floor_large",
 )
 assert all(n in PARTS for n in STYLED_FLOORS)
 

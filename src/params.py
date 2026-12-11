@@ -78,6 +78,7 @@ TILE_TOTAL = BASE_H + SURFACE_H            # assembled floor height (11.0 mm)
 # declared here and gated against the as-built mesh (checks.py, R7.12).
 FLOOR_PLAIN_H = SURFACE_H        # walkable reference: butts level with template_floor_2x2
 FLOOR_CRACKED_H = SURFACE_H      # same plate as plain so a cracked tile butts level with it
+FLOOR_LARGE_H = SURFACE_H        # large slabs are the same walkable plane as plain
 
 # ---- separate wall: its own base + a slide-on dovetail (OURS) -------------
 # A wall cannot carry a socket (a socket must open upward and the wall stands

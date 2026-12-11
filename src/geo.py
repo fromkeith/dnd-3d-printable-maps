@@ -1133,10 +1133,14 @@ def wall_mossy():
 
 
 def floor_large():
-    """2x2 floor of large slabs (a cross joint + border) instead of brick."""
-    body = box(-P.TILE / 2, P.TILE / 2, -P.TILE / 2, P.TILE / 2, 0, P.BASE_H)
-    cuts = magnet_cutters(P.TILE, P.TILE)
-    zt = P.BASE_H
+    """2x2 floor of large slabs (a cross joint + border) instead of brick.
+
+    A two-part SURFACE: it sits on `base_floor`; the connector lives there.
+    """
+    h = P.FLOOR_LARGE_H
+    body = surface_body(P.TILE, P.TILE, h)
+    cuts = []
+    zt = P.BASE_H + h
     W, BW, D, BD = P.MORTAR_W, P.MORTAR_BEVEL_W, P.MORTAR_D, P.MORTAR_BEVEL_D
 
     def gx(y):
