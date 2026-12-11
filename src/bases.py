@@ -79,34 +79,39 @@ def _trapezoid(top, bot, depth, cy, z_top):
 
 
 def separate_wall_base(length=P.TILE):
-    """Base for a SEPARATE wall: half-inch deep, sockets on the floor edge only,
-    and a dovetail groove down the top that the wall slides into.
+    """Base for a SEPARATE wall: half-inch deep, sockets on the floor edge only.
 
-    The wall covers this base's whole top face, so its face is flush with the
-    floor edge and the magnets are trapped. See docs/OPENFORGE-SPEC.md.
+    The locating joint is INVERTED (rib on the base, groove in the wall): a rib
+    standing on the solid top face is attached along its whole length, so
+    nothing is left as a thin wall against the outer face. The wall covers this
+    base's whole top face, so its face is flush with the floor edge and the
+    magnets are trapped. See docs/OPENFORGE-SPEC.md.
     """
     d = P.WALL_BASE_D
     body = geo.box(-length / 2, length / 2, -d / 2, d / 2, 0, P.BASE_H)
+    rib = _prism_x(
+        _trapezoid(P.DT_BOTTOM, P.DT_MOUTH, P.DT_DEPTH, P.DT_CY,
+                   P.BASE_H + P.DT_DEPTH),
+        -length / 2 + P.DT_STOP, length / 2 - 0.4)
+    body = union([body, rib], engine="manifold")
     cuts = geo.flex_sockets((length, d), edges=("-y",))
-    cuts.append(_prism_x(
-        _trapezoid(P.DT_MOUTH, P.DT_BOTTOM, P.DT_DEPTH + 0.5, P.DT_CY, P.BASE_H + 0.5),
-        -length / 2 + P.DT_STOP, length / 2 + 0.5))
     return _clean(body, cuts)
 
 
 def separate_wall(length=P.TILE, height=P.WALL_SURFACE_H):
-    """The wall itself: a slab that slides onto a wall_base via the dovetail.
+    """The wall itself: slides onto a wall_base over the rib.
 
-    Print-standing (bed at the wall foot); its top lands level with a finished
-    floor tile (TILE_TOTAL + WALL_H).
+    Its foot carries the matching groove, so the wall can't lift (the rib is
+    wider at the top than at its root) and can't shift sideways. Top lands
+    level with a finished floor tile (TILE_TOTAL + WALL_H).
     """
     d = P.WALL_BASE_D
     body = geo.box(-length / 2, length / 2, -d / 2, d / 2, P.BASE_H, P.BASE_H + height)
-    tenon = _prism_x(
-        _trapezoid(P.DT_MOUTH - 2 * P.DT_CLEAR, P.DT_BOTTOM - 2 * P.DT_CLEAR,
-                   P.DT_TENON_H, P.DT_CY, P.BASE_H),
-        -length / 2 + P.DT_STOP + 0.2, length / 2 - 0.4)
-    return union([body, tenon], engine="manifold")
+    groove = _prism_x(
+        _trapezoid(P.DT_BOTTOM + 2 * P.DT_CLEAR, P.DT_MOUTH + 2 * P.DT_CLEAR,
+                   P.DT_DEPTH + 0.2, P.DT_CY, P.BASE_H + P.DT_DEPTH + 0.2),
+        -length / 2 + P.DT_STOP + 0.2, length / 2 - 0.6)
+    return _clean(body, [groove])
 def wall_base(length=P.TILE, height=P.WALL_TOTAL):
     body = geo.wall_body(length, height)
     edges = ("+x", "-x") if length < 40 else ("+x", "-x", "+y", "-y")

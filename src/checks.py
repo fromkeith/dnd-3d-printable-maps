@@ -169,12 +169,15 @@ def _check_bases(bases, parts=None):
         got, area = _socket_stats(m)
         check(f"{name} has {want} socket(s) on the floor-facing edge",
               got == want, f"{got}")
-        # the dovetail groove is open at the top, and the wall's tenon sits in it
+        # inverted joint: a rib stands proud on the base's top face
         gy = P.DT_CY
-        check(f"{name} dovetail groove is open at the top",
-              not solid_at(m, [0.0, gy, P.BASE_H - 0.2]))
-        check(f"{name} dovetail groove keeps a floor under it",
-              solid_at(m, [0.0, gy, P.BASE_H - P.DT_DEPTH - 0.2]))
+        check(f"{name} dovetail rib stands on the top face",
+              solid_at(m, [0.0, gy, P.BASE_H + P.DT_DEPTH * 0.5]))
+        check(f"{name} rib is clear above (wall drops over it)",
+              not solid_at(m, [0.0, gy, P.BASE_H + P.DT_DEPTH + 0.6]))
+        check(f"{name} rib leaves >=0.8 mm to the outer face",
+              (P.WALL_BASE_D / 2) - (gy + P.DT_BOTTOM / 2) >= 0.8,
+              f"{(P.WALL_BASE_D / 2) - (gy + P.DT_BOTTOM / 2):.2f} mm")
 
     for name in ("swall_1x1", "swall_2x1", "swall_3x1", "swall_4x1"):
         m = parts[name]
@@ -183,9 +186,11 @@ def _check_bases(bases, parts=None):
         check(f"{name} top lands level with a finished floor ({P.TILE_TOTAL + P.WALL_H:.1f})",
               abs(m.bounds[1][2] - (P.TILE_TOTAL + P.WALL_H)) <= 0.15,
               f"top {m.bounds[1][2]:.2f}")
-        check(f"{name} has a tenon below the wall foot",
-              m.bounds[0][2] <= P.BASE_H - P.DT_TENON_H + 0.05,
-              f"bottom {m.bounds[0][2]:.2f}")
+        check(f"{name} has a locating groove in its foot",
+              not solid_at(m, [0.0, P.DT_CY, P.BASE_H + P.DT_DEPTH * 0.5])
+              and solid_at(m, [0.0, P.DT_CY, P.BASE_H + P.DT_DEPTH + 1.0])
+              and abs(m.bounds[0][2] - P.BASE_H) <= 0.05,
+              f"foot {m.bounds[0][2]:.2f}, groove under the rib")
     check("wall tenon has sliding clearance per side (R2.9 >= 0.1)",
           P.DT_CLEAR >= P.CLEAR_MIN and P.DT_MOUTH - P.DT_BOTTOM < 0,
           f"clear {P.DT_CLEAR} mm/side, undercut {P.DT_BOTTOM - P.DT_MOUTH:.1f} mm")
