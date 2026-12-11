@@ -731,25 +731,45 @@ def wall_corner():
     return difference([body, union(cuts, engine="manifold")], engine="manifold")
 
 
-def door_jamb():
-    """Pointed arch open to the top; front/back arch plates form a 3.6 mm slot."""
-    body = wall_body()
-    cuts = magnet_cutters(P.TILE, P.WALL_T)
-    _ashlar_cuts(cuts, P.TILE, P.WALL_TOTAL)
-    _wall_trim(cuts)
-    hw = P.DOOR_W / 2
-    poly = [(-hw, P.DOOR_CUT_BOTTOM), (hw, P.DOOR_CUT_BOTTOM),
-            (hw, P.DOOR_SPRING), (0, P.DOOR_APEX), (-hw, P.DOOR_SPRING)]
+def _doorway(surface, dc, width):
+    """Cut a drop-in doorway into a two-part wall SURFACE.
+
+    Datums: the surface's sill is at the finished-floor plane (`TILE_TOTAL`), so
+    the leaf bottom stands ON the floor. The pointed opening they walk through
+    starts `DOOR_CUT_BOTTOM` above it; the narrow threshold slot below that
+    captures the decorated leaf bottom (it cannot fall forward), and the
+    open-top channel above the spring lets the DM lift the leaf out.
+    """
+    hw = width / 2
+    spring = P.DOOR_APEX - hw                   # 45 deg gable sides (R1.2)
+    poly = [(dc - hw, P.DOOR_CUT_BOTTOM), (dc + hw, P.DOOR_CUT_BOTTOM),
+            (dc + hw, spring), (dc, P.DOOR_APEX), (dc - hw, spring)]
     # full-thickness pointed opening ...
-    cuts.append(prism_xz(poly, -P.WALL_T / 2 - 1, P.WALL_T / 2 + 1))
+    cuts = [prism_xz(poly, -P.WALL_T / 2 - 1, P.WALL_T / 2 + 1)]
     # ... plus a central channel above the spring so the leaf can rise out the
     # top between the front/back arch plates (the plates also tie the posts).
     ch = P.DOOR_CHANNEL / 2
-    cuts.append(box(-hw, hw, -ch, ch, P.DOOR_SPRING, P.DOOR_APEX + 1))
-    # threshold groove: captures the leaf bottom (it can still lift out the top)
+    cuts.append(box(dc - hw, dc + hw, -ch, ch, spring, P.DOOR_APEX + 1))
+    # threshold slot: its floor is the sill = the finished floor plane
     gw = P.DOOR_GROOVE_W / 2
-    cuts.append(box(-hw, hw, -gw, gw, P.DOOR_GROOVE_FLOOR, P.DOOR_CUT_BOTTOM))
-    return difference([body, union(cuts, engine="manifold")], engine="manifold")
+    cuts.append(box(dc - hw, dc + hw, -gw, gw, P.DOOR_GROOVE_FLOOR,
+                    P.DOOR_CUT_BOTTOM))
+    return difference([surface, union(cuts, engine="manifold")], engine="manifold")
+
+
+def door_jamb():
+    """Pointed-arch doorway SURFACE on base_swall_2x1 (two-part wall).
+
+    The connector (dovetail rib + flex sockets) lives in the base; this surface
+    carries the carved field and the opening. Its foot band is the threshold
+    sill, so a leaf standing at the floor plane is flush with the floor tiles.
+    """
+    body = wall_body()
+    cuts = []
+    _ashlar_cuts(cuts, P.TILE, P.WALL_TOTAL)
+    _wall_trim(cuts)
+    body = difference([body, union(cuts, engine="manifold")], engine="manifold")
+    return _doorway(as_wall_surface(body, P.TILE), 0.0, P.DOOR_W)
 
 
 def door_leaf():
@@ -780,29 +800,20 @@ def door_leaf():
 
 
 def door_single_jamb():
-    """2in wall: one 1in door bay + one 1in wall pier.
+    """2in doorway SURFACE on base_swall_2x1: one 1in door bay + one 1in pier.
 
-    The long-side magnet sits at the piece centre (x=0) inside the solid pier,
-    so it locks to the 2x2 floor tile's edge magnet. The door bay is offset into
-    the other 1in half; the pier is the "wall on the other side".
+    Both halves ride the same 2in wall base (two flex sockets on the floor edge),
+    so the piece mates to the floor grid exactly like a straight wall. The door
+    bay is offset into one 1in half; the pier is the "wall on the other side".
     """
     L = P.TILE
     body = wall_body(L)
-    cuts = magnet_cutters(L, P.WALL_T)      # ends + side magnets at x=0 (solid pier)
+    cuts = []
     _ashlar_cuts(cuts, L, P.WALL_TOTAL)
     _wall_trim(cuts, L)
+    body = difference([body, union(cuts, engine="manifold")], engine="manifold")
     dc = -P.DOOR_SINGLE_LEN / 2             # door-bay centre in the left 1in
-    hw = P.DOOR_SINGLE_W / 2
-    spring = P.DOOR_APEX - hw
-    poly = [(dc - hw, P.DOOR_CUT_BOTTOM), (dc + hw, P.DOOR_CUT_BOTTOM),
-            (dc + hw, spring), (dc, P.DOOR_APEX), (dc - hw, spring)]
-    cuts.append(prism_xz(poly, -P.WALL_T / 2 - 1, P.WALL_T / 2 + 1))
-    ch = P.DOOR_CHANNEL / 2
-    cuts.append(box(dc - hw, dc + hw, -ch, ch, spring, P.DOOR_APEX + 1))
-    # threshold groove in the narrow bay
-    gw = P.DOOR_GROOVE_W / 2
-    cuts.append(box(dc - hw, dc + hw, -gw, gw, P.DOOR_GROOVE_FLOOR, P.DOOR_CUT_BOTTOM))
-    return difference([body, union(cuts, engine="manifold")], engine="manifold")
+    return _doorway(as_wall_surface(body, L), dc, P.DOOR_SINGLE_W)
 
 
 def door_single_leaf():

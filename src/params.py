@@ -105,7 +105,7 @@ DT_CY = 3.3               # centre, from the base centre toward the wall
 DT_CLEAR = 0.15           # sliding clearance per side (R2.9 floor is 0.1)
 DT_STOP = 1.2             # end stop so the wall cannot slide out
 DT_TENON_H = DT_DEPTH - 0.2   # tenon never bottoms out in the groove
-WALL_SURFACE_H = TILE_TOTAL + WALL_H - BASE_H   # 27.4: top lands at 33.4
+WALL_SURFACE_H = TILE_TOTAL + WALL_H - BASE_H   # 30.4: top lands at 36.4
 
 # ---- clearance policy for parts that slide / slot in -------------------
 CLEAR = 0.3               # slip clearance per side (doors, wheels)
@@ -144,29 +144,33 @@ WEAR_MIN_CUT = 0.002     # keeps the relief off the nominal top (no coplanar CSG
 WEAR_SEED = 11           # deterministic settle scatter (rebuilds reproduce)
 
 # ---- doorway: a drop-in leaf that lifts out the top (DM opens/closes) ----
+# The jamb is a two-part WALL SURFACE on base_swall_2x1, so its floor datum is
+# the FINISHED FLOOR plane (TILE_TOTAL), not the old one-piece base top. The
+# surface carries a solid threshold sill whose top is that plane, so the leaf
+# stands ON the floor (it used to sit 8 mm below the walkable surface).
 # A pointed opening of constant profile physically cannot pass a same-shape leaf
-# straight up, so the leaf rides in a 3.6 mm central channel between front/back
+# straight up, so the leaf rides in a 5.0 mm central channel between front/back
 # arch plates; the pointed look is preserved and the leaf is removable upward.
 DOOR_W = 30.0             # clear opening width (leaves 10.4 mm jambs)
-DOOR_CUT_BOTTOM = 4.5     # cutter reaches below the base top for a threshold
 DOOR_LEAF_T = 3.0         # door leaf thickness (body)
 DOOR_LEAF_DECOR = 1.4     # raised bands/rivets proud of the body
-DOOR_APEX = WALL_TOTAL + 1.0          # arch apex breaks through the wall top
+DOOR_APEX = TILE_TOTAL + WALL_H + 1.0  # arch apex breaks through the wall top
 DOOR_SPRING = DOOR_APEX - DOOR_W / 2  # 45 deg gable sides (R1.2)
 # slot must clear the decorated leaf + slip clearance on both faces
 DOOR_CHANNEL = DOOR_LEAF_T + DOOR_LEAF_DECOR + 2 * 0.3   # 5.0 mm
-# threshold groove that captures the leaf bottom so it cannot fall out; the
-# leaf is seated in it and can still be lifted vertically out of the top slot.
+# threshold slot that captures the leaf bottom so it cannot fall out; the leaf
+# stands on the sill at the floor plane and still lifts vertically out the top.
 DOOR_GROOVE_DEPTH = 1.5
-DOOR_GROOVE_FLOOR = DOOR_CUT_BOTTOM - DOOR_GROOVE_DEPTH  # 3.0
-# 4.6 = decorated leaf + minimum slip; wider would leave <0.6 mm of base
-# between the groove and the door's centre side-magnet pocket (R1.1).
+DOOR_GROOVE_FLOOR = TILE_TOTAL                    # 11.0: leaf bottom on the floor
+DOOR_CUT_BOTTOM = DOOR_GROOVE_FLOOR + DOOR_GROOVE_DEPTH  # 12.5: opening above it
+# 4.6 = decorated leaf + minimum slip; wider would leave <0.6 mm of sill
+# between the slot and the jamb's outer face (R1.1).
 DOOR_GROOVE_W = DOOR_LEAF_T + DOOR_LEAF_DECOR + 2 * CLEAR_MIN   # 4.6
 # single-width door: 1 in wall segment, narrow opening + narrow leaf
 DOOR_SINGLE_LEN = GRID    # 25.4 mm wall run
 DOOR_SINGLE_W = 14.0      # clear opening width
 DOOR_TAB_W = 8.0          # grab tab width above the arch
-DOOR_TAB_TOP = WALL_TOTAL + 5.0       # grab tab top (protrudes for fingers)
+DOOR_TAB_TOP = DOOR_APEX + 4.0        # grab tab top (protrudes for fingers)
 
 # ---- frieze recess (accepts a separate accent-colour insert) -------------
 FRIEZE_X = 40.0
@@ -305,6 +309,18 @@ TREE_SOCKET_D = 3.4       # canopy socket diameter (0.2 mm/side clearance)
 TREE_SOCKET_DEPTH = 5.2   # blind canopy socket depth
 TREE_CANOPY_R = 13.0      # canopy envelope radius
 TREE_CANOPY_H = 22.0      # canopy height
+
+# ---- bulk print packing (src/bulk.py) -----------------------------------
+# Bambu Lab A1 mini envelope: 180 x 180 x 180 mm. The packer leaves a margin
+# so bed clips and the prime line never touch a part, and a part-to-part gap
+# that is wider than any brim (a brim that touches a neighbour fuses the two
+# prints). Neither value is a geometry param; they describe the printer bed.
+PRINT_BED_X = 180.0       # A1 mini build volume X
+PRINT_BED_Y = 180.0       # A1 mini build volume Y
+PRINT_BED_Z = 180.0       # A1 mini build volume Z (tallest part is < 50 mm)
+PRINT_MARGIN = 3.0        # keep parts off the bed edge: clip + prime line
+PRINT_GAP = 3.0           # clear space between two parts on a plate
+PLA_DENSITY = 1.24        # g/cm3, for the plate mass estimate (not a print setting)
 
 # ---- build layout (viewer only) -----------------------------------------
 CATALOG_GAP = 12.0        # empty space between pieces in the inspection scene

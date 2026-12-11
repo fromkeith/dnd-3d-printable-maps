@@ -94,8 +94,6 @@ BASES = {
     "base_wall_half": bases.wall_half_base,
     "base_wall_end": bases.wall_end_base,
     "base_corner": bases.corner_base,
-    "base_door_double": bases.door_double_base,
-    "base_door_single": bases.door_single_base,
     "base_window_square": bases.window_square_base,
     "base_fireplace": bases.fireplace_base,
     "base_dais": bases.dais_base,
@@ -152,23 +150,37 @@ def place_floor(scene, key, parts, bases, name, x, y, z=0.0):
 
 
 # ---- two-part styled walls ---------------------------------------------------
-# Same architecture as the floors: the styled `wall_*` builder is the SURFACE;
-# the connector (rib + flex sockets) lives in `base_swall_<n>x1` underneath.
-# Which base a surface rides is derived from its as-built length, never a table
+# Same architecture as the floors: a styled `wall_*` builder is the SURFACE; the
+# connector (rib + flex sockets) lives in `base_swall_<n>x1` underneath. Which
+# base a surface rides is derived from its as-built length, never a table
 # (R8.1). `wall_corner` is an L footprint and does not fit the slide-on joint.
 WALL_EXCEPTIONS = ("wall_corner",)
 
 
-def styled_walls(parts):
-    """The styled walls already converted to two-part SURFACES (R8.1, derived).
+def wall_surfaces(parts):
+    """Every part that is a wall SURFACE on a base_swall_<n>x1 (R8.1, derived).
 
-    A converted surface's foot lands on the base top (BASE_H); a one-piece wall
-    still standing on the bed (z=0) has not been migrated yet, so no hand-kept
-    list is needed and a surface cannot silently drop out of the checks.
+    A wall surface stands ON its base (foot at BASE_H), runs the full wall
+    height, and its as-built length names a base_swall_* connector. That covers
+    the styled walls, the door jambs and the window without a hand-kept list:
+    floors are too short, raised platforms too wide for the inch grid, and
+    one-piece walls still stand on the bed (z=0) — so a surface cannot silently
+    drop out of the checks, and a new one is gated the moment it builds.
     """
-    return tuple(sorted(n for n, m in parts.items()
-                        if n.startswith("wall_") and n not in WALL_EXCEPTIONS
-                        and m.bounds[0][2] > 1.0))
+    out = []
+    for n, m in parts.items():
+        if n in WALL_EXCEPTIONS:
+            continue
+        if m.bounds[0][2] < P.BASE_H - 0.01:        # not standing on a base
+            continue
+        if m.bounds[1][2] < P.BASE_H + P.WALL_T:    # not wall height
+            continue
+        try:
+            bases.wall_base_name(m.extents[0])
+        except ValueError:
+            continue
+        out.append(n)
+    return tuple(sorted(out))
 
 
 def place_wall(scene, key, parts, base_parts, name, x, y, z=0.0, deg=0.0):
@@ -262,12 +274,12 @@ def floors_demo(parts, base_parts):
 
 
 def walls_demo(parts, base_parts):
-    """Every styled wall SURFACE assembled on its base_swall_* (the pairing).
+    """Every wall SURFACE assembled on its base_swall_* (the pairing).
 
     The last cell shows one pair exploded (surface lifted clear) so the rib on
     the base and the groove in the wall's foot can be read.
     """
-    names = styled_walls(parts)
+    names = wall_surfaces(parts)
     CELLX, CELLY, COLS = 90.0, 40.0, 3
     scene = {}
     for i, name in enumerate(names):
@@ -344,12 +356,13 @@ def tiny_demo(parts, base_parts):
 
 
 def single_door_demo(parts, base_parts):
-    """One floor tile + the 2in single-door piece, to check the floor magnet."""
+    """One floor tile + the 2in single-door piece on its wall base."""
     g = P.TILE_GAP
     T = P.TILE
     scene = {}
     place_floor(scene, "floor_plain", parts, base_parts, "floor_plain", 0, 0)
-    scene["door_single_jamb"] = geo.stamp(parts["door_single_jamb"], 0, T + g)
+    place_wall(scene, "door_single_jamb", parts, base_parts, "door_single_jamb",
+               0, T + g)
     scene["door_single_leaf"] = geo.upright_leaf(
         parts["door_single_leaf"], T / 2 - P.DOOR_SINGLE_LEN / 2,
         T + g + P.WALL_T / 2, P.DOOR_GROOVE_FLOOR)
@@ -533,8 +546,8 @@ def vault_bay(parts, base_parts):
     for key in ("vault_frame", "vault_wheel"):
         scene[key].apply_transform(flip)
 
-    # back middle: centred drop-in door
-    scene["door_jamb"] = geo.stamp(parts["door_jamb"], vbx, span)
+    # back middle: centred drop-in door (doorway is a wall surface + its base)
+    place_wall(scene, "door_jamb", parts, base_parts, "door_jamb", vbx, span)
     scene["door_leaf"] = geo.upright_leaf(parts["door_leaf"], vbx + T / 2,
                                           span + P.WALL_T / 2, P.DOOR_GROOVE_FLOOR)
 
@@ -610,7 +623,7 @@ def main():
     materials.write_viewer_json(webpath("materials.json"))
 
     print("checking invariants ...")
-    checks.run_checks(parts, base_parts, styled_walls(parts))
+    checks.run_checks(parts, base_parts, wall_surfaces(parts))
 
     print("exporting ...")
     export_stls(parts)

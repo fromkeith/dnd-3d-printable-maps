@@ -168,36 +168,12 @@ def corner_base():
 
 
 # -------------------------------------------------------------------- doors
-def door_double_base():
-    """2in drop-in double/wide doorway: gabled opening + slot + threshold groove."""
-    body = geo.wall_body()
-    cuts = geo.magnet_cutters(P.TILE, P.WALL_T)
-    hw = P.DOOR_W / 2
-    poly = [(-hw, P.DOOR_CUT_BOTTOM), (hw, P.DOOR_CUT_BOTTOM),
-            (hw, P.DOOR_SPRING), (0, P.DOOR_APEX), (-hw, P.DOOR_SPRING)]
-    cuts.append(geo.prism_xz(poly, -P.WALL_T / 2 - 1, P.WALL_T / 2 + 1))
-    ch = P.DOOR_CHANNEL / 2
-    cuts.append(geo.box(-hw, hw, -ch, ch, P.DOOR_SPRING, P.DOOR_APEX + 1))
-    gw = P.DOOR_GROOVE_W / 2
-    cuts.append(geo.box(-hw, hw, -gw, gw, P.DOOR_GROOVE_FLOOR, P.DOOR_CUT_BOTTOM))
-    return _clean(body, cuts)
-
-
-def door_single_base():
-    """2in wall: one 1in door bay + 1in pier, centre floor magnet + threshold groove."""
-    body = geo.wall_body(P.TILE)
-    cuts = geo.magnet_cutters(P.TILE, P.WALL_T)
-    dc = -P.DOOR_SINGLE_LEN / 2
-    hw = P.DOOR_SINGLE_W / 2
-    spring = P.DOOR_APEX - hw
-    poly = [(dc - hw, P.DOOR_CUT_BOTTOM), (dc + hw, P.DOOR_CUT_BOTTOM),
-            (dc + hw, spring), (dc, P.DOOR_APEX), (dc - hw, spring)]
-    cuts.append(geo.prism_xz(poly, -P.WALL_T / 2 - 1, P.WALL_T / 2 + 1))
-    ch = P.DOOR_CHANNEL / 2
-    cuts.append(geo.box(dc - hw, dc + hw, -ch, ch, spring, P.DOOR_APEX + 1))
-    gw = P.DOOR_GROOVE_W / 2
-    cuts.append(geo.box(dc - hw, dc + hw, -gw, gw, P.DOOR_GROOVE_FLOOR, P.DOOR_CUT_BOTTOM))
-    return _clean(body, cuts)
+# A doorway is a WALL: its connector is base_swall_2x1 (flex sockets on the
+# floor-facing edge + dovetail rib), and `geo.door_jamb` /
+# `geo.door_single_jamb` are the surfaces that slide onto it. There is no
+# separate door base: a base is a 6 mm connector frame, so a full-height door
+# body cannot live in one (docs/OPENFORGE-SPEC.md, "a wall cannot carry a
+# socket").
 
 
 def window_square_base():

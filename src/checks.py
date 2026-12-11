@@ -142,8 +142,6 @@ def _check_bases(bases, parts=None):
         "base_wall_half": (P.TILE, P.WALL_T, P.BASE_H + P.WALL_H / 2),
         "base_wall_end": (P.GRID, P.WALL_T, P.WALL_TOTAL),
         "base_corner": (P.TILE + P.WALL_T, P.TILE + P.WALL_T, P.WALL_TOTAL),
-        "base_door_double": (P.TILE, P.WALL_T, P.WALL_TOTAL),
-        "base_door_single": (P.TILE, P.WALL_T, P.WALL_TOTAL),
         "base_window_square": (P.TILE, P.WALL_T, P.WALL_TOTAL),
         "base_fireplace": (P.TILE, 16.0, P.WALL_TOTAL),
         "base_dais": (P.TILE, P.TILE, P.DAIS_H),
@@ -271,22 +269,8 @@ def _check_bases(bases, parts=None):
                       [0, -1, 0], P.MAG_DEPTH - 0.4))
     check("base corner wraps a 2x2 tile",
           pocket_open(bases["base_corner"], [-19.0, 6.35, P.MAG_Z], [1, 0, 0], 50.0))
-    check("base double door slot is open",
-          pocket_open(bases["base_door_double"], [0, 0, P.DOOR_SPRING], [0, 0, 1],
-                      P.WALL_TOTAL - P.DOOR_SPRING + 3))
-    check("base double door threshold groove is open",
-          pocket_open(bases["base_door_double"], [0, 0, P.DOOR_GROOVE_FLOOR + 0.2],
-                      [0, 0, 1], P.DOOR_CUT_BOTTOM - P.DOOR_GROOVE_FLOOR - 0.2))
-    dcs = -P.DOOR_SINGLE_LEN / 2
-    check("base single door opening pierces",
-          pocket_open(bases["base_door_single"], [dcs, -P.WALL_T, 14],
-                      [0, 1, 0], 2 * P.WALL_T))
-    check("base single door threshold groove is open",
-          pocket_open(bases["base_door_single"], [dcs, 0, P.DOOR_GROOVE_FLOOR + 0.2],
-                      [0, 0, 1], P.DOOR_CUT_BOTTOM - P.DOOR_GROOVE_FLOOR - 0.2))
-    check("base single door floor magnet is open",
-          pocket_open(bases["base_door_single"], [0, P.WALL_T / 2 - 0.05, P.MAG_Z],
-                      [0, -1, 0], P.MAG_DEPTH - 0.4))
+    # a doorway is a wall surface on base_swall_2x1 (no full-height door base);
+    # its opening/slot gates live with the parts in run_checks().
     check("base square window opens",
           pocket_open(bases["base_window_square"], [0, -P.WALL_T, 19],
                       [0, 1, 0], 2 * P.WALL_T))
@@ -483,10 +467,17 @@ def run_checks(parts, bases=None, wall_surfaces=()):
           abs(w.bounds[1][2] - (P.TILE_TOTAL + P.WALL_H)) < 0.02,
           f"{w.bounds[1][2]:.2f}")
 
-    # -- doorway: actually open through the wall, jambs solid ---------------
+    # -- doorway: open through the jamb, leaf standing on the finished floor --
+    wall_top = P.TILE_TOTAL + P.WALL_H
+
+    def _clash(a, b):
+        c = geo.intersection([a, b], engine="manifold")
+        return 0.0 if c is None else float(c.volume)
+
     dj = parts["door_jamb"]
     check("door opening pierces the wall",
-          pocket_open(dj, [0, -P.WALL_T, P.DOOR_SPRING + 2], [0, 1, 0], 2 * P.WALL_T))
+          pocket_open(dj, [0, -P.WALL_T, P.DOOR_CUT_BOTTOM + 4], [0, 1, 0],
+                      2 * P.WALL_T))
     check("door jamb is solid outside the opening",
           solid_at(dj, [P.DOOR_W / 2 + 5, 0, P.DOOR_SPRING + 2]))
     leaf = parts["door_leaf"]
@@ -498,24 +489,53 @@ def run_checks(parts, bases=None, wall_surfaces=()):
     check("door leaf has the grab tab above the wall",
           leaf.extents[1] >= P.DOOR_TAB_TOP - P.DOOR_GROOVE_FLOOR - 0.1,
           f"top {leaf.extents[1]:.1f} mm")
-    # threshold groove: the leaf bottom sits in it, so it cannot fall out forward
-    check("door threshold groove is open above its floor",
+    check("door leaf decorated envelope is as built (R2.9)",
+          abs(leaf.extents[2] - (P.DOOR_LEAF_T + P.DOOR_LEAF_DECOR)) <= 0.05,
+          f"{leaf.extents[2]:.2f} mm")
+    check("door slot clears the decorated leaf with slip (R2.9)",
+          P.DOOR_GROOVE_W - leaf.extents[2] >= 2 * P.CLEAR_MIN - 1e-6
+          and P.DOOR_CHANNEL - leaf.extents[2] >= 2 * P.CLEAR_MIN - 1e-6,
+          f"slot {P.DOOR_GROOVE_W:.1f}, channel {P.DOOR_CHANNEL:.1f}, "
+          f"leaf {leaf.extents[2]:.1f}")
+    check("door slot leaves >=0.6 mm to the jamb faces (R1.1)",
+          P.WALL_T / 2 - P.DOOR_GROOVE_W / 2 >= 0.6,
+          f"{P.WALL_T / 2 - P.DOOR_GROOVE_W / 2:.2f} mm")
+    check("door sill keeps >=0.6 mm over the base rib (R1.1)",
+          P.DOOR_GROOVE_FLOOR - (P.BASE_H + P.DT_DEPTH) >= 0.6,
+          f"{P.DOOR_GROOVE_FLOOR - (P.BASE_H + P.DT_DEPTH):.2f} mm")
+    # as-built seat: the leaf bottom is AT the floor plane, not sunk in the base
+    seated = geo.upright_leaf(leaf, 0.0, 0.0, P.DOOR_GROOVE_FLOOR)
+    check("door leaf stands on the finished floor plane (R7.9)",
+          abs(seated.bounds[0][2] - P.TILE_TOTAL) <= 0.02,
+          f"leaf bottom {seated.bounds[0][2]:.2f}, floor {P.TILE_TOTAL:.1f}")
+    seat_dig = _clash(dj, seated)
+    check("door leaf seats in the slot without touching the jamb (R2.2)",
+          seat_dig <= 1e-3, f"{seat_dig:.3f} mm3")
+    # R3.1/R2.3: lower the leaf in from above through the open-top channel and
+    # check every pose of the insertion path, not just the final seat.
+    worst = 0.0
+    for k in range(13):
+        drop = (wall_top - P.TILE_TOTAL) * (1.0 - k / 12.0)
+        moved = seated.copy()
+        moved.apply_translation([0, 0, drop])
+        worst = max(worst, _clash(dj, moved))
+    check("door leaf has a clear insertion path down into the slot (R3.1/R2.3)",
+          worst <= 1e-3, f"worst dig {worst:.3f} mm3 over 13 poses")
+    # threshold slot: the sill under it is the floor the leaf stands on
+    check("door threshold slot is open above the floor plane",
           pocket_open(dj, [0, 0, P.DOOR_GROOVE_FLOOR + 0.2], [0, 0, 1],
                       P.DOOR_CUT_BOTTOM - P.DOOR_GROOVE_FLOOR - 0.2))
-    check("door threshold groove floor is solid",
+    check("door threshold sill is solid under the leaf",
           solid_at(dj, [0, 0, P.DOOR_GROOVE_FLOOR - 0.6]))
-    check("door threshold groove side walls are solid",
+    check("door threshold slot side walls are solid",
           solid_at(dj, [0, P.DOOR_GROOVE_W / 2 + 0.35, P.DOOR_GROOVE_FLOOR + 0.5]))
     check("door groove captures the decorated leaf",
           P.DOOR_GROOVE_W - (P.DOOR_LEAF_T + P.DOOR_LEAF_DECOR) >= 2 * P.CLEAR_MIN,
           f"{P.DOOR_GROOVE_W - (P.DOOR_LEAF_T + P.DOOR_LEAF_DECOR):.2f} mm")
-    check("door groove leaves >=0.6 mm to the side-magnet pocket",
-          (P.WALL_T / 2 - P.MAG_DEPTH) - P.DOOR_GROOVE_W / 2 >= 0.6,
-          f"{(P.WALL_T / 2 - P.MAG_DEPTH) - P.DOOR_GROOVE_W / 2:.2f} mm")
     # the slot must be open upward all the way for the DM to lift the leaf out
     check("door slot is open to the top (leaf removable)",
           pocket_open(dj, [0, 0, P.DOOR_SPRING], [0, 0, 1],
-                      P.WALL_TOTAL - P.DOOR_SPRING + 3))
+                      wall_top - P.DOOR_SPRING + 3))
     check("door shoulder channel is open (leaf path clears the arch plates)",
           pocket_open(dj, [10, 0, 30], [0, 0, 1], 3))
     check("door arch plate is solid at the shoulder",
@@ -533,28 +553,34 @@ def run_checks(parts, bases=None, wall_surfaces=()):
     sj = parts["door_single_jamb"]
     sl = parts["door_single_leaf"]
     dc = -P.DOOR_SINGLE_LEN / 2
+    single_spring = P.DOOR_APEX - P.DOOR_SINGLE_W / 2
     check("single door opening pierces the wall",
-          pocket_open(sj, [dc, -P.WALL_T, 14], [0, 1, 0], 2 * P.WALL_T))
+          pocket_open(sj, [dc, -P.WALL_T, P.DOOR_CUT_BOTTOM + 2], [0, 1, 0],
+                      2 * P.WALL_T))
     check("single door slot is open to the top",
-          pocket_open(sj, [dc, 0, P.DOOR_APEX - P.DOOR_SINGLE_W / 2], [0, 0, 1],
-                      P.WALL_TOTAL - (P.DOOR_APEX - P.DOOR_SINGLE_W / 2) + 3))
-    check("single door has a floor magnet in the solid pier",
-          pocket_open(sj, [0, P.WALL_T / 2 - 0.05, P.MAG_Z], [0, -1, 0],
-                      P.MAG_DEPTH - 0.4))
+          pocket_open(sj, [dc, 0, single_spring], [0, 0, 1],
+                      wall_top - single_spring + 3))
     check("single leaf fits the opening",
           sl.extents[0] <= P.DOOR_SINGLE_W - 2 * P.CLEAR + 0.02,
           f"{sl.extents[0]:.1f} mm")
-    single_body_h = ((P.DOOR_APEX - P.DOOR_SINGLE_W / 2 - P.DOOR_GROOVE_FLOOR)
+    single_body_h = ((single_spring - P.DOOR_GROOVE_FLOOR)
                      + (P.DOOR_SINGLE_W / 2 - P.CLEAR))
     single_opening_h = P.DOOR_APEX - P.DOOR_GROOVE_FLOOR
     check("single leaf body fits the opening height",
           single_body_h <= single_opening_h + 0.02, f"{single_body_h:.1f} mm")
-    check("single door threshold groove is open above its floor",
+    single_seated = geo.upright_leaf(sl, dc, 0.0, P.DOOR_GROOVE_FLOOR)
+    check("single leaf stands on the finished floor plane (R7.9)",
+          abs(single_seated.bounds[0][2] - P.TILE_TOTAL) <= 0.02,
+          f"leaf bottom {single_seated.bounds[0][2]:.2f}")
+    single_dig = _clash(sj, single_seated)
+    check("single leaf seats in its slot without touching the jamb (R2.2)",
+          single_dig <= 1e-3, f"{single_dig:.3f} mm3")
+    check("single door threshold slot is open above the floor plane",
           pocket_open(sj, [dc, 0, P.DOOR_GROOVE_FLOOR + 0.2], [0, 0, 1],
                       P.DOOR_CUT_BOTTOM - P.DOOR_GROOVE_FLOOR - 0.2))
-    check("single door threshold groove floor is solid",
+    check("single door threshold sill is solid under the leaf",
           solid_at(sj, [dc, 0, P.DOOR_GROOVE_FLOOR - 0.6]))
-    check("single door threshold groove side walls are solid",
+    check("single door threshold slot side walls are solid",
           solid_at(sj, [dc, P.DOOR_GROOVE_W / 2 + 0.35, P.DOOR_GROOVE_FLOOR + 0.5]))
     check("single door channel clears the decorated leaf",
           P.DOOR_CHANNEL - (P.DOOR_LEAF_T + P.DOOR_LEAF_DECOR) >= 2 * P.CLEAR_MIN)
