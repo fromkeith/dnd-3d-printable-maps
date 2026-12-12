@@ -289,10 +289,14 @@ def walls_demo(parts, base_parts):
     """Every wall SURFACE assembled on its base_swall_* (the pairing).
 
     The last cell shows one pair exploded (surface lifted clear) so the rib on
-    the base and the groove in the wall's foot can be read.
+    the base and the groove in the wall's foot can be read. Cells are derived
+    from the widest/deepest piece (a 4 in wall and the projecting hearth do not
+    fit a fixed 90 mm cell), so adding a surface cannot overlap its neighbour.
     """
     names = wall_surfaces(parts)
-    CELLX, CELLY, COLS = 90.0, 40.0, 3
+    CELLX = max(parts[n].extents[0] for n in names) + 20.0
+    CELLY = max(parts[n].extents[1] for n in names) + 20.0
+    COLS = 3
     scene = {}
     for i, name in enumerate(names):
         r, c = divmod(i, COLS)
