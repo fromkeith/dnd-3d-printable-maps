@@ -149,10 +149,12 @@ def _check_bases(bases, parts=None):
         "base_floor": (P.TILE, P.TILE, P.BASE_H),
         "base_floor_half": (P.TILE, P.GRID, P.BASE_H),
         "base_floor_small": (P.GRID, P.GRID, P.BASE_H),
-        "base_wall": (P.TILE, P.WALL_T, P.WALL_TOTAL),
-        "base_wall_long": (3 * P.GRID, P.WALL_T, P.WALL_TOTAL),
-        "base_wall_half": (P.TILE, P.WALL_T, P.BASE_H + P.WALL_H / 2),
-        "base_wall_end": (P.GRID, P.WALL_T, P.WALL_TOTAL),
+        # the straight wall base is now the separate frame (the retired
+        # one-piece base_wall* envelope moved here): bed + height, as built
+        "base_swall_1x1": (P.GRID, P.WALL_BASE_D, P.BASE_H + P.DT_DEPTH),
+        "base_swall_2x1": (P.TILE, P.WALL_BASE_D, P.BASE_H + P.DT_DEPTH),
+        "base_swall_3x1": (3 * P.GRID, P.WALL_BASE_D, P.BASE_H + P.DT_DEPTH),
+        "base_swall_4x1": (4 * P.GRID, P.WALL_BASE_D, P.BASE_H + P.DT_DEPTH),
         "base_corner": (P.TILE + P.WALL_T, P.TILE + P.WALL_T, P.WALL_TOTAL),
         "base_fireplace": (P.TILE, 16.0, P.WALL_TOTAL),
         "base_dais": (P.TILE, P.TILE, P.BASE_H),
@@ -217,6 +219,21 @@ def _check_bases(bases, parts=None):
         got, area = _socket_stats(m)
         check(f"{name} has {want} socket(s) on the floor-facing edge",
               got == want, f"{got}")
+        check(f"{name} socket plan area matches the spec ({P.SOCKET_AREA:.2f} mm2)",
+              abs(area - P.SOCKET_AREA) <= 0.8, f"{area:.2f} mm2")
+        # The magnet drops in from the top and the sliding wall surface closes
+        # the pocket (the retired one-piece base_wall guarded its bore the same
+        # way): open at the top face, 1 mm of floor under it.
+        d = P.WALL_BASE_D
+        u = -length / 2 + P.SOCKET_PITCH * 0.5
+        y_mid = -(d / 2 - P.SOCKET_WALL - (P.SOCKET_DEPTH - P.SOCKET_ROUND) / 2)
+        y_floor = -(d / 2 - P.SOCKET_WALL - (P.SOCKET_DEPTH - 1.0))
+        check(f"{name} socket is open at the top face",
+              not solid_at(m, [u, y_mid, P.BASE_H - 0.15]),
+              "top of the pocket must be void")
+        check(f"{name} socket floor is {P.SOCKET_FLOOR:.1f} mm thick",
+              solid_at(m, [u, y_floor, P.SOCKET_FLOOR / 2]),
+              "1 mm of material under the pocket")
         # inverted joint: a rib stands proud on the base's top face
         gy = P.DT_CY
         check(f"{name} dovetail rib stands on the top face",
@@ -272,16 +289,12 @@ def _check_bases(bases, parts=None):
                            width / 2 + P.BRIDGE_WING * 0.6, 2.0])
               and solid_at(m, [-P.BRIDGE_END_LEN / 2 + 1.0,
                                -width / 2 - P.BRIDGE_WING * 0.6, 2.0]))
-    check("base wall side magnet is open",
-          pocket_open(bases["base_wall"], [0, P.WALL_T / 2 - 0.05, P.MAG_Z],
-                      [0, -1, 0], P.MAG_DEPTH - 0.4))
-    check("base wall end side magnet is open",
-          pocket_open(bases["base_wall_end"], [0, P.WALL_T / 2 - 0.05, P.MAG_Z],
-                      [0, -1, 0], P.MAG_DEPTH - 0.4))
     check("base corner wraps a 2x2 tile",
           pocket_open(bases["base_corner"], [-19.0, 6.35, P.MAG_Z], [1, 0, 0], 50.0))
     # a doorway/window is a wall surface on base_swall_2x1 (no full-height
     # door or window base); their opening/slot gates live in run_checks().
+    # The one-piece base_wall* frames (legacy horizontal bore) are retired:
+    # every straight wall is now a surface on base_swall_<n>x1, gated above.
     check("base fireplace firebox is open",
           pocket_open(bases["base_fireplace"], [0, 9, 10], [0, -1, 0], 6.0))
 

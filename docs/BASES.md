@@ -28,16 +28,18 @@ Source of truth:
 | `base_bridge_end_5` | 12.7 × 33.4 | 12.0 | 2.5 ft abutment end: span magnet, two shore piers, splayed wings; two ends = 5 ft |
 | `base_bridge_mid_10` | 25.4 × 54.0 | 8.6 | 10 ft wide × 5 ft span, 3 span magnets (0, ±12.7); 50.8 clear deck |
 | `base_bridge_end_10` | 12.7 × 58.8 | 12.0 | 2.5 ft abutment end: 3 span magnets, two piers, splayed wings |
-| `base_wall` | 50.8 × 12.7 | 31.4 | end magnets + side magnets at x=0 (±Y) |
-| `base_wall_long` | 76.2 × 12.7 | 31.4 | same as wall (3" run) |
-| `base_wall_half` | 50.8 × 12.7 | 18.7 | same as wall (6 base + 12.7 parapet) |
-| `base_wall_end` | 25.4 × 12.7 | 31.4 | one end magnet (−X) + side magnets; finished +X edge |
 | `base_corner` | 63.5 × 63.5 | 31.4 | arm-end magnets + 2 inner-face magnets; 50.8 clear opening wraps a 2×2 tile |
 | `base_fireplace` | 50.8 × 16.0 | 31.4 | gabled firebox + mantel; end magnets only |
 | `base_dais` | 50.8 × 50.8 | 6.0 | raised-floor connector: 8 flex sockets at z=3, 13.7 hollow band |
 | `base_stair` | 50.8 × 50.8 | 31.4 | no magnets (rests on a floor tile) |
 | `base_platform` | 50.8 × 50.8 | 6.0 | raised-floor connector: 8 flex sockets at z=3, 13.7 hollow band |
 | `base_platform_corner_round` | 50.8 × 50.8 | 6.0 | round-corner tile: filleted outer corner, 6 derived flex sockets on the straight edges |
+
+The **one-piece `base_wall` / `base_wall_long` / `base_wall_half` /
+`base_wall_end` frames are retired** (R8.1): a straight wall is a *surface* on
+`base_swall_<n>x1`, so the old full-height wall bodies with the legacy
+horizontal Ø5 × 3 mm bore have no consumer and were removed with their builders,
+gates and STLs.
 
 The **10 × 5 ft** and **5 × 5 ft** entries are plain base floors. The styled floor
 catalog (`floor_plain`, `floor_cracked`, `floor_mosaic`, ...) still ships at the
@@ -136,23 +138,23 @@ import bases
 
 
 def wall_marble():
-    """A new wall theme: plain base + shallow veining grooves."""
-    m = bases.wall_base(P.TILE)                 # envelope + magnets preserved
+    """A new wall theme: the plain slide-on surface + shallow face veining."""
+    m = bases.separate_wall(P.TILE)             # rides base_swall_2x1
     cuts = []
-    # grooves only on the free face, away from the magnet band (z=3) and cap
-    for y in (-3.0, 1.5, 5.0):
-        cuts.append(geo.box(-24, 24, P.WALL_T / 2 - 0.5, P.WALL_T / 2 + 1,
-                            y + 10, y + 10.6))
+    # grooves only on the free face, above the plain floor-level foot band
+    for z in (16.0, 24.0):
+        cuts.append(geo.box(-24, 24, P.WALL_BASE_D / 2 - 0.5,
+                            P.WALL_BASE_D / 2 + 1, z, z + 0.6))
     return geo.difference([m, geo.union(cuts, engine="manifold")], engine="manifold")
 ```
 
-For a **new piece type** with a functional opening, start from the closest base and
-only add the opening (and any matching leaf/insert as its own part):
+For a **new piece type** with a functional opening, start from the plain surface
+and only add the opening (and any matching leaf/insert as its own part):
 
 ```python
 def wall_arrow_slit():
-    m = bases.wall_base(P.TILE)
-    slit = geo.box(-2, 2, -P.WALL_T / 2 - 1, P.WALL_T / 2 + 1, 12, 26)
+    m = bases.separate_wall(P.TILE)             # rides base_swall_2x1
+    slit = geo.box(-2, 2, -P.WALL_BASE_D / 2 - 1, P.WALL_BASE_D / 2 + 1, 12, 26)
     return geo.difference([m, slit], engine="manifold")
 ```
 

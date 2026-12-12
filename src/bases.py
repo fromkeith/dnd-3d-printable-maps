@@ -25,32 +25,7 @@ def _clean(body, cuts):
     return difference([body, union(cuts, engine="manifold")], engine="manifold")
 
 
-def _side_pockets(x, cuts):
-    """Two long-side magnet pockets at the given x (for short fillers)."""
-    r, depth, cl = P.MAG_R, P.MAG_DEPTH, P.MAG_CLEAN
-    for sign in (1, -1):
-        c = geo.cyl_axis("Y", r, -(depth + cl), 0)
-        c.apply_translation([x, sign * (P.WALL_T / 2 - depth + (depth + cl) / 2), P.MAG_Z])
-        cuts.append(c)
-
-
 # ------------------------------------------------------------------- floors
-def _floor_slab(sx, sy, long_edge_spacing=None):
-    """Flat 6 mm floor slab with OpenForge magnet pockets on every edge.
-
-    `long_edge_spacing` adds extra pockets at +/-spacing on the +/-Y edges so a
-    50.8 mm edge mates with either one 2x2 tile or two 1x1 tiles as well.
-    """
-    body = geo.box(-sx / 2, sx / 2, -sy / 2, sy / 2, 0, P.BASE_H)
-    cuts = geo.magnet_cutters(sx, sy, edges=("+x", "-x"))
-    if long_edge_spacing:
-        cuts += geo.magnet_cutters(sx, sy, edges=("+y", "-y"),
-                                   spacing=long_edge_spacing)
-    else:
-        cuts += geo.magnet_cutters(sx, sy, edges=("+y", "-y"))
-    return _clean(body, cuts)
-
-
 def floor_base():
     """2x2 floor base on the OpenForge flex spec (docs/OPENFORGE-SPEC.md)."""
     return geo.base_frame((P.TILE, P.TILE))
@@ -109,32 +84,6 @@ def wall_base_name(length):
     if abs(length - n * P.GRID) > 0.2:
         raise ValueError(f"no base_swall for a {length:.2f} mm wall")
     return f"base_swall_{n}x1"
-
-
-def wall_base(length=P.TILE, height=P.WALL_TOTAL):
-    body = geo.wall_body(length, height)
-    edges = ("+x", "-x") if length < 40 else ("+x", "-x", "+y", "-y")
-    return _clean(body, geo.magnet_cutters(length, P.WALL_T, edges=edges))
-
-
-def wall_long_base():
-    return wall_base(3 * P.GRID, P.WALL_TOTAL)
-
-
-def wall_half_base():
-    return wall_base(P.TILE, P.BASE_H + P.WALL_H / 2)
-
-
-def wall_end_base():
-    """1in wall ending in a finished edge; magnet on the connecting end only."""
-    body = geo.wall_body(P.GRID, P.WALL_TOTAL)
-    cuts = []
-    r, depth, cl = P.MAG_R, P.MAG_DEPTH, P.MAG_CLEAN
-    c = geo.cyl_axis("X", r, -(depth + cl), 0)
-    c.apply_translation([-(P.GRID / 2 - depth + (depth + cl) / 2), 0, P.MAG_Z])
-    cuts.append(c)
-    _side_pockets(0.0, cuts)
-    return _clean(body, cuts)
 
 
 def corner_base():
