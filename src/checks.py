@@ -208,9 +208,7 @@ def _check_bases(bases, parts=None):
         "base_swall_2x1": (P.TILE, P.WALL_BASE_D, P.BASE_H + P.DT_DEPTH),
         "base_swall_3x1": (3 * P.GRID, P.WALL_BASE_D, P.BASE_H + P.DT_DEPTH),
         "base_swall_4x1": (4 * P.GRID, P.WALL_BASE_D, P.BASE_H + P.DT_DEPTH),
-        "base_dais": (P.TILE, P.TILE, P.BASE_H),
         "base_stair": (P.TILE, P.TILE, P.BASE_H + P.STAIR_H),
-        "base_platform": (P.TILE, P.TILE, P.BASE_H),
         "base_platform_corner_round": (P.TILE, P.TILE, P.BASE_H),
     }
     for name, (ex, ey, ez) in spec.items():
@@ -378,13 +376,14 @@ def _check_bases(bases, parts=None):
     # A corner is two straight walls meeting at 90 degrees, so there is no
     # base_corner either, and the hearth is a wall surface (no base_fireplace).
 
-    # -- modular raised platform set + dais: connector bases -----------------
-    # The platform and the dais are raised FLOOR replacements, so their bases
-    # carry the same four-edge flex sockets as base_floor (magnet z=3). The
-    # round-corner base is hollow (the surface skirt locates in its well) and
-    # its fillet removes two inch segments, so the derived socket set is 6.
-    for name, want in (("base_platform", 8), ("base_dais", 8),
-                       ("base_platform_corner_round", 6)):
+    # -- raised platform set + dais: the one different connector --------------
+    # The platform and the dais are raised FLOOR replacements, so they ride
+    # `base_floor` itself (the square frame was a duplicate registration -
+    # measured identical, same four-edge flex sockets at magnet z=3). Only the
+    # round-corner base is a different connector: it is hollow (the surface
+    # skirt locates in its well) and its fillet removes two inch segments, so
+    # the derived socket set is 6.
+    for name, want in (("base_platform_corner_round", 6),):
         m = bases[name]
         got, area = _socket_stats(m)
         check(f"{name} has {want} flex socket(s) on its straight edges",
@@ -797,9 +796,8 @@ def run_checks(parts, bases=None, wall_surfaces=()):
               not any(solid_at(m, [x, y, P.BASE_H - 0.5]) for x, y in band_probes),
               "surface is void over the 13.7 mm band")
         if bases is not None:
-            key = ("base_dais" if name == "dais"
-                   else "base_platform_corner_round" if name.endswith("round")
-                   else "base_platform")
+            key = ("base_platform_corner_round" if name.endswith("round")
+                   else "base_floor")
             clash = geo.intersection([bases[key], m], engine="manifold")
             check(f"{name} does not interpenetrate {key} (R2.2)",
                   clash.volume <= 1e-3, f"{clash.volume:.3f} mm3")

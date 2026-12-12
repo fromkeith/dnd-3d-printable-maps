@@ -325,10 +325,10 @@ def base_needed(name, mesh, theme):
     if name.startswith("bridge_"):
         return bases.bridge_base_name(bases.bridge_deck_width(mesh))
     if name.startswith("dais"):
-        return "base_dais"
+        return "base_floor"
     if name.startswith("platform"):
         return ("base_platform_corner_round" if "corner" in name
-                else "base_platform")
+                else "base_floor")
     if name.endswith("_leaf") or name == "vault_wheel":
         return None                     # moving part, not a surface on a base
     if name.startswith(("stair", "stairs_")) or name == "stair":

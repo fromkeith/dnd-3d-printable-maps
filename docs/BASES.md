@@ -21,13 +21,11 @@ Source of truth:
 
 | base | bed footprint | height | connectors / openings |
 |---|---|---|---|
-| `base_floor` | 50.8 × 50.8 | 6.0 | 4 edge magnets (one per edge, z=3) |
+| `base_floor` | 50.8 × 50.8 | 6.0 | 4 edge magnets (one per edge, z=3); also the raised dais/platform frame — a raised floor is a floor replacement |
 | `base_floor_half` | 50.8 × 25.4 | 6.0 | 10 × 5 ft floor: 4 edges; long edges also get ±12.7 pockets to mate with two 5 × 5 ft tiles |
 | `base_floor_small` | 25.4 × 25.4 | 6.0 | 5 × 5 ft floor: one magnet per edge |
 | `base_floor_4x1` | 101.6 × 25.4 | 6.0 | 20 × 5 ft floor: 10 flex sockets at the inch pitch (catalog size, not the bridge's base) |
-| `base_dais` | 50.8 × 50.8 | 6.0 | raised-floor connector: 8 flex sockets at z=3, 13.7 hollow band |
 | `base_stair` | 50.8 × 50.8 | 31.4 | no magnets (rests on a floor tile) |
-| `base_platform` | 50.8 × 50.8 | 6.0 | raised-floor connector: 8 flex sockets at z=3, 13.7 hollow band |
 | `base_platform_corner_round` | 50.8 × 50.8 | 6.0 | round-corner tile: filleted outer corner, 6 derived flex sockets on the straight edges |
 
 The **one-piece `base_wall` / `base_wall_long` / `base_wall_half` /
@@ -95,10 +93,11 @@ can be read flush with the finished floor plane.
 ### Raised platform + dais set
 
 A raised floor is **two printed pieces like every other tile**: a 6 mm connector
-base (`base_platform`, `base_platform_corner_round`, `base_dais`) plus a
-**surface** (`platform`, `platform_corner_round`, `dais`) that closes the
-sockets. The square platform base is used everywhere (interior, straight edge and
-square corner); the round-corner base is the corner tile.
+base plus a **surface** (`platform`, `platform_corner_round`, `dais`) that closes
+the sockets. The square positions use **`base_floor`** — a raised floor replaces a
+floor tile, so the square frame is the same connector (the former `base_dais` /
+`base_platform` were duplicate registrations of it and are gone); the round-corner
+base is the one genuinely different piece and is the corner tile.
 
 The rise is measured from the **finished floor plane** (`TILE_TOTAL` = 11.0), not
 from the bed: every raised surface stands **12.7 mm above a neighbouring floor**,
@@ -106,9 +105,9 @@ so its top is at **23.7**. The surface's foot is still on the base top (6.0) —
 band 6…11 is the plain floor-level foot — and the gate measures the declared
 12.7 from `TILE_TOTAL` (`checks.surface_height_ok`).
 
-- **square platform:** all N×M positions use `base_platform` + `platform`;
+- **square platform:** all N×M positions use `base_floor` + `platform`;
 - **round platform:** four `base_platform_corner_round` +
-  `platform_corner_round` corners, `base_platform` + `platform` for every other
+  `platform_corner_round` corners, `base_floor` + `platform` for every other
   position;
 - **every tile carries flex sockets on all four edges**, including the outer
   edges, so the platform can butt and magnet to base floors/walls and to other
@@ -200,8 +199,8 @@ def wall_arrow_slit():
 | `window_square` | `base_swall_2x1` (16 × 16 clear opening, sill 5 above the floor) |
 | `vault_frame` | `base_swall_2x1` (round 25 bore + back lip; prints lying on its back) |
 | `fireplace` | `base_swall_2x1` (hearth = a wall surface, 16 mm body over the 12.7 mm base) |
-| `dais` | `base_dais` (raised floor: top 23.7) |
-| `platform` / `platform_corner_round` | `base_platform` / `base_platform_corner_round` (top 23.7) |
+| `dais` | `base_floor` (raised floor: top 23.7) |
+| `platform` / `platform_corner_round` | `base_floor` / `base_platform_corner_round` (top 23.7) |
 | `stair` | `base_stair` |
 | `bridge_mid_5` / `bridge_end_5` | `base_floor_small` (5 ft clear deck, kerbs outside it) |
 | `bridge_mid_10` / `bridge_end_10` | `base_floor_half` (10 ft clear deck, kerbs outside it) |

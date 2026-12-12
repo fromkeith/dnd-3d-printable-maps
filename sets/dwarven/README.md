@@ -15,7 +15,7 @@ Every styled piece authored in `src/geo.py` for the dwarven vault. Floors, walls
 | `chest` | prop | 20.0 x 14.1 x 17.0 | - | ![chest](img/chest.png) |
 | `column` | column prop | 24.0 x 24.0 x 25.0 | - | ![column](img/column.png) |
 | `cupboard` | prop | 28.0 x 13.0 x 30.0 | - | ![cupboard](img/cupboard.png) |
-| `dais` | raised dais surface | 50.5 x 50.5 x 19.7 | `base_dais` | ![dais](img/dais.png) |
+| `dais` | raised dais surface | 50.5 x 50.5 x 19.7 | `base_floor` | ![dais](img/dais.png) |
 | `door_jamb` | double-doorway surface | 50.8 x 12.7 x 30.4 | `base_swall_2x1` | ![door_jamb](img/door_jamb.png) |
 | `door_leaf` | door leaf (moving part) | 29.4 x 30.4 x 4.4 | - | ![door_leaf](img/door_leaf.png) |
 | `door_single_jamb` | single-doorway surface | 50.8 x 12.7 x 30.4 | `base_swall_2x1` | ![door_single_jamb](img/door_single_jamb.png) |
@@ -30,7 +30,7 @@ Every styled piece authored in `src/geo.py` for the dwarven vault. Floors, walls
 | `floor_rock` | floor surface | 50.5 x 50.5 x 7.0 | `base_floor` | ![floor_rock](img/floor_rock.png) |
 | `frieze` | frieze insert | 39.2 x 3.2 x 2.8 | - | ![frieze](img/frieze.png) |
 | `gold_pile` | prop | 32.0 x 32.0 x 12.8 | - | ![gold_pile](img/gold_pile.png) |
-| `platform` | raised platform surface | 50.5 x 50.5 x 19.7 | `base_platform` | ![platform](img/platform.png) |
+| `platform` | raised platform surface | 50.5 x 50.5 x 19.7 | `base_floor` | ![platform](img/platform.png) |
 | `platform_corner_round` | round-corner platform surface | 50.5 x 50.5 x 19.7 | `base_platform_corner_round` | ![platform_corner_round](img/platform_corner_round.png) |
 | `sarcophagus` | prop | 40.0 x 20.0 x 19.0 | - | ![sarcophagus](img/sarcophagus.png) |
 | `stair` | straight stair | 50.8 x 50.8 x 31.4 | - | ![stair](img/stair.png) |

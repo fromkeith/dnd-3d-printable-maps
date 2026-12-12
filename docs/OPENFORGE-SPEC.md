@@ -91,8 +91,9 @@ The two halves of a tile are named so the viewer tells you which is which:
 | `base_*` | the 6 mm **connector frame** — every socket and the dovetail live here | `base_floor`, `base_swall_2x1` |
 | `template_*` | the plain **surface** that drops onto a base; has no connector of its own | `template_floor_2x2`, `template_wall_2x1` |
 
-`web/generic.glb` is the connector catalogue: our floor bases, dais/platform
-bases and the wall-side `base_swall_*` frames. `web/openforge.glb` is the 21
+`web/generic.glb` is the connector catalogue: our floor bases (a raised dais or
+platform is a floor replacement and rides `base_floor`), the curved platform
+corner and the wall-side `base_swall_*` frames. `web/openforge.glb` is the 21
 imported reference pieces, unmodified. `web/template.glb` is the plain tops and
 wall surfaces (`template_wall_*`; the former `swall_*` duplicate is retired).
 Styled variants (brick, wood, dwarven, nature) are made by **decorating a

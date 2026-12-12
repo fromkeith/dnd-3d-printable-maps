@@ -94,10 +94,10 @@ BASES = {
     "base_floor_half": bases.floor_half_base,
     "base_floor_small": bases.floor_small_base,
     "base_floor_4x1": lambda: geo.base_frame((4 * P.GRID, P.GRID)),
-    "base_dais": bases.dais_base,
     "base_stair": bases.stair_base,
-    # modular raised platform: one square tile (all square positions) + one round corner
-    "base_platform": bases.platform_base,
+    # a raised dais/platform is a raised floor replacement and rides base_floor:
+    # the square frame was a duplicate registration, only the curved corner is a
+    # genuinely different connector.
     "base_platform_corner_round": bases.platform_corner_round_base,
     # bridge decks are surfaces on base_floor_small / base_floor_half (a deck is
     # a floor tile with kerbs), so there is no bridge base any more.
@@ -318,7 +318,7 @@ def platform_demo(parts, base_parts):
     def cell(r, c):
         return ((c - (N - 1) / 2) * step, ((N - 1) / 2 - r) * step)
 
-    SQ = ("base_platform", "platform", 0)
+    SQ = ("base_floor", "platform", 0)
     pieces = {}
     # 2x2 square platform at rows 0..1, cols 0..1: all square tiles
     for r in (0, 1):
@@ -601,7 +601,7 @@ def vault_bay(parts, base_parts):
     # dais replaces the centre floor tile (2x2 raised floor: base + surface),
     # four columns around it (all standing on the finished floor)
     cx, cy = step + T / 2, step + T / 2
-    scene["base_dais"] = geo.stamp_center(base_parts["base_dais"], cx, cy, 0.0)
+    scene["base_floor"] = geo.stamp_center(base_parts["base_floor"], cx, cy, 0.0)
     scene["dais"] = geo.stamp_pose_center(parts["dais"], cx, cy, 0.0)
     c = P.COL_PLINTH / 2
     for k, (mx, my) in enumerate(((38.1, 38.1), (span - 38.1, 38.1),

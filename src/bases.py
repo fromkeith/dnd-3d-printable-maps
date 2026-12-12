@@ -106,21 +106,11 @@ def wall_base_name(length):
 
 
 # --------------------------------------------------------------- raised set
-def dais_base():
-    """6 mm connector base for the raised dais (a raised FLOOR replacement).
-
-    The dais is not stacked on a floor tile: it replaces one, so it mates to
-    the surrounding grid with the same four-edge flex sockets as base_floor.
-    The dais surface's 5 mm floor-level foot closes the sockets.
-    """
-    return geo.base_frame((P.TILE, P.TILE))
-
-
-# --------------------------------------------------- modular raised platform
-def _platform_tile(edges):
-    """Plain 50.8 square 6 mm connector base; sockets on the named edges."""
-    t = P.TILE
-    return geo.base_frame((t, t), edges)
+# A raised dais or platform is a raised FLOOR replacement, so it mates to the
+# surrounding grid with the same four-edge flex sockets as `base_floor` - it is
+# the same connector, not a second frame. `base_dais` / `base_platform` were
+# duplicate registrations of `base_floor` and are gone; the `dais` / `platform`
+# surfaces ride `base_floor`. Only the curved frame is genuinely different.
 
 
 def _sockets_for(shape, size, edges=("+x", "-x", "+y", "-y")):
@@ -135,16 +125,6 @@ def _sockets_for(shape, size, edges=("+x", "-x", "+y", "-y")):
             if geo.socket_inside(shape, edge, u, size):
                 cuts += geo.socket_at(size, edge, u)
     return cuts
-
-
-def platform_base():
-    """Connector base for the raised platform: four edges, eight flex sockets.
-
-    Deliberately the same connector as base_floor (the platform is a raised
-    floor replacement, so it must mate at z=3); the raised body is the
-    `platform` surface that sits on this base.
-    """
-    return _platform_tile(("+x", "-x", "+y", "-y"))
 
 
 def platform_corner_round_base():

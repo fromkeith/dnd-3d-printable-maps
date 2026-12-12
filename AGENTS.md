@@ -70,12 +70,14 @@
 
 `src/bases.py` holds the **unstyled functional primitives** — the envelope +
 connectors/openings only, no texture: `base_floor`, `base_floor_half` (10 × 5 ft),
-`base_floor_small` (5 × 5 ft), `base_floor_4x1`, `base_dais`, `base_stair`, the
-platform pair, the **separate-wall kit** (`base_swall_1x1..4x1`: half-inch base
-with flex sockets + dovetail rib), and the **bridge kit** (a deck is a floor tile
-with kerbs, so it is a SURFACE on a standard floor base: `bridge_mid_5` /
+`base_floor_small` (5 × 5 ft), `base_floor_4x1`, `base_stair`, the curved
+`base_platform_corner_round`, the **separate-wall kit** (`base_swall_1x1..4x1`:
+half-inch base with flex sockets + dovetail rib), and the **bridge kit** (a deck is
+a floor tile with kerbs, so it is a SURFACE on a standard floor base: `bridge_mid_5` /
 `bridge_end_5` ride `base_floor_small`, `bridge_mid_10` / `bridge_end_10` ride
-`base_floor_half`; one 5 ft cell per piece, two ends alone = 10 ft).
+`base_floor_half`; one 5 ft cell per piece, two ends alone = 10 ft). A raised
+platform or dais is a floor replacement and rides `base_floor`; the square
+`base_platform` / `base_dais` frames were duplicate registrations and are gone.
 
 Walls are **not** bases: every straight wall, doorway, window, the hearth and the
 round vault frame is a SURFACE on `base_swall_<n>x1`, and a corner is two straight

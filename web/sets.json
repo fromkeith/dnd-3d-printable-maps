@@ -9,14 +9,6 @@
    "thumbnail": "sets/generic.png",
    "members": [
     {
-     "name": "base_dais",
-     "kind": "connector base",
-     "size": "50.8 x 50.8 x 6.0",
-     "needs": null,
-     "reference": "of_2x2",
-     "img": "img/base_dais.png"
-    },
-    {
      "name": "base_floor",
      "kind": "connector base",
      "size": "50.8 x 50.8 x 6.0",
@@ -47,14 +39,6 @@
      "needs": null,
      "reference": "of_1x1",
      "img": "img/base_floor_small.png"
-    },
-    {
-     "name": "base_platform",
-     "kind": "connector base",
-     "size": "50.8 x 50.8 x 6.0",
-     "needs": null,
-     "reference": "of_2x2",
-     "img": "img/base_platform.png"
     },
     {
      "name": "base_platform_corner_round",
@@ -98,12 +82,10 @@
     }
    ],
    "bulk_preset": {
-    "base_dais": 1,
     "base_floor": 1,
     "base_floor_4x1": 1,
     "base_floor_half": 1,
     "base_floor_small": 1,
-    "base_platform": 1,
     "base_platform_corner_round": 1,
     "base_swall_1x1": 1,
     "base_swall_2x1": 1,
@@ -275,7 +257,7 @@
      "name": "dais",
      "kind": "raised dais surface",
      "size": "50.5 x 50.5 x 19.7",
-     "needs": "base_dais",
+     "needs": "base_floor",
      "reference": null,
      "img": "img/dais.png"
     },
@@ -395,7 +377,7 @@
      "name": "platform",
      "kind": "raised platform surface",
      "size": "50.5 x 50.5 x 19.7",
-     "needs": "base_platform",
+     "needs": "base_floor",
      "reference": null,
      "img": "img/platform.png"
     },
@@ -594,11 +576,9 @@
    ],
    "bulk_preset": {
     "barrel": 1,
-    "base_dais": 1,
-    "base_floor": 7,
+    "base_floor": 9,
     "base_floor_half": 2,
     "base_floor_small": 2,
-    "base_platform": 1,
     "base_platform_corner_round": 1,
     "base_stair": 1,
     "base_swall_1x1": 1,
