@@ -155,7 +155,6 @@ def _check_bases(bases, parts=None):
         "base_swall_2x1": (P.TILE, P.WALL_BASE_D, P.BASE_H + P.DT_DEPTH),
         "base_swall_3x1": (3 * P.GRID, P.WALL_BASE_D, P.BASE_H + P.DT_DEPTH),
         "base_swall_4x1": (4 * P.GRID, P.WALL_BASE_D, P.BASE_H + P.DT_DEPTH),
-        "base_corner": (P.TILE + P.WALL_T, P.TILE + P.WALL_T, P.WALL_TOTAL),
         "base_fireplace": (P.TILE, 16.0, P.WALL_TOTAL),
         "base_dais": (P.TILE, P.TILE, P.BASE_H),
         "base_stair": (P.TILE, P.TILE, P.BASE_H + P.STAIR_H),
@@ -289,12 +288,12 @@ def _check_bases(bases, parts=None):
                            width / 2 + P.BRIDGE_WING * 0.6, 2.0])
               and solid_at(m, [-P.BRIDGE_END_LEN / 2 + 1.0,
                                -width / 2 - P.BRIDGE_WING * 0.6, 2.0]))
-    check("base corner wraps a 2x2 tile",
-          pocket_open(bases["base_corner"], [-19.0, 6.35, P.MAG_Z], [1, 0, 0], 50.0))
     # a doorway/window is a wall surface on base_swall_2x1 (no full-height
     # door or window base); their opening/slot gates live in run_checks().
     # The one-piece base_wall* frames (legacy horizontal bore) are retired:
     # every straight wall is now a surface on base_swall_<n>x1, gated above.
+    # A corner is two straight walls meeting at 90 degrees, so there is no
+    # base_corner either.
     check("base fireplace firebox is open",
           pocket_open(bases["base_fireplace"], [0, 9, 10], [0, -1, 0], 6.0))
 
@@ -461,13 +460,67 @@ def run_checks(parts, bases=None, wall_surfaces=()):
         if bases is not None:
             _wall_seat_gate(name, m, bases[base_key])
 
-    # No one-piece straight wall may creep back in. The L corner is the only
-    # exception: a rigid L cannot slide onto a rigid L (docs/BASES.md).
-    straight = [n for n in parts if n.startswith("wall_") and n != "wall_corner"]
+    # No one-piece straight wall may creep back in. A corner is not exempt:
+    # it is two straight surfaces meeting at 90 degrees (docs/BASES.md).
+    straight = [n for n in parts if n.startswith("wall_")]
     check("every straight styled wall is a two-part surface on a base",
           bool(straight)
           and all(parts[n].bounds[0][2] >= P.BASE_H - 0.01 for n in straight),
-          f"{len(straight)} walls, corner excluded")
+          f"{len(straight)} walls")
+
+    # -- corner = two straight walls meeting at 90 degrees (no corner piece) --
+    # The user replaced the printed L with two straights (R7.3): gate the joint
+    # as built, so a layout change cannot silently overlap the arms or open the
+    # corner. `geo.corner_arms` is the one layout the demos also use.
+    if bases is not None:
+        s0 = parts["wall_straight"]
+        bp0 = bases[baselib.wall_base_name(s0.extents[0])]
+        arms = geo.corner_arms(s0, bp0, -P.WALL_T, -P.WALL_T, 0)
+        sv, sh = arms["surface_v"], arms["surface_h"]
+        bv, bh = arms["base_v"], arms["base_h"]
+
+        def _v(a, b):
+            c = geo.intersection([a, b], engine="manifold")
+            return 0.0 if c is None else float(c.volume)
+
+        check("corner arms do not interpenetrate (R2.1/R2.4)",
+              _v(sv, sh) <= 1e-6 and _v(bv, bh) <= 1e-6,
+              f"surface {_v(sv, sh):.3f}, base {_v(bv, bh):.3f} mm3")
+        butt = abs(sh.bounds[0][0] - sv.bounds[1][0])
+        ovl = (min(sv.bounds[1][1], sh.bounds[1][1])
+               - max(sv.bounds[0][1], sh.bounds[0][1]))
+        check("corner arms butt face-to-face, no gap (R2.2)",
+              butt <= 0.02 and ovl >= P.WALL_T - 0.1,
+              f"{butt:.3f} mm gap, {ovl:.1f} mm shared face")
+        bbutt = abs(bh.bounds[0][0] - bv.bounds[1][0])
+        bovl = (min(bv.bounds[1][1], bh.bounds[1][1])
+                - max(bv.bounds[0][1], bh.bounds[0][1]))
+        check("corner arm BASES butt face-to-face (R2.1)",
+              bbutt <= 0.02 and bovl >= P.WALL_T - 0.1,
+              f"{bbutt:.3f} mm gap, {bovl:.1f} mm shared face")
+        lo = np.minimum(sv.bounds[0], sh.bounds[0])
+        hi = np.maximum(sv.bounds[1], sh.bounds[1])
+        check("corner block is 63.5 x 50.8 as built (R7.12)",
+              abs((hi[0] - lo[0]) - (P.TILE + P.WALL_T)) <= 0.15
+              and abs((hi[1] - lo[1]) - P.TILE) <= 0.15,
+              f"{hi[0]-lo[0]:.1f} x {hi[1]-lo[1]:.1f}")
+        zc = P.TILE_TOTAL - 0.5
+        check("corner leaves the wrapped floor cell clear (50.8 x 50.8)",
+              not solid_at(sv, [1.0, 1.0, zc]) and not solid_at(sh, [1.0, 1.0, zc]),
+              "room-side cell is void")
+        check("corner inside post is a full wall thickness",
+              solid_at(sv, [-1.0, 1.0, zc]) and solid_at(sh, [1.0, -1.0, zc]))
+        check("corner arms use two identical straight pieces (no corner print)",
+              abs(sv.volume - sh.volume) <= 0.5
+              and abs(sv.bounds[0][2] - P.BASE_H) <= 0.02
+              and abs(sh.bounds[0][2] - P.BASE_H) <= 0.02,
+              f"{sv.volume:.1f} / {sh.volume:.1f} mm3, foot at {sv.bounds[0][2]:.1f}")
+        # the surface closes the socket band on each arm (magnets stay trapped)
+        cov = all(abs(a.bounds[0][i] - b.bounds[0][i]) <= 0.05
+                  and abs(a.bounds[1][i] - b.bounds[1][i]) <= 0.05
+                  for a, b in ((sv, bv), (sh, bh)) for i in (0, 1))
+        check("corner arm surfaces cover their base sockets (R2.4)", cov,
+              "every arm's socket band is closed by its wall")
 
     # -- magnet pockets: OpenForge bore, open at the face, blind inside ------
     check("magnet bore is the OpenForge spec (5.0 dia x 3.0 deep, R7.12)",
@@ -486,9 +539,6 @@ def run_checks(parts, bases=None, wall_surfaces=()):
     # base leaves 0.5 mm of skin. Compatibility is a hard requirement.
     check("magnet bore keeps the OpenForge base skin (>=0.5 mm)",
           (P.BASE_H - P.MAG_DIA) / 2 >= 0.5, f"{(P.BASE_H - P.MAG_DIA) / 2:.2f} mm")
-    check("corner inner magnet pocket is open",
-          pocket_open(parts["wall_corner"], [-19.0, 6.35, P.MAG_Z], [-1, 0, 0],
-                      P.MAG_DEPTH - 0.4))
 
     # -- wall envelope ------------------------------------------------------
     w = parts["wall_straight"]
@@ -635,13 +685,6 @@ def run_checks(parts, bases=None, wall_surfaces=()):
           abs(sill - w0) <= 0.02 and abs(head - w1) <= 0.02,
           f"sill {sill:.2f} (floor+{sill - P.TILE_TOTAL:.2f}), "
           f"head {head:.2f} (clear {head - sill:.2f})")
-
-    # -- corner footprint ---------------------------------------------------
-    c = parts["wall_corner"]
-    check("corner wraps a 2x2 tile (63.5 body, 50.8 clear opening)",
-          np.allclose(c.extents[:2], [P.TILE + P.WALL_T] * 2, atol=0.02)
-          and pocket_open(c, [-19.0, 6.35, P.MAG_Z], [1, 0, 0], 50.0),
-          f"{c.extents[:2]}")
 
     # -- raised floors: platform + dais, measured from the finished floor -----
     # A raised floor replaces a floor tile: its foot is on the connector base
@@ -871,7 +914,6 @@ def run_checks(parts, bases=None, wall_surfaces=()):
         "wall_straight": (P.TILE, P.WALL_T),
         "wall_long": (3 * P.GRID, P.WALL_T),
         "wall_tiny": (P.GRID, P.WALL_T),
-        "wall_corner": (P.TILE + P.WALL_T, P.TILE + P.WALL_T),
         "wall_niche": (P.TILE, P.WALL_T),
         "wall_crypt": (P.TILE, P.WALL_T),
         "wall_arch": (P.TILE, P.WALL_T),

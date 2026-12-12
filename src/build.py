@@ -46,7 +46,6 @@ PARTS = {
     "wall_window": geo.wall_window,
     "wall_mossy": geo.wall_mossy,
     "window_square": geo.window_square,
-    "wall_corner": geo.wall_corner,
     "door_jamb": geo.door_jamb,
     "door_leaf": geo.door_leaf,
     "door_single_jamb": geo.door_single_jamb,
@@ -92,7 +91,6 @@ BASES = {
     "base_floor": bases.floor_base,
     "base_floor_half": bases.floor_half_base,
     "base_floor_small": bases.floor_small_base,
-    "base_corner": bases.corner_base,
     "base_fireplace": bases.fireplace_base,
     "base_dais": bases.dais_base,
     "base_stair": bases.stair_base,
@@ -151,8 +149,8 @@ def place_floor(scene, key, parts, bases, name, x, y, z=0.0):
 # Same architecture as the floors: a styled `wall_*` builder is the SURFACE; the
 # connector (rib + flex sockets) lives in `base_swall_<n>x1` underneath. Which
 # base a surface rides is derived from its as-built length, never a table
-# (R8.1). `wall_corner` is an L footprint and does not fit the slide-on joint.
-WALL_EXCEPTIONS = ("wall_corner",)
+# (R8.1). A corner is not a piece: two straight walls meet at 90 degrees (see
+# `place_corner`), so every wall part is a slide-on surface.
 
 
 def wall_surfaces(parts):
@@ -162,13 +160,11 @@ def wall_surfaces(parts):
     height, and its as-built length names a base_swall_* connector. That covers
     the styled walls, the door jambs and the window without a hand-kept list:
     floors are too short, raised platforms too wide for the inch grid, and
-    one-piece walls still stand on the bed (z=0) — so a surface cannot silently
-    drop out of the checks, and a new one is gated the moment it builds.
+    props stand on the bed (z=0) — so a surface cannot silently drop out of the
+    checks, and a new one is gated the moment it builds.
     """
     out = []
     for n, m in parts.items():
-        if n in WALL_EXCEPTIONS:
-            continue
         if m.bounds[0][2] < P.BASE_H - 0.01:        # not standing on a base
             continue
         if m.bounds[1][2] < P.BASE_H + P.WALL_T:    # not wall height
@@ -200,6 +196,15 @@ def place_wall(scene, key, parts, base_parts, name, x, y, z=0.0, deg=0.0):
     scene[f"base_{key}"] = geo.stamp_pose_origin(b, cx, cy, z)
 
 
+# A corner is not a piece: two straight walls meet at 90 degrees on the grid
+# (`geo.corner_arms` owns the layout; demos and checks share it).
+def place_corner(scene, key, parts, base_parts, name, x, y, ang=0):
+    """Stamp an L corner built from two straight wall pairs (surface + base)."""
+    b = base_parts[bases.wall_base_name(parts[name].extents[0])]
+    for tag, m in geo.corner_arms(parts[name], b, x, y, ang).items():
+        scene[f"{key}_{tag}"] = m
+
+
 def build_parts():
     return {name: fn() for name, fn in PARTS.items()}
 
@@ -216,7 +221,7 @@ def diorama(parts):
         "floor_plain", "floor_cracked", "floor_large", "floor_rock", "floor_carpet",
         "floor_mosaic", "floor_grate", "floor_dirt", "floor_moss", "floor_maple",
         "floor_gravel",
-        "wall_straight", "wall_long", "wall_tiny", "wall_corner", "wall_arch",
+        "wall_straight", "wall_long", "wall_tiny", "wall_arch",
         "wall_niche", "wall_crypt", "wall_pilaster", "wall_art", "wall_window",
         "wall_rubble", "wall_wood", "wall_steel", "wall_mossy", "window_square",
         "fireplace",
@@ -376,12 +381,18 @@ def single_door_demo(parts, base_parts):
 
 
 def wrap_demo(parts, base_parts):
-    """Corner + two floor tiles + a straight wall, to check the wrap and run."""
+    """Corner + two floor tiles + a straight wall, to check the wrap and run.
+
+    The corner is two straight walls meeting at 90 degrees (there is no corner
+    piece): `place_corner` builds the L, then a normal straight run continues
+    along the back edge.
+    """
     g = P.TILE_GAP
     T = P.TILE
     scene = {}
     place_floor(scene, "floor_plain", parts, base_parts, "floor_plain", 0, 0)
-    scene["wall_corner"] = geo.stamp(parts["wall_corner"], -P.WALL_T, -P.WALL_T)
+    place_corner(scene, "corner", parts, base_parts, "wall_straight",
+                 -P.WALL_T, -P.WALL_T)
     place_floor(scene, "floor_cracked", parts, base_parts, "floor_cracked", T + g, 0)
     place_wall(scene, "wall_straight", parts, base_parts, "wall_straight",
                T + g, -P.WALL_T)
@@ -535,14 +546,13 @@ def vault_bay(parts, base_parts):
     st.apply_transform(trimesh.transformations.rotation_matrix(np.pi / 2, [0, 0, 1]))
     scene["stair"] = geo.stamp(st, stair_ij[0] * step, stair_ij[1] * step)
 
-    # wrap corners: openings fit the four corner floor tiles
+    # corners: two straight walls meeting at 90 degrees (no corner piece)
     for k, (x, y, ang) in enumerate(((-P.WALL_T, -P.WALL_T, 0),
                                      (2 * step, -P.WALL_T, 90),
                                      (2 * step, 2 * step, 180),
                                      (-P.WALL_T, 2 * step, 270))):
-        m = parts["wall_corner"].copy()
-        m.apply_transform(trimesh.transformations.rotation_matrix(np.radians(ang), [0, 0, 1]))
-        scene[f"corner_{k}"] = geo.stamp(m, x, y)
+        place_corner(scene, f"corner_{k}", parts, base_parts, "wall_straight",
+                     x, y, ang)
 
     # front middle: centred round vault door
     vbx = step

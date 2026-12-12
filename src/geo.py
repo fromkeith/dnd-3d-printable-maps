@@ -729,48 +729,6 @@ def wall_tiny():
     return as_wall_surface(body, L)
 
 
-def wall_corner():
-    """Corner that WRAPS a 2x2 floor tile: 63.5 square, 50.8 clear opening.
-
-    The arms run the full tile edge plus one wall thickness so the corner meets
-    the adjacent wall runs; the tile sits in the 50.8 opening.
-    """
-    L = P.TILE + P.WALL_T                    # 63.5 outer
-    t = P.WALL_T
-    inset = L / 2 - t / 2
-    horiz = wall_body(L)
-    horiz.apply_translation([0, -inset, 0])
-    vert = wall_body(L)
-    vert.apply_transform(trimesh.transformations.rotation_matrix(np.pi / 2, [0, 0, 1]))
-    vert.apply_translation([-inset, 0, 0])
-    body = union([horiz, vert], engine="manifold")
-    cuts = []
-    r, depth, cl = P.MAG_R, P.MAG_DEPTH, P.MAG_CLEAN
-    # pockets at the two free arm ends (connect to adjacent wall runs)
-    c = cyl_axis("X", r, -(depth + cl), 0)
-    c.apply_translation([L / 2 - depth + (depth + cl) / 2, -inset, P.MAG_Z])
-    cuts.append(c)
-    c = cyl_axis("Y", r, -(depth + cl), 0)
-    c.apply_translation([-inset, L / 2 - depth + (depth + cl) / 2, P.MAG_Z])
-    cuts.append(c)
-    # pockets on the inner faces (connect to the wrapped floor tile)
-    inner = -L / 2 + t
-    centre = inner + P.TILE / 2
-    c = cyl_axis("X", r, -(depth + 2), 0)
-    c.apply_translation([inner - depth / 2, centre, P.MAG_Z])
-    cuts.append(c)
-    c = cyl_axis("Y", r, -(depth + 2), 0)
-    c.apply_translation([centre, inner - depth / 2, P.MAG_Z])
-    cuts.append(c)
-    # ashlar on both outer faces and both re-entrant inner faces
-    zlo, zhi = P.BASE_H + 1.0, P.WALL_TOTAL - P.WALL_CAP - 0.5
-    _face_cuts(cuts, "y", -L / 2, -1, -L / 2, L / 2, zlo, zhi)
-    _face_cuts(cuts, "x", -L / 2, -1, -L / 2, L / 2, zlo, zhi)
-    _face_cuts(cuts, "y", inner, +1, inner, L / 2, zlo, zhi)
-    _face_cuts(cuts, "x", inner, +1, inner, L / 2, zlo, zhi)
-    return difference([body, union(cuts, engine="manifold")], engine="manifold")
-
-
 def _doorway(surface, dc, width):
     """Cut a drop-in doorway into a two-part wall SURFACE.
 
@@ -1681,6 +1639,42 @@ def gold_pile():
 
 
 # ------------------------------------------------------------------ assembly
+_CORNER_EDGES = {0: ("bottom", "left"), 90: ("bottom", "right"),
+                 180: ("top", "right"), 270: ("top", "left")}
+
+
+def corner_arms(surface, base, x=0.0, y=0.0, ang=0):
+    """The two straight wall pairs that form an L corner (there is no corner piece).
+
+    `x, y` is the block MIN CORNER and `ang` turns the L about Z exactly as the
+    retired one-piece corner was posed, so the room layouts did not move. The
+    vertical arm owns the 12.7 x 12.7 corner square; the horizontal arm starts
+    one wall thickness in, so the two bases BUTT face-to-face instead of
+    interpenetrating and the square becomes the small post at the inside corner.
+    Both arms carry the normal slide-on joint on their own base_swall_<n>x1.
+
+    Returns {"surface_v", "base_v", "surface_h", "base_h"} in the assembled
+    pose; the demos and `checks` both read this, so the corner has one layout.
+    """
+    L = P.TILE + P.WALL_T
+    h_edge, v_edge = _CORNER_EDGES[int(round(ang)) % 360]
+    vx = x if v_edge == "left" else x + L - P.WALL_T
+    vy = y if h_edge == "bottom" else y + L - P.TILE
+    hx = x if v_edge == "right" else x + P.WALL_T
+    hy = y if h_edge == "bottom" else y + L - P.WALL_T
+    out = {}
+    for tag, px, py, deg in (("v", vx, vy, 90), ("h", hx, hy, 0)):
+        s, b = surface.copy(), base.copy()
+        if deg:
+            R = trimesh.transformations.rotation_matrix(np.radians(deg), [0, 0, 1])
+            s.apply_transform(R)
+            b.apply_transform(R)
+        cx, cy = px + b.extents[0] / 2, py + b.extents[1] / 2
+        out[f"surface_{tag}"] = stamp_pose_origin(s, cx, cy)
+        out[f"base_{tag}"] = stamp_pose_origin(b, cx, cy)
+    return out
+
+
 def stamp(mesh, x, y, z=0.0):
     """World placement: footprint min-corner at (x,y), resting on z."""
     m = mesh.copy()

@@ -28,7 +28,6 @@ Source of truth:
 | `base_bridge_end_5` | 12.7 × 33.4 | 12.0 | 2.5 ft abutment end: span magnet, two shore piers, splayed wings; two ends = 5 ft |
 | `base_bridge_mid_10` | 25.4 × 54.0 | 8.6 | 10 ft wide × 5 ft span, 3 span magnets (0, ±12.7); 50.8 clear deck |
 | `base_bridge_end_10` | 12.7 × 58.8 | 12.0 | 2.5 ft abutment end: 3 span magnets, two piers, splayed wings |
-| `base_corner` | 63.5 × 63.5 | 31.4 | arm-end magnets + 2 inner-face magnets; 50.8 clear opening wraps a 2×2 tile |
 | `base_fireplace` | 50.8 × 16.0 | 31.4 | gabled firebox + mantel; end magnets only |
 | `base_dais` | 50.8 × 50.8 | 6.0 | raised-floor connector: 8 flex sockets at z=3, 13.7 hollow band |
 | `base_stair` | 50.8 × 50.8 | 31.4 | no magnets (rests on a floor tile) |
@@ -178,7 +177,7 @@ def wall_arrow_slit():
 | `wall_straight`, `wall_rubble`, `wall_wood`, `wall_steel`, `wall_art`, `wall_window`, `wall_mossy`, `wall_pilaster`, `wall_niche`, `wall_crypt`, `wall_arch` | `base_swall_2x1` (+ style or opening) |
 | `wall_long` | `base_swall_3x1` |
 | `wall_tiny` | `base_swall_1x1` (the surface covers the whole 1 in top: a ½ in wall + a floor-level apron) |
-| `wall_corner` | **still one-piece** (`base_corner` shape, own base band + bores) — see below |
+| corner | **not a piece**: two straight walls meeting at 90° on the grid (`geo.corner_arms`) |
 | `door_jamb` / `door_leaf` | `base_swall_2x1` + leaf (the leaf is a separate moving part) |
 | `door_single_jamb` / `door_single_leaf` | `base_swall_2x1` + leaf |
 | `window_square` | `base_swall_2x1` (16 × 16 clear opening, sill 5 above the floor) |
@@ -214,25 +213,14 @@ surface has no connector or magnet bore of its own.
   bbox — decoration may bulge past the base) and derives the base from the
   as-built length. `web/walls.glb` shows every pair plus one exploded joint.
 
-### Why `wall_corner` is not converted yet
+### Corners are two straight walls
 
-The corner is an **L** (63.5 × 63.5, arms 12.7 wide). A rigid L surface cannot
-slide onto a rigid L base along a straight line: the second arm would have to
-sweep through the base's second arm. It needs its own `base_corner_l` and a
-different joint, not a variation of `base_swall_*`:
-
-- **recommended:** a **drop-on** corner — two mitred ribs on the L base and two
-  matching grooves in the surface that are open at the **bottom** (drop straight
-  down, glue + gravity retain; XY located by the ribs). The base also needs
-  flex sockets on its **two inner (floor-facing) faces**, 2 per 50.8 edge,
-  aligned with the wrapped 2x2 tile's socket pitch.
-- **alternative:** a slide-on corner with a real rib on one arm only and a flat
-  seat on the other (locates and holds lift along one arm, glue along the other),
-  which keeps the slide-on insertion path.
-
-Either way the corner's arm-end and inner-face horizontal bores (the legacy
-Ø5 × 3 system) go away with its base band. Until then `wall_corner` is the only
-one-piece wall and stands 5 mm shorter than the surfaces in the demos.
+There is no corner piece. A corner is formed by **two straight walls meeting at
+90 degrees on the grid**: one 2 in base butts its end face against the other's
+side face (the inside corner becomes a small post), and both arms carry the
+normal `base_swall_2x1` slide-on joint. `geo.corner_arms()` owns that layout, so
+the demos (`web/wrap.glb`, `web/assembly.glb`) and `checks.py` cannot drift
+apart. The former one-piece `wall_corner` + `base_corner` are retired.
 
 `vault_frame` / `vault_wheel`, props and nature do **not** have bases yet. If you
 need themes for them, add `base_vault_frame`, `base_shelf`, `base_brazier`,

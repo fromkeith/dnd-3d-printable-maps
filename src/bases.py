@@ -12,7 +12,6 @@ Themes/variations are made by taking a base and adding a style pass (the styled
 new piece types. Every base uses the same `geo` primitives as the styled pieces,
 so connectors and spec dimensions match exactly.
 """
-import numpy as np
 import trimesh
 from shapely.geometry import Polygon
 from trimesh.boolean import union, difference
@@ -86,34 +85,8 @@ def wall_base_name(length):
     return f"base_swall_{n}x1"
 
 
-def corner_base():
-    """L corner that wraps a 2x2 tile (63.5 body, 50.8 clear opening)."""
-    L = P.TILE + P.WALL_T
-    t = P.WALL_T
-    inset = L / 2 - t / 2
-    horiz = geo.wall_body(L)
-    horiz.apply_translation([0, -inset, 0])
-    vert = geo.wall_body(L)
-    vert.apply_transform(trimesh.transformations.rotation_matrix(np.pi / 2, [0, 0, 1]))
-    vert.apply_translation([-inset, 0, 0])
-    body = union([horiz, vert], engine="manifold")
-    cuts = []
-    r, depth, cl = P.MAG_R, P.MAG_DEPTH, P.MAG_CLEAN
-    c = geo.cyl_axis("X", r, -(depth + cl), 0)
-    c.apply_translation([L / 2 - depth + (depth + cl) / 2, -inset, P.MAG_Z])
-    cuts.append(c)
-    c = geo.cyl_axis("Y", r, -(depth + cl), 0)
-    c.apply_translation([-inset, L / 2 - depth + (depth + cl) / 2, P.MAG_Z])
-    cuts.append(c)
-    inner = -L / 2 + t
-    centre = inner + P.TILE / 2
-    c = geo.cyl_axis("X", r, -(depth + 2), 0)
-    c.apply_translation([inner - depth / 2, centre, P.MAG_Z])
-    cuts.append(c)
-    c = geo.cyl_axis("Y", r, -(depth + 2), 0)
-    c.apply_translation([centre, inner - depth / 2, P.MAG_Z])
-    cuts.append(c)
-    return _clean(body, cuts)
+# A corner is not a base: two straight walls meet at 90 degrees on the grid
+# (one 2 in base butts its end face against the other's side face).
 
 
 # -------------------------------------------------------------------- doors
