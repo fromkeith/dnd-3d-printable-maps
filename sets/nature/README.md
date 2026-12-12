@@ -1,6 +1,6 @@
 # Nature set (`nature`)
 
-The nature kit (docs/NATURE-KIT.md). Its floor tiles are **one-piece**: the OpenForge connector is built into the tile, so there is no separate base to print or glue. The tuft, bush, log, tree trunk and canopy are floor dressing and carry no connector.
+The nature kit (docs/NATURE-KIT.md). Its four floors are **surfaces** on `base_floor`, like every other floor: the connector is in the base, each floor declares its own height (the dirt, moss, maple-litter and gravel beds all sit below the walkable plane) and each shows the 5-ft grid. The tuft, bush, log, tree trunk and canopy are floor dressing and carry no connector.
 
 **9 members.** One GLB: `web/nature.glb`. The screenshots below are isolated renders of that GLB; the print files sit beside them in `sets/nature/stl/`. Bulk preset `nature-set` (mapping in `web/sets.json`).
 
