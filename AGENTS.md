@@ -65,19 +65,47 @@
 
 `src/bases.py` holds the **unstyled functional primitives** — the envelope +
 connectors/openings only, no texture: `base_floor`, `base_floor_half` (10 × 5 ft),
-`base_floor_small` (5 × 5 ft), `base_wall`, `base_wall_long`, `base_wall_half`,
-`base_wall_end`, `base_corner`, `base_door_double`, `base_door_single`,
-`base_window_square`, `base_fireplace`, `base_dais`, `base_stair`, the platform
-pair, and the **bridge kit** (a deck is a floor tile with kerbs, so it is a
-SURFACE on a standard floor base: `bridge_mid_5` / `bridge_end_5` ride
-`base_floor_small`, `bridge_mid_10` / `bridge_end_10` ride `base_floor_half`;
-one 5 ft cell per piece, two ends alone = 10 ft).
+`base_floor_small` (5 × 5 ft), `base_floor_4x1`, `base_dais`, `base_stair`, the
+platform pair, the **separate-wall kit** (`base_swall_1x1..4x1`: half-inch base
+with flex sockets + dovetail rib), and the **bridge kit** (a deck is a floor tile
+with kerbs, so it is a SURFACE on a standard floor base: `bridge_mid_5` /
+`bridge_end_5` ride `base_floor_small`, `bridge_mid_10` / `bridge_end_10` ride
+`base_floor_half`; one 5 ft cell per piece, two ends alone = 10 ft).
+
+Walls are **not** bases: every straight wall, doorway, window, the hearth and the
+round vault frame is a SURFACE on `base_swall_<n>x1`, and a corner is two straight
+walls meeting at 90 degrees (`geo.corner_arms`) — nothing to print for the corner.
+The one-piece `base_wall*`, `base_corner`, `base_fireplace`, `base_vault_frame`,
+`base_door_*` and `base_window_square` frames are retired (legacy horizontal Ø5 × 3
+bore) and must not come back.
 
 Before adding a piece, read **`docs/BASES.md`**. The workflow is: clone the
 closest base, add a style/opening pass, keep every magnet/slot/window/firebox
 cut intact, register the base in `build.BASES` and its spec/probes in
 `checks._check_bases`, then build + gate + render. Base catalog: `web/bases.glb`;
 STLs: `stl/bases/`.
+
+## Bulk printing (A1 mini)
+
+`src/bulk.py` packs the existing print STLs into full **180 x 180** A1 mini
+plates and writes **one STL + one 3MF per plate** (plus a manifest and a
+preview GLB) under `exports/bulk/<run>/`. It never rebuilds geometry, and it
+gates each plate (z=0, inside the bed, no touching parts, expected shell
+count, R7.13). Presets: `floor-set`, `wall-set`, `nature-set`, `prop-set`;
+custom runs use `--parts name=count,...`.
+
+Stacking is opt-in: `--stack N` puts up to N copies in each X/Y column (9
+floors/layer becomes 18, 27, 36). Four 1 mm **breakaway posts** per column make
+the stack one connected, sliceable object (without them a slicer rejects the air
+gaps as empty layers). Bases stack at 0.4 mm with supports **off**; floor
+surfaces use 0.8 mm and need **normal(auto) supports** (not tree), which scar the
+visible top of every copy except the topmost. Two-part surface plates are spaced
+**8 mm** apart (the 2 mm rim overhang needs support-base room; 3 mm causes
+"G-code paths conflict at layer 2"). Turn skirt/brim/prime tower off, do not
+auto-arrange, and do not auto-orient a surface plate (decorated face stays up).
+Walls are never stacked — 33/layer is already dense. The
+capacity table, exact slicer recipe, scar trade-off and gate are in
+**`docs/BULK-PRINT.md`**.
 
 ## Shape/form work (representational props)
 
@@ -102,11 +130,14 @@ holes, and wall/door join conventions) so they mix with existing OpenForge sets.
 
 ## Layout (see the skill's "Project layout")
 
-- `src/` — all Python builders (source of truth: `src/build.py` + PARAMETERS)
+- `src/` — all Python builders (source of truth: `src/build.py` + PARAMETERS);
+  `src/bulk.py` packs print plates (see Bulk printing below)
+- `exports/bulk/` — generated plate STL/3MF print runs (gitignored)
 - `stl/<subsystem>/` — generated STLs (routed by `src/stlpaths.py`)
 - `web/` — live assembly GLB + viewer
-- `docs/` — DESIGN-RULES.md, BASES.md, SHAPE-GUIDE.md, SHAPE-TECHNIQUES.md, ASSEMBLY.md,
-  NATURE-RENDERING.md, NATURE-KIT.md, AGENT-LOOP.md, VERIFY-NATURE.md,
+- `docs/` — DESIGN-RULES.md, BASES.md, BULK-PRINT.md, SHAPE-GUIDE.md,
+  SHAPE-TECHNIQUES.md, ASSEMBLY.md, NATURE-RENDERING.md, NATURE-KIT.md,
+  AGENT-LOOP.md, VERIFY-NATURE.md,
   `reference/nature/` (palette + photo slots)
 - `tmp/` — **all** scratch/temp work (gitignored)
 - `.opencode/skills/3d-print-modeling/` — installed skill
