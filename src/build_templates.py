@@ -1,6 +1,6 @@
 """Plain template TOPS — the surfaces that sit on a base.
 
-    python src/build_templates.py      ->  web/templates.glb
+    python src/build_templates.py      ->  web/template.glb (the template set)
 
 Naming convention (also in docs/OPENFORGE-SPEC.md):
     base_<what>      the 6 mm connector frame (sockets, dovetail)
@@ -16,7 +16,6 @@ Retention (docs/OPENFORGE-SPEC.md):
 import os
 import sys
 
-import trimesh
 from trimesh.boolean import union
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -24,8 +23,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bases                  # noqa: E402
 import geo                    # noqa: E402
 import params as P            # noqa: E402
-from stlpaths import webpath  # noqa: E402
-from build_openforge import grid_layout  # noqa: E402
 
 
 def well(sx, sy):
@@ -71,7 +68,6 @@ def templates():
 
 
 def main():
-    scene = trimesh.Scene()
     items = list(templates().items())
 
     # ---- fit gate: a drop-in top must sit inside the well with clearance ----
@@ -88,13 +84,11 @@ def main():
           f"{wx:.2f} ({P.LOCATE_CLEAR} mm/side), rim gap to base "
           f"{(P.TILE - top.extents[0]) / 2:.2f} mm/side, top at {top.bounds[1][2]:.2f}")
 
-    for name, (mesh, off) in grid_layout(items, pitch=14.0, cols=4).items():
-        m = mesh.copy()
-        m.apply_translation(off)
-        scene.add_geometry(m, geom_name=name, node_name=name)
-    out = webpath("templates.glb")
-    scene.export(out)
-    print(f"wrote {out} ({len(scene.geometry)} templates)")
+    # the set GLB is written by src/sets.py (one writer per set); this script is
+    # the template fit gate + STL export.
+    import sets
+    out = sets.export_glb(sets.catalogue(items), "template.glb")
+    print(f"wrote {out} ({len(items)} templates)")
 
     # print files: floors here; the wall templates are exported by build.py
     # (stlpaths routes both under stl/templates/) so they are written once.
@@ -105,7 +99,7 @@ def main():
     for tname, tmesh in floors.items():
         tmesh.export(os.path.join(tdir, tname + ".stl"))
     print(f"wrote {len(floors)} floor STLs to stl/templates/")
-    for name in scene.geometry:
+    for name in sorted(templates()):
         print("  ", name)
     print("\ntemplates fit their bases" if ok else "\nTEMPLATES DO NOT FIT")
     return 0 if ok else 1

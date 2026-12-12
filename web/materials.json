@@ -77,6 +77,21 @@
       "tint": 0.35
     },
     {
+      "name": "door_leaf",
+      "match": [
+        "door_single_leaf",
+        "door_leaf"
+      ],
+      "color": "#6B4A32",
+      "roughness": 0.8,
+      "metalness": 0.0,
+      "variation": 0.2,
+      "dirt": 0.12,
+      "up_moss": 0.0,
+      "tint_color": "#8A6546",
+      "tint": 0.12
+    },
+    {
       "name": "moss",
       "match": [
         "moss",

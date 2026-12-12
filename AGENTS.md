@@ -1,5 +1,10 @@
 # AGENTS.md — Dwarven Vault (OpenForge-compatible 3D-printable map tiles)
 
+> **Start here:** [`docs/INDEX.md`](docs/INDEX.md) is the document index, the
+> full file map and the "how to do X" recipes; [`docs/SETS.md`](docs/SETS.md) is
+> the theme-set rulebook (how a part is grouped, what a set requires, how to add
+> a set). The front door is [`README.md`](README.md).
+
 ## Hard project rules
 
 1. **Temp/scratch files stay in the project, never the OS temp dir.**
@@ -82,7 +87,7 @@ bore) and must not come back.
 Before adding a piece, read **`docs/BASES.md`**. The workflow is: clone the
 closest base, add a style/opening pass, keep every magnet/slot/window/firebox
 cut intact, register the base in `build.BASES` and its spec/probes in
-`checks._check_bases`, then build + gate + render. Base catalog: `web/bases.glb`;
+`checks._check_bases`, then build + gate + render. Base catalog: `web/generic.glb`;
 STLs: `stl/bases/`.
 
 ## Bulk printing (A1 mini)
@@ -131,13 +136,16 @@ holes, and wall/door join conventions) so they mix with existing OpenForge sets.
 ## Layout (see the skill's "Project layout")
 
 - `src/` — all Python builders (source of truth: `src/build.py` + PARAMETERS);
-  `src/bulk.py` packs print plates (see Bulk printing below)
+  `src/bulk.py` packs print plates (see Bulk printing below);
+  `src/sets.py` derives the theme sets, their GLBs/READMEs and the landing page;
+  `src/shoot_sets.py` renders the per-part set screenshots
 - `exports/bulk/` — generated plate STL/3MF print runs (gitignored)
 - `stl/<subsystem>/` — generated STLs (routed by `src/stlpaths.py`)
-- `web/` — live assembly GLB + viewer
-- `docs/` — DESIGN-RULES.md, BASES.md, BULK-PRINT.md, SHAPE-GUIDE.md,
-  SHAPE-TECHNIQUES.md, ASSEMBLY.md, NATURE-RENDERING.md, NATURE-KIT.md,
-  AGENT-LOOP.md, VERIFY-NATURE.md,
+- `web/` — set GLBs (`<set>.glb`), demo GLBs, viewers, generated landing page
+- `sets/<set>/` — generated part catalogue (README table + `img/` screenshots)
+- `docs/` — INDEX.md, SETS.md, DESIGN-RULES.md, OPENFORGE-SPEC.md, BASES.md,
+  BULK-PRINT.md, SHAPE-GUIDE.md, SHAPE-TECHNIQUES.md, ASSEMBLY.md,
+  NATURE-RENDERING.md, NATURE-KIT.md, AGENT-LOOP.md, VERIFY-NATURE.md,
   `reference/nature/` (palette + photo slots)
 - `tmp/` — **all** scratch/temp work (gitignored)
 - `.opencode/skills/3d-print-modeling/` — installed skill

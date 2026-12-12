@@ -86,8 +86,8 @@ The two halves of a tile are named so the viewer tells you which is which:
 | `base_*` | the 6 mm **connector frame** — every socket and the dovetail live here | `base_floor`, `base_swall_2x1` |
 | `template_*` | the plain **surface** that drops onto a base; has no connector of its own | `template_floor_2x2`, `template_wall_2x1` |
 
-`web/bases.glb` is the connector catalogue (our bases + the imported OpenForge
-set lives in `web/openforge.glb`). `web/templates.glb` is the plain tops.
+`web/generic.glb` is the connector catalogue (our bases + the imported OpenForge
+set lives in `web/openforge.glb`). `web/template.glb` is the plain tops.
 Styled variants (brick, wood, dwarven, nature) are made by **decorating a
 template**, never by adding a connector to a top.
 

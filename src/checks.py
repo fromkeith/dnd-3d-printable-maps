@@ -1043,4 +1043,9 @@ def run_checks(parts, bases=None, wall_surfaces=()):
     if bases is not None:
         _check_bases(bases, parts)
 
+    # -- theme sets: membership is derived, and every set must be complete ----
+    # (the GLBs/READMEs are written by sets.write_all before this runs)
+    import sets
+    sets.run_checks()
+
     finish()

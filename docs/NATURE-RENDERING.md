@@ -575,7 +575,7 @@ bush), not missing pipeline stages.
 |---|---|---|
 | 0 loop truthful | done | `shoot.py` 10 views, `viewer_glb.html` vertex colours/GTAO/shadows |
 | 1 material truth | done | `src/materials.py`, `web/materials.json`, R8.1 gate; `mossy_p1` 0.60 |
-| 2 nature kit | done | `src/nature.py` 9 parts, `web/nature.glb`; scene verifier 0.80 |
+| 2 nature kit | done | `src/nature.py` 9 parts, `web/nature_field.glb`; scene verifier 0.80 |
 | 3 organic remesh | done | `scikit-image` marching cubes + metaballs + Taubin + displacement |
 | 4 self-verification | done | `src/verify_nature.py`, rubric, coaching, reports, ledger |
 | 5 beauty | done | Surface-detail toggle + `SHOOT_BEAUTY=1` |
@@ -670,7 +670,7 @@ floor tiles are the standard 50.8 mm grid pieces; the five 3D pieces are props.
 (`grass_tuft`, `bush`, `log`, `tree_trunk`, `tree_canopy`). The old flat
 `moss_patch`, `leaf_litter` and `pebbles` patches were removed: those patterns now
 live on the tiles. `build.py` exports the floor STLs to `stl/floor/`, the props to
-`stl/nature/`, `web/nature.glb` (3x3 mixed field with rotations) and
+`stl/nature/`, `web/nature_field.glb` (3x3 mixed field with rotations) and
 `web/nature_repeat.glb` (same-tile 2x2 blocks for seam/repeat testing). Both
 tile-only scenes pass `assembly_check.py --clearance 0` with no whitelist.
 
@@ -779,7 +779,7 @@ the verifier measures the actual geometry/material. `SHOOT_BEAUTY=1` turns it on
 for a beauty contact sheet:
 
 ```powershell
-$env:SHOOT_BEAUTY="1"; .venv\Scripts\python.exe src\shoot.py nature.glb beauty
+$env:SHOOT_BEAUTY="1"; .venv\Scripts\python.exe src\shoot.py nature_field.glb beauty
 ```
 
 DOF and a Blender/Cycles hero pass remain optional; the in-browser beauty pass is

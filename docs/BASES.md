@@ -14,7 +14,7 @@ Source of truth:
   `box`, `cyl`, `frustum`, `prism_xz`, `cyl_axis`, boolean wrappers).
 - `src/checks.py` — `_check_bases()` gates every base the same way as styled parts.
 - `src/build.py` — `BASES` registry, `bases_catalog()`, exports.
-- `web/bases.glb` — live base catalog. `stl/bases/*.stl` — one STL per base.
+- `web/generic.glb` — live base catalog. `stl/bases/*.stl` — one STL per base.
 - `src/materials.py` — the `base_primitive` family gives bases a neutral grey.
 
 ## The bases
@@ -176,7 +176,7 @@ def wall_arrow_slit():
 
 1. Add the builder to `src/bases.py`.
 2. Register it in `BASES` in `src/build.py` (it then exports to `stl/bases/` and
-   appears in `web/bases.glb` automatically).
+   appears in `web/generic.glb` automatically).
 3. Add its bed footprint + height and any connector/opening probe to
    `_check_bases()` in `src/checks.py`.
 4. If it is a new styled part (not just a base), add it to `PARTS` and add its
@@ -267,12 +267,12 @@ base like every other wall.
 $env:TEMP="C:\code\dnd-map\tmp"; $env:TMP="C:\code\dnd-map\tmp"
 $env:PLAYWRIGHT_BROWSERS_PATH="C:\code\dnd-map\.cache\ms-playwright"
 .venv\Scripts\python.exe src\build.py
-.venv\Scripts\python.exe src\assembly_check.py web\bases.glb --clearance 0.2
+.venv\Scripts\python.exe src\assembly_check.py web\generic.glb --clearance 0.2
 .venv\Scripts\python.exe src\assembly_check.py web\platform.glb --clearance 0
 # serve, then:
-.venv\Scripts\python.exe src\shoot.py bases.glb bases
+.venv\Scripts\python.exe src\shoot.py generic.glb bases
 .venv\Scripts\python.exe src\shoot.py platform.glb platform
-# viewer: http://localhost:8177/?m=bases.glb  (and ?m=platform.glb)
+# viewer: http://localhost:8177/viewer_glb.html?m=generic.glb  (and ?m=platform.glb)
 ```
 
 `web/platform.glb` is the assembly demo: a 2×2 round (a true circle of four

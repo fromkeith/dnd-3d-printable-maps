@@ -20,9 +20,12 @@ object. See the blind-read table below.
 - Floor STLs: `stl/floor/floor_dirt.stl`, `floor_moss.stl`, `floor_maple.stl`,
   `floor_gravel.stl`
 - Prop STLs: `stl/nature/*.stl`
-- Mixed scene: `web/nature.glb` (3x3 field, rotated variants)
+- Mixed scene: `web/nature_field.glb` (3x3 field, rotated variants)
 - Repeat test: `web/nature_repeat.glb` (same-tile 2x2 blocks, seam check)
-- Viewer: `http://localhost:<port>/?m=nature.glb` or `?m=nature_repeat.glb`
+- Theme-set catalogue: `web/nature.glb` (one node per part; table in
+  `sets/nature/README.md`, rulebook `docs/SETS.md`)
+- Viewer: `http://localhost:<port>/viewer_glb.html?m=nature_field.glb` or
+  `?m=nature_repeat.glb`
 - Verification: `src/verify_nature.py` + the required blind sub-agent
   (`docs/AGENT-LOOP.md`)
 
@@ -81,7 +84,7 @@ rubble/scree ground tile.
 
 The tree is two pieces on purpose: the canopy prints socket-down, the trunk prints
 upright, and both are easier to paint separately. The props live in `parts.glb`;
-the `nature.glb` field is tiles-only so the patterns are not hidden. `web/tree.glb`
+the `nature_field.glb` field is tiles-only so the patterns are not hidden. `web/tree.glb`
 is the assembled trunk + canopy used for the blind read: the trunk/canopy are
 components, so judging them alone reports "coat rack" / "cone" rather than "tree".
 The trunk's round root and tapered limbs plus the canopy's self-supporting cone are
@@ -140,7 +143,7 @@ $env:PLAYWRIGHT_BROWSERS_PATH="C:\code\dnd-map\.cache\ms-playwright"
 .venv\Scripts\python.exe src\build.py
 
 # mixed 3x3 field
-.venv\Scripts\python.exe src\verify_nature.py nature.glb nature_tiles --shoot
+.venv\Scripts\python.exe src\verify_nature.py nature_field.glb nature_tiles --shoot
 
 # same-tile 2x2 blocks: the seam/repeat proof
 .venv\Scripts\python.exe src\verify_nature.py nature_repeat.glb nature_repeat --shoot
@@ -149,18 +152,18 @@ $env:PLAYWRIGHT_BROWSERS_PATH="C:\code\dnd-map\.cache\ms-playwright"
 .venv\Scripts\python.exe src\verify_nature.py tree.glb tree_verify --shoot
 
 # one floor tile (use the GLB node name)
-.venv\Scripts\python.exe src\verify_nature.py nature.glb t_maple `
+.venv\Scripts\python.exe src\verify_nature.py nature_field.glb t_maple `
   --target floor_maple_02 --isolate --material auto --shoot
 
 # assembly gates: no whitelist needed for the tiles-only scenes
-.venv\Scripts\python.exe src\assembly_check.py web\nature.glb --clearance 0
+.venv\Scripts\python.exe src\assembly_check.py web\nature_field.glb --clearance 0
 .venv\Scripts\python.exe src\assembly_check.py web\nature_repeat.glb --clearance 0
 .venv\Scripts\python.exe src\assembly_check.py web\parts.glb --clearance 0
 .venv\Scripts\python.exe src\assembly_check.py web\tree.glb --clearance 0
 
 # beauty pass (Phase 5)
 $env:SHOOT_BEAUTY="1"
-.venv\Scripts\python.exe src\shoot.py nature.glb beauty
+.venv\Scripts\python.exe src\shoot.py nature_field.glb beauty
 ```
 
 Node names matter: the 3x3 field uses `floor_dirt_00`..`_22`; the repeat scene

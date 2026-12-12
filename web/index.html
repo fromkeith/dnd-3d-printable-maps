@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dwarven Vault - OpenForge-compatible tiles</title>
+<style>
+:root{--bg:#14171b;--card:#1d2228;--ink:#e8edf2;--dim:#9aa6b2;--accent:#d8a657}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+ font:15px/1.55 ui-sans-serif,system-ui,Segoe UI,Roboto,sans-serif}
+header{max-width:1180px;margin:0 auto;padding:44px 20px 10px}
+h1{font-size:30px;margin:0 0 6px;letter-spacing:-.01em}
+header p{max-width:70ch;color:var(--dim);margin:4px 0}
+main{max-width:1180px;margin:0 auto;padding:18px 20px 60px;
+ display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
+.card{display:flex;flex-direction:column;background:var(--card);color:inherit;
+ border:1px solid #2a323b;border-radius:14px;overflow:hidden;
+ transition:transform .12s ease,border-color .12s ease}
+.card:hover{transform:translateY(-2px);border-color:var(--accent)}
+.card .shot{display:block;background:#0f1216;border-bottom:1px solid #2a323b}
+.card img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover}
+.card h2 a{color:inherit;text-decoration:none}
+.cardbody{padding:14px 16px 16px}
+.card h2{font-size:17px;margin:0 0 6px}
+.card h2 span{float:right;font:600 11px/22px ui-monospace,Consolas,monospace;
+ color:var(--dim);text-transform:uppercase;letter-spacing:.08em}
+.card p{margin:0;color:var(--dim);font-size:13.5px}
+.card .meta{margin-top:9px;font:12px/1.5 ui-monospace,Consolas,monospace}
+.card code{color:var(--ink)}
+.card .meta a{color:var(--accent)}
+footer{max-width:1180px;margin:0 auto;padding:0 20px 48px;color:var(--dim);font-size:13px}
+a{color:var(--accent)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Dwarven Vault</h1>
+  <p>Interlocking 3D-printable dungeon tiles for a dwarven vault, compatible with
+     the OpenForge 2.0 magnetic+flex system. Every tile is two prints: a connector
+     <strong>base</strong> plus a decorated <strong>surface</strong>.</p>
+  <p>Pick a theme set to walk around it. Each set GLB is a catalogue: one part per
+     node, so you can pick any piece in the viewer's part list.</p>
+</header>
+<main>
+    <article class="card">
+      <a class="shot" href="viewer_glb.html?m=generic.glb">
+        <img src="sets/generic.png" alt="Generic connector bases preview">
+      </a>
+      <div class="cardbody">
+        <h2><a href="viewer_glb.html?m=generic.glb">Generic connector bases</a>
+          <span>8 parts</span></h2>
+        <p>Unstyled OpenForge 2.0 connector frames - the bottom half of every two-part tile.</p>
+        <p class="meta">open <code>generic.glb</code> &middot;
+          <a href="../sets/generic/README.md">parts list</a></p>
+      </div>
+    </article>
+    <article class="card">
+      <a class="shot" href="viewer_glb.html?m=template.glb">
+        <img src="sets/template.png" alt="Template surfaces preview">
+      </a>
+      <div class="cardbody">
+        <h2><a href="viewer_glb.html?m=template.glb">Template surfaces</a>
+          <span>11 parts</span></h2>
+        <p>The plain tops and wall bodies - the starting point for any new styled part.</p>
+        <p class="meta">open <code>template.glb</code> &middot;
+          <a href="../sets/template/README.md">parts list</a></p>
+      </div>
+    </article>
+    <article class="card">
+      <a class="shot" href="viewer_glb.html?m=dwarven.glb">
+        <img src="sets/dwarven.png" alt="Dwarven vault preview">
+      </a>
+      <div class="cardbody">
+        <h2><a href="viewer_glb.html?m=dwarven.glb">Dwarven vault</a>
+          <span>48 parts</span></h2>
+        <p>The dwarven vault theme: floors, walls, doors, window, hearth, vault door, dais, platforms, stairs, bridges and props.</p>
+        <p class="meta">open <code>dwarven.glb</code> &middot;
+          <a href="../sets/dwarven/README.md">parts list</a></p>
+      </div>
+    </article>
+    <article class="card">
+      <a class="shot" href="viewer_glb.html?m=nature.glb">
+        <img src="sets/nature.png" alt="Nature preview">
+      </a>
+      <div class="cardbody">
+        <h2><a href="viewer_glb.html?m=nature.glb">Nature</a>
+          <span>9 parts</span></h2>
+        <p>Outdoor floor patterns and scatter - the nature kit authored in `src/nature.py`.</p>
+        <p class="meta">open <code>nature.glb</code> &middot;
+          <a href="../sets/nature/README.md">parts list</a></p>
+      </div>
+    </article>
+    <article class="card">
+      <a class="shot" href="viewer_glb.html?m=openforge.glb">
+        <img src="sets/openforge.png" alt="OpenForge reference set preview">
+      </a>
+      <div class="cardbody">
+        <h2><a href="viewer_glb.html?m=openforge.glb">OpenForge reference set</a>
+          <span>25 parts</span></h2>
+        <p>The measured OpenForge 2.0 reference bases, plus our `base_swall_*` wall-side connectors.</p>
+        <p class="meta">open <code>openforge.glb</code> &middot;
+          <a href="../sets/openforge/README.md">parts list</a></p>
+      </div>
+    </article>
+</main>
+<footer>
+  Generated from <code>src/sets.py</code> by <code>src/build.py</code> - do not
+  edit this file (R8.1). Rules: <a href="../docs/SETS.md">docs/SETS.md</a>.
+  Connector spec: <a href="../docs/OPENFORGE-SPEC.md">docs/OPENFORGE-SPEC.md</a>.
+</footer>
+</body>
+</html>

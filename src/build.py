@@ -21,6 +21,7 @@ import bases                # noqa: E402
 import checks               # noqa: E402
 import materials            # noqa: E402
 import nature               # noqa: E402
+import sets                 # noqa: E402
 from stlpaths import stlp, webpath  # noqa: E402
 
 
@@ -255,19 +256,6 @@ def diorama(parts):
         r, c = divmod(i, COLS)
         scene[name] = geo.stamp_center(m, c * CELL, -r * CELL,
                                        -float(m.bounds[0][2]))
-    return scene
-
-
-def bases_catalog(base_parts):
-    """One primitive per cell, print orientation, no overlaps."""
-    CELL = 90.0
-    COLS = 5
-    scene = {}
-    for i, name in enumerate(BASES):
-        if name not in base_parts:
-            continue
-        r, c = divmod(i, COLS)
-        scene[name] = geo.stamp_center(base_parts[name], c * CELL, -r * CELL, 0.0)
     return scene
 
 
@@ -637,15 +625,8 @@ def export_stls(parts):
 
 
 def export_glb(scene, filename="assembly.glb"):
-    s = trimesh.Scene()
-    for name, mesh in scene.items():
-        m = mesh.copy()
-        materials.apply_to_mesh(m, name)          # per-vertex albedo (sRGB bytes)
-        s.add_geometry(m, node_name=name, geom_name=name)
-    out = webpath(filename)
-    s.export(out)
-    print(f"  glb  {os.path.relpath(out, os.path.dirname(os.path.dirname(out)))}")
-    return out
+    """Write a scene dict to web/<filename> (material bake lives in src/sets.py)."""
+    return sets.export_glb(scene, filename)
 
 
 def _color(name):
@@ -661,6 +642,12 @@ def main():
     print("writing material bridge ...")
     materials.write_viewer_json(webpath("materials.json"))
 
+    # theme sets: one GLB + README per theme, membership derived from the
+    # registries (src/sets.py, R8.1). Must run before the invariant suite so the
+    # set-completeness gate reads the files it just wrote.
+    print("writing theme sets ...")
+    sets.write_all(parts, base_parts, export_glb, builders=(PARTS, BASES))
+
     print("checking invariants ...")
     checks.run_checks(parts, base_parts, wall_surfaces(parts))
 
@@ -668,7 +655,6 @@ def main():
     export_stls(parts)
     export_stls(base_parts)
     export_glb(diorama(parts), "parts.glb")
-    export_glb(bases_catalog(base_parts), "bases.glb")
     export_glb(floors_demo(parts, base_parts), "floors.glb")
     export_glb(walls_demo(parts, base_parts), "walls.glb")
     export_glb(platform_demo(parts, base_parts), "platform.glb")
@@ -676,7 +662,7 @@ def main():
     export_glb(vault_bay(parts, base_parts), "assembly.glb")
     export_glb(crypt(parts, base_parts), "crypt.glb")
     export_glb(wrap_demo(parts, base_parts), "wrap.glb")
-    export_glb(nature_demo(parts), "nature.glb")
+    export_glb(nature_demo(parts), "nature_field.glb")
     export_glb(nature_repeat(parts), "nature_repeat.glb")
     export_glb(tree_demo(parts), "tree.glb")
     export_glb(single_door_demo(parts, base_parts), "single_door.glb")

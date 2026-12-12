@@ -92,6 +92,22 @@ FAMILIES = [
         "note": "whole maple-leaf pile: dark leaf mat, orange top leaves",
     },
     {
+        # a door leaf is wood, not foliage: "leaf" also matches the moss family,
+        # which is why this narrow family must come first (R8.1: one colour
+        # source, no per-part patches in geometry code).
+        "name": "door_leaf",
+        "match": ["door_single_leaf", "door_leaf"],
+        "color": "#6B4A32",
+        "roughness": 0.80,
+        "metalness": 0.0,
+        "variation": 0.20,
+        "dirt": 0.12,
+        "up_moss": 0.0,
+        "tint_color": "#8A6546",
+        "tint": 0.12,
+        "note": "oak door leaf with iron bands: the moving part of a doorway",
+    },
+    {
         "name": "moss",
         "match": ["moss", "vine", "leaf", "litter", "grass", "tuft", "bush", "tree"],
         "color": "#688040",

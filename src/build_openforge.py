@@ -12,7 +12,6 @@ import json
 import os
 import sys
 
-import numpy as np
 import trimesh
 from shapely.geometry import Polygon
 
@@ -61,30 +60,10 @@ def socket_centres(mesh, z=None):
     return sorted(out)
 
 
-def grid_layout(items, pitch, cols=6):
-    """Place parts on a shelf grid; returns {name: (mesh, translation)}."""
-    placed = {}
-    x = y = 0.0
-    row_h = 0.0
-    col = 0
-    for name, mesh in items:
-        w, d = mesh.extents[0], mesh.extents[1]
-        if col >= cols:
-            x, col, y, row_h = 0.0, 0, y + row_h + pitch, 0.0
-        b = mesh.bounds
-        off = np.array([x - b[0][0], y - b[0][1], -b[0][2]])
-        placed[name] = (mesh, off)
-        x += w + pitch
-        row_h = max(row_h, d)
-        col += 1
-    return placed
-
-
 def main():
     if not os.path.isdir(SRC):
         sys.exit(f"missing {SRC} - copy the reference STLs into assets/openforge/")
 
-    scene = trimesh.Scene()
     items = []
     report = {}
     for fn, label in IMPORTS:
@@ -106,14 +85,11 @@ def main():
                          "sockets": socket_centres(m), "ours": True}
         items.append((label, m))
 
-    for name, (mesh, off) in grid_layout(items, pitch=14.0).items():
-        mesh = mesh.copy()
-        mesh.apply_translation(off)
-        scene.add_geometry(mesh, geom_name=name, node_name=name)
-
-    out = webpath("openforge.glb")
-    scene.export(out)
-    print(f"wrote {out}  ({len(scene.geometry)} pieces)")
+    # the set GLB is written by src/sets.py (one writer per set); this script is
+    # the import + socket-compatibility gate.
+    import sets
+    out = sets.export_glb(sets.catalogue(items), "openforge.glb")
+    print(f"wrote {out}  ({len(items)} pieces)")
 
     with open(webpath("openforge_sockets.json"), "w") as fh:
         json.dump(report, fh, indent=1)

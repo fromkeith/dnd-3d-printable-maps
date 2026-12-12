@@ -27,13 +27,13 @@ image metrics, a provisional rubric, coaching, and a ledger. The judgement half
   --target wall_mossy --isolate --shoot
 
 # nature floor tiles: mixed 3x3 field + same-tile 2x2 seam blocks
-.venv\Scripts\python.exe src\verify_nature.py nature.glb nature_tiles --shoot
+.venv\Scripts\python.exe src\verify_nature.py nature_field.glb nature_tiles --shoot
 .venv\Scripts\python.exe src\verify_nature.py nature_repeat.glb nature_repeat --shoot
 
 # one floor tile (3x3 field node name)
-.venv\Scripts\python.exe src\verify_nature.py nature.glb t_moss `
+.venv\Scripts\python.exe src\verify_nature.py nature_field.glb t_moss `
   --target floor_moss_01 --isolate --material auto --shoot
-.venv\Scripts\python.exe src\verify_nature.py nature.glb t_maple `
+.venv\Scripts\python.exe src\verify_nature.py nature_field.glb t_maple `
   --target floor_maple_02 --isolate --material auto --shoot
 
 # one 3D prop (catalog scene)
