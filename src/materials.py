@@ -71,7 +71,7 @@ FAMILIES = [
         "dirt": 0.08,
         "up_moss": 0.0,
         "raise_color": "#688040",
-        "raise_z": 6.06,
+        "raise_below_top": 2.39,   # the whole moss mound above the flagstones
         "raise": 0.95,
         "note": "flagstone floor; raised moss cushions are tinted by geometry height",
     },
@@ -85,7 +85,7 @@ FAMILIES = [
         "dirt": 0.10,
         "up_moss": 0.0,
         "raise_color": "#D08A30",
-        "raise_z": 6.50,
+        "raise_below_top": 1.40,   # every leaf above the dark mat
         "raise": 0.75,
         "tint_color": "#A04020",
         "tint": 0.35,
@@ -192,7 +192,7 @@ FAMILIES = [
         "dirt": 0.05,
         "up_moss": 0.02,
         "raise_color": "#8A8780",
-        "raise_z": 6.06,
+        "raise_below_top": 1.77,   # the whole pebble bed above the soil
         "raise": 0.90,
         "tint_color": "#7A6248",
         "tint": 0.15,
@@ -211,7 +211,7 @@ FAMILIES = [
         "tint_color": "#7A6248",
         "tint": 0.15,
         "raise_color": "#8A8780",
-        "raise_z": 7.15,
+        "raise_below_top": 0.22,   # only the clod/crumb peaks above the soil
         "raise": 0.80,
         "note": "loose soil with clods/crumbs and a few distinct embedded stones",
     },
@@ -280,6 +280,7 @@ def vertex_colors(mesh, name: str) -> np.ndarray:
       x smooth position noise (meso variation)
       x lower-z dirt gradient
       + moss tint on upward-facing vertices (stone/wood/dirt/mossy_stone)
+      + raise tint on the top `raise_below_top` mm (pebbles, leaves, clods)
     """
     fam = family_for(name)
     verts = np.asarray(mesh.vertices, dtype=np.float64)
@@ -314,9 +315,12 @@ def vertex_colors(mesh, name: str) -> np.ndarray:
         tn = _noise(verts * 0.75 + 5.0, seed + 9.0)
         col = col * (1.0 - tint * tn[:, None]) + tc[None, :] * (tint * tn[:, None])
 
-    rz = fam.get("raise_z")
+    rz = fam.get("raise_below_top")
     if rz is not None:
-        ramp = np.clip((z - float(rz)) / 0.25, 0.0, 1.0)
+        # measured from the part's own top, not an absolute z: a surface moves
+        # up when it stops carrying its own base (two-part tiles), and the tint
+        # must stay on the same feature (R8.1: nothing re-typed per conversion).
+        ramp = np.clip((z - (zmax - float(rz))) / 0.25, 0.0, 1.0)
         amt = float(fam.get("raise", 1.0)) * ramp
         rc = hex_rgb(fam.get("raise_color", fam["color"]))
         col = col * (1.0 - amt[:, None]) + rc[None, :] * amt[:, None]

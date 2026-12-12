@@ -1,8 +1,9 @@
 """D&D 3D-printable maps - build (single source of truth).
 
-Builds the seven-part fit sampler in print orientation, exports STLs to
-stl/<subsystem>/, assembles a small diorama + catalog into web/assembly.glb for
-the viewer, and runs the design-invariant checks.
+Builds the seven-part fit sampler in print orientation, exports each part's STL
+to its set folder (`sets/<set>/stl/`, routed by `stlpaths.stlp`), assembles a
+small diorama + catalog into web/assembly.glb for the viewer, and runs the
+design-invariant checks.
 
 Run from the repo root:
     .venv\\Scripts\\python.exe src\\build.py
@@ -23,7 +24,7 @@ import checks               # noqa: E402
 import materials            # noqa: E402
 import nature               # noqa: E402
 import sets                 # noqa: E402
-from stlpaths import stlp, webpath  # noqa: E402
+from stlpaths import ROOT, stlp, webpath  # noqa: E402
 
 
 PARTS = {
@@ -130,23 +131,36 @@ STYLED_FLOORS = (
     "floor_grate",
     "floor_rock",
     "floor_carpet",
+    # nature ground cover: the same pairing (a surface on base_floor), authored
+    # in sets/nature/src/nature.py (docs/NATURE-KIT.md)
+    "floor_dirt",
 )
 assert all(n in PARTS for n in STYLED_FLOORS)
 
 
-def place_floor(scene, key, parts, bases, name, x, y, z=0.0):
+def place_floor(scene, key, parts, bases, name, x, y, z=0.0, deg=0.0):
     """Stamp a floor in the assembled pose, with its connector base underneath.
 
     `x, y` is the floor's footprint MIN CORNER (the layout convention in the
     demos); both the base and the surface are centred on that 2x2 cell so the
     surface rim keeps its LOCATE_CLEAR on all four sides. Every entry in
     STYLED_FLOORS is a two-part SURFACE; a one-piece tile (not in the list)
-    already carries its own base.
+    already carries its own base. `deg` turns the pair together (a rotated
+    pattern is still one tile on its own base).
     """
     cx, cy = x + P.TILE / 2, y + P.TILE / 2
-    scene[key] = geo.stamp_pose_center(parts[name], cx, cy, z)
-    if name in STYLED_FLOORS:
-        scene[f"base_floor_{key}"] = geo.stamp_center(bases[FLOOR_BASE], cx, cy, z)
+    m = parts[name]
+    b = bases[FLOOR_BASE] if name in STYLED_FLOORS else None
+    if deg:
+        R = trimesh.transformations.rotation_matrix(np.radians(deg), [0, 0, 1])
+        m = m.copy()
+        m.apply_transform(R)
+        if b is not None:
+            b = b.copy()
+            b.apply_transform(R)
+    scene[key] = geo.stamp_pose_center(m, cx, cy, z)
+    if b is not None:
+        scene[f"base_floor_{key}"] = geo.stamp_center(b, cx, cy, z)
 
 
 # ---- two-part styled walls ---------------------------------------------------
@@ -438,11 +452,13 @@ def crypt(parts, base_parts):
     return scene
 
 
-def nature_demo(parts):
-    """3x3 repeat field: standard dirt/moss/leaf/gravel floor tiles, rotated.
+def nature_demo(parts, base_parts):
+    """3x3 repeat field: the nature floor SURFACES on their base_floor, rotated.
 
-    The pattern test is the repeated field, not a prop vignette. The 3D tufts,
-    bush, log and tree stay in `parts.glb`; this scene is the floor kit.
+    The pattern test is the repeated field, not a prop vignette. Every floor is
+    the two-part pairing (`place_floor`), so the field shows the assembled
+    tile: surface rim on the base, skirt in the well. The 3D tufts, bush, log
+    and tree stay in `parts.glb`; this scene is the floor kit.
     """
     g = P.TILE_GAP
     step = P.TILE + g
@@ -454,15 +470,12 @@ def nature_demo(parts):
     scene = {}
     for k, (name, deg) in enumerate(layout):
         r, c = divmod(k, 3)
-        m = parts[name].copy()
-        if deg:
-            m.apply_transform(trimesh.transformations.rotation_matrix(
-                np.deg2rad(deg), [0, 0, 1]))
-        scene[f"{name}_{r}{c}"] = geo.stamp(m, c * step, r * step)
+        place_floor(scene, f"{name}_{r}{c}", parts, base_parts, name,
+                    c * step, r * step, deg=deg)
     return scene
 
 
-def nature_repeat(parts):
+def nature_repeat(parts, base_parts):
     """Same-tile 2x2 blocks: the definitive seam/repeat test for each pattern."""
     step = P.TILE + P.TILE_GAP
     blocks = [("floor_dirt", 0.0, 0.0), ("floor_moss", 2 * step, 0.0),
@@ -471,8 +484,8 @@ def nature_repeat(parts):
     for name, ox, oy in blocks:
         for r in range(2):
             for c in range(2):
-                scene[f"{name}_{r}{c}"] = geo.stamp(
-                    parts[name], ox + c * step, oy + r * step)
+                place_floor(scene, f"{name}_{r}{c}", parts, base_parts, name,
+                            ox + c * step, oy + r * step)
     return scene
 
 
@@ -628,7 +641,7 @@ def export_stls(parts):
             m.apply_translation([0, 0, -m.bounds[0][2]])
         path = stlp(f"{name}.stl")
         m.export(path)
-        print(f"  stl  {os.path.relpath(path, os.path.dirname(os.path.dirname(path)))}")
+        print(f"  stl  {os.path.relpath(path, ROOT)}")
 
 
 def export_glb(scene, filename="assembly.glb"):
@@ -659,12 +672,18 @@ def main():
     # base_swall_* connector alongside the styled walls (one wall family).
     check_parts = {**parts, **template_walls()}
 
+    # print files first: the set-completeness gate asserts every generated
+    # member's STL sits in its set folder (sets/<set>/stl/), so the build must
+    # have written them before the suite reads them (R8.1).
+    print("exporting print files ...")
+    export_stls(parts)
+    export_stls(base_parts)
+    export_stls(build_templates.templates())
+
     print("checking invariants ...")
     checks.run_checks(check_parts, base_parts, wall_surfaces(check_parts))
 
     print("exporting ...")
-    export_stls(parts)
-    export_stls(base_parts)
     export_glb(diorama(parts), "parts.glb")
     export_glb(floors_demo(parts, base_parts), "floors.glb")
     export_glb(walls_demo(check_parts, base_parts), "walls.glb")
@@ -673,8 +692,8 @@ def main():
     export_glb(vault_bay(parts, base_parts), "assembly.glb")
     export_glb(crypt(parts, base_parts), "crypt.glb")
     export_glb(wrap_demo(parts, base_parts), "wrap.glb")
-    export_glb(nature_demo(parts), "nature_field.glb")
-    export_glb(nature_repeat(parts), "nature_repeat.glb")
+    export_glb(nature_demo(parts, base_parts), "nature_field.glb")
+    export_glb(nature_repeat(parts, base_parts), "nature_repeat.glb")
     export_glb(tree_demo(parts), "tree.glb")
     export_glb(single_door_demo(parts, base_parts), "single_door.glb")
     export_glb(tiny_demo(parts, base_parts), "tiny_wall.glb")

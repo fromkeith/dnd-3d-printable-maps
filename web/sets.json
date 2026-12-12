@@ -870,7 +870,7 @@
   },
   "nature": {
    "title": "Nature",
-   "blurb": "Outdoor floor patterns and scatter - the nature kit authored in `src/nature.py`.",
+   "blurb": "Outdoor floor patterns and scatter - the nature kit authored in `sets/nature/src/nature.py`.",
    "glb": "nature.glb",
    "readme": "../sets/nature/README.md",
    "thumbnail": "sets/nature.png",
@@ -886,36 +886,36 @@
     },
     {
      "name": "floor_dirt",
-     "kind": "one-piece nature floor tile",
-     "size": "50.8 x 50.8 x 7.4",
-     "needs": null,
+     "kind": "nature floor surface",
+     "size": "50.5 x 50.5 x 4.8",
+     "needs": "base_floor",
      "imported": false,
      "reference": null,
      "img": "img/floor_dirt.png"
     },
     {
      "name": "floor_gravel",
-     "kind": "one-piece nature floor tile",
+     "kind": "nature floor surface",
      "size": "50.8 x 50.8 x 7.8",
-     "needs": null,
+     "needs": "base_floor",
      "imported": false,
      "reference": null,
      "img": "img/floor_gravel.png"
     },
     {
      "name": "floor_maple",
-     "kind": "one-piece nature floor tile",
+     "kind": "nature floor surface",
      "size": "50.8 x 50.8 x 7.9",
-     "needs": null,
+     "needs": "base_floor",
      "imported": false,
      "reference": null,
      "img": "img/floor_maple.png"
     },
     {
      "name": "floor_moss",
-     "kind": "one-piece nature floor tile",
-     "size": "50.8 x 50.8 x 8.5",
-     "needs": null,
+     "kind": "nature floor surface",
+     "size": "50.8 x 50.8 x 8.4",
+     "needs": "base_floor",
      "imported": false,
      "reference": null,
      "img": "img/floor_moss.png"
@@ -958,6 +958,7 @@
     }
    ],
    "bulk_preset": {
+    "base_floor": 4,
     "bush": 1,
     "floor_dirt": 1,
     "floor_gravel": 1,

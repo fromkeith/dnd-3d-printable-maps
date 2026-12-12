@@ -263,6 +263,19 @@ cross-project floor.
   **form-communication defect to fix in geometry**, not to correct by revealing the
   answer. The deterministic rubric is a tripwire; the blind guess is the verdict.
   `references/shape-communication.md`.
+- **R7.15 Floor tiles must show the 5-ft grid.** A floor tile's top surface must
+  carry a visible division at every 25.4 mm battle-grid line that crosses it —
+  each interior line and the tile perimeter — readable in relief or as a
+  contrasting channel, WITHOUT losing the tile's own texture. The grid is what
+  tells a player which square a mini stands in; a tile that reads as one
+  undifferentiated surface is a defect, not a style choice. Gate it on the
+  as-built mesh: along each interior grid line the surface sits at least
+  `GRID_RELIEF_MIN` (0.30 mm, visible to a player and >= R1.1 printable detail)
+  below the standing height of the panes either side, for most of the line's
+  span, ignoring the socket band / skirt near the edge. A joint cut through
+  stone, rock or a rug is true to the material; a smooth slab with no division
+  is not. This is our legibility rule, not part of the frozen connector spec
+  (`docs/OPENFORGE-SPEC.md`).
 
 ## R8. Source of truth and derived artifacts
 

@@ -56,7 +56,7 @@
       "dirt": 0.08,
       "up_moss": 0.0,
       "raise_color": "#688040",
-      "raise_z": 6.06,
+      "raise_below_top": 2.39,
       "raise": 0.95
     },
     {
@@ -71,7 +71,7 @@
       "dirt": 0.1,
       "up_moss": 0.0,
       "raise_color": "#D08A30",
-      "raise_z": 6.5,
+      "raise_below_top": 1.4,
       "raise": 0.75,
       "tint_color": "#A04020",
       "tint": 0.35
@@ -204,7 +204,7 @@
       "dirt": 0.05,
       "up_moss": 0.02,
       "raise_color": "#8A8780",
-      "raise_z": 6.06,
+      "raise_below_top": 1.77,
       "raise": 0.9,
       "tint_color": "#7A6248",
       "tint": 0.15
@@ -227,7 +227,7 @@
       "tint_color": "#7A6248",
       "tint": 0.15,
       "raise_color": "#8A8780",
-      "raise_z": 7.15,
+      "raise_below_top": 0.22,
       "raise": 0.8
     },
     {

@@ -97,6 +97,38 @@ FLOOR_ROCK_LOW_H = 3.2           # lowest rock plate top: relief varies 1.2..3.0
 FLOOR_CARPET_H = 3.7             # rug lies in a stone margin: pile tops 1.3 below a walkable floor
 FLOOR_CARPET_PLATE_H = 2.5       # stone margin the rug lies on (rug embeds 0.3 into it, R7.13)
 
+# ---- floor grid legibility (R7.15: OUR rule, NOT the frozen connector spec) --
+# The 5-ft grid is what tells a player which square a mini stands in, so every
+# floor tile carries a division at each interior 25.4 mm line (and its own edge
+# is the boundary). The gate samples the as-built mesh: along the line the
+# surface must sit GRID_RELIEF_MIN below the standing height of the panes either
+# side, for most of the line. 0.30 mm is visible at the table and is above
+# R1.1's 0.6 mm printable floor only because it is a shallow *step*, not a
+# free-standing feature. None of this is part of SPEC v1: it is legibility, so
+# tuning it is not a spec bump.
+GRID_RELIEF_MIN = 0.30    # how far below the panes a grid line must sit
+GRID_SAMPLE_EDGE = 7.0    # skip this band at the edge: socket band / locating skirt
+GRID_PASS_SHARE = 0.80    # share of sample points on a line that must clear the min
+# The division is a MAJOR joint, not another stone joint: a 45 deg shoulder out
+# of the walkable plane (no knife edge) over a flat-bottom channel deeper than
+# the 0.8 mortar joint. 1.2 deep clears the deepest settled stone (0.66 of wear
+# + tilt + grain) and still leaves 3.8 mm of plate under it (R1.1).
+GRID_CHANNEL_W = 0.8      # flat-bottom width of the major joint (>= 0.6, R1.1)
+GRID_CHANNEL_BEVEL_W = 2.0   # 45 deg opening at the walkable plane
+GRID_CHANNEL_BEVEL_D = 0.30  # shoulder depth before the flat-bottom channel
+GRID_CHANNEL_D = 1.2      # major joint depth below the walkable plane
+GRID_BORDER_INSET = 1.6   # template floors: flat lip at the rim, then the border joint
+FLOOR_CRACK_SLAB_D = 0.75  # sunken broken slab: under GRID_CHANNEL_D - GRID_RELIEF_MIN
+                           # so the grid joint still reads over the broken pane
+FLOOR_ROCK_JOINT_W = 2.0  # rock: the joint is cut through the plates at a common floor,
+FLOOR_ROCK_JOINT_BEVEL_W = 2.8  # wider than the Voronoi gaps so the grid outranks them
+FLOOR_ROCK_JOINT_DROP = 0.35  # joint floor sits this far under the LOWEST rock plate
+FLOOR_MOSAIC_MED_R = 15.0  # medallion recess radius (named: the checks probe it)
+FLOOR_MOSAIC_MED_D = 0.8   # medallion recess depth below the walkable plane
+FLOOR_MOSAIC_INLAY_DROP = 0.5  # ring and cross sit this far below the walkable
+                               # plane, so the 5-ft joint reads across the medallion
+FLOOR_CARPET_GRID_D = 0.5  # rug: a woven 5-ft seam in the pile, not a slot to the stone
+
 # ---- separate wall: its own base + a slide-on dovetail (OURS) -------------
 # A wall cannot carry a socket (a socket must open upward and the wall stands
 # on it), so walls get their own base. Depth = wall thickness: the wall covers
@@ -254,6 +286,20 @@ VAULT_CLEAR = CLEAR       # wheel-to-bore running clearance per side
 
 # ---- nature kit (Phase 2/3/6) -------------------------------------------
 NATURE_PITCH = 0.45       # voxel pitch for metaball/marching-cubes organics
+
+# ---- nature floors: decorated SURFACES on base_floor (two-part) -----------
+# A nature floor used to be a one-piece tile carrying its own sockets; it is
+# now a decorated SURFACE that glues to `base_floor` (docs/OPENFORGE-SPEC.md),
+# so the connector lives in the base and the tile is just the ground cover.
+# Each floor declares its own height above the base top - heights are a range,
+# not a spec - and the builder sets the texture on a solid plate of whatever
+# the declared height leaves under it. Heights sit near the old one-piece tops
+# (7.4-8.4 assembled) so the tiles keep their low ground-cover look.
+NATURE_PLATE_MIN = 0.6    # material under the deepest relief (R1.1 floor)
+NATURE_MIN_RELIEF = 0.8   # a floor must still read as relief; flatter = defect
+NATURE_GRID_SINK = 0.65   # ground-cover channel: deeper than the gate (R7.15) so
+                          # the soil's own grain cannot swamp the division
+NATURE_DIRT_H = 2.8       # loose soil: clods/crumbs/stones on a solid plate
 
 # ---- periodic floor-tile patterns (all repeat on the 50.8 mm tile) ------
 DIRT_GRID = 96            # heightfield samples per tile edge

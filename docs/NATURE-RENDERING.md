@@ -665,13 +665,14 @@ Rules: every builder returns one watertight volume in print orientation; every
 builder gets a `seed`; every generated variant is checked by `checks.py`. The four
 floor tiles are the standard 50.8 mm grid pieces; the five 3D pieces are props.
 
-**Status (implemented):** `src/nature.py` builds four **standard floor tiles**
+**Status (implemented):** `sets/nature/src/nature.py` (via the `src/nature.py`
+shim) builds four **standard floor tiles**
 (`floor_dirt`, `floor_moss`, `floor_maple`, `floor_gravel`) plus five props
 (`grass_tuft`, `bush`, `log`, `tree_trunk`, `tree_canopy`). The old flat
 `moss_patch`, `leaf_litter` and `pebbles` patches were removed: those patterns now
-live on the tiles. `build.py` exports the floor STLs to `stl/floor/`, the props to
-`stl/nature/`, `web/nature_field.glb` (3x3 mixed field with rotations) and
-`web/nature_repeat.glb` (same-tile 2x2 blocks for seam/repeat testing). Both
+live on the tiles. `build.py` exports every floor and prop STL to the set folder,
+`sets/nature/stl/`, plus `web/nature_field.glb` (3x3 mixed field with rotations)
+and `web/nature_repeat.glb` (same-tile 2x2 blocks for seam/repeat testing). Both
 tile-only scenes pass `assembly_check.py --clearance 0` with no whitelist.
 
 Patterns are periodic by construction: the dirt/gravel heightfields use

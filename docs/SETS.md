@@ -13,7 +13,7 @@ derived from it at build time; nothing is hand-maintained (R8.1).
 
 ## What a set requires
 
-A theme is only *done* when all five exist:
+A theme is only *done* when all of these exist:
 
 1. **One GLB** — `web/<set>.glb`, generated from the registry. It is a catalogue:
    one node per member, node name == part name, so the viewer can isolate a part
@@ -25,14 +25,53 @@ A theme is only *done* when all five exist:
 3. **One screenshot per part** — `sets/<set>/img/<part>.png`, rendered from the
    set GLB by `src/shoot_sets.py`, downscaled before committing. A blank, clipped
    or upside-down image is a defect to fix, not to ship.
-4. **A bulk preset** — `--preset <set>-set`. The mapping is derived into
+4. **One print file per generated part** — `sets/<set>/stl/<part>.stl`, written
+   by `src/build.py` through `src/stlpaths.stlp()`. Exactly one canonical
+   location per part; an identical copy elsewhere fails the build. Imported
+   OpenForge reference bases are the exception: their reference STLs live in
+   `assets/openforge/` and are never re-exported.
+5. **A bulk preset** — `--preset <set>-set`. The mapping is derived into
    `web/sets.json` by `src/sets.py` (one of each member, plus the connector bases
    its surfaces need, counted). `src/bulk.py` is owned by the bulk session; it
    must adopt the mapping in its own `PRESETS` table. **A set is not done until
    it has a working bulk preset.**
-5. **The completeness gate** — `src/build.py` fails if any member is missing from
-   its set GLB, its README table, or its image directory, or if the landing page
-   does not link every set GLB.
+6. **The completeness gate** — `src/build.py` fails if any member is missing from
+   its set GLB, its README table, its image directory or its `stl/` folder, if an
+   STL exists anywhere but its canonical set folder, or if the landing page does
+   not link every set GLB.
+7. **The floor grid (R7.15)** — every floor member (styled, template or nature)
+   must show the 5-ft grid: a visible division at every 25.4 mm grid line that
+   crosses it, gated on the as-built mesh in `src/checks.py`. A new floor set is
+   not done until its tiles pass, so build the division into the texture (a joint
+   cut through the stone, rock or rug), never bolt it on afterwards.
+
+## The set folder is the set's home
+
+`sets/<set>/` holds everything that is only that set's:
+
+| entry | what it is | written by |
+|---|---|---|
+| `README.md` | the part table | `src/build.py` (`sets.write_all`) |
+| `img/<part>.png` | one isolated render per member | `src/shoot_sets.py` |
+| `stl/<part>.stl` | the part's one canonical print file | `src/build.py` via `stlpaths.stlp()` |
+| `src/*.py` | Python that exists for this set alone | hand-authored |
+
+**Rules for every agent:**
+
+- **A part's STL lives in its set's folder.** `src/stlpaths.stlp()` resolves the
+  name to a set with the *same* derivation the catalogue uses (`src/sets.py`), so
+  `build.py`, `bulk.py`, `checks.py` and every reader follow one rule. Never
+  hard-code `stl/...` or `sets/.../stl/...`; never copy or hand-move an STL.
+  A name that is not a set member (a demo, a one-off probe) falls back to
+  `stl/misc/`, which is explicitly non-canonical and reported by the gate.
+- **A module lives in `sets/<set>/src/` only if it exists for that set alone.**
+  Today that is `sets/nature/src/nature.py` and
+  `sets/template/src/build_templates.py`. Shared code (`geo.py`, `bases.py`,
+  `params.py`, `checks.py`, `build.py`) stays in `src/` because several sets use
+  it. `src/` keeps a two-line shim for each moved module so `import nature` /
+  `import build_templates` still work from the repo root and the module name
+  (`sets.MODULE_RULES` reads it) does not change.
+
 
 ## The connector spec is frozen
 
@@ -102,7 +141,8 @@ sets.ThemeError: 'foo' (builder module 'x') has no derived theme and is not in s
 do **not** add the name to a list. Either
 
 - name it by an existing convention (`floor_*`, `wall_*`, `template_*`,
-  `base_*`, `bridge_*`), or author it in `geo.py` / `nature.py`, or
+  `base_*`, `bridge_*`), or author it in `src/geo.py` (dwarven) or
+  `sets/nature/src/nature.py` (nature), or
 - add a **prefix rule** in `src/sets.py` if it is a genuine new family, or
 - add one entry to `THEME_OVERRIDES` **with a comment saying why**.
 
@@ -111,11 +151,13 @@ do **not** add the name to a list. Either
 1. Add the name to `SET_ORDER` and a `SET_META` entry in `src/sets.py` with a
    `title`, one-line `blurb` and a `README` intro.
 2. Make sure the members derive to that set. If the theme is a new module (say
-   `undead`), author the builders there and add `"undead": "undead"` to
-   `MODULE_RULES`; or add prefix/override rules for a mixed family.
+   `undead`), author the builders in `sets/undead/src/undead.py`, add the `src/`
+   shim, and add `"undead": "undead"` to `MODULE_RULES`; or add prefix/override
+   rules for a mixed family.
 3. `python src/build.py` — this writes `web/<set>.glb`, `sets/<set>/README.md`,
-   `web/sets.json`, and the new card in `web/index.html`. It will fail the
-   completeness gate until the images exist.
+   `sets/<set>/stl/<part>.stl` for every member, `web/sets.json`, and the new
+   card in `web/index.html`. It will fail the completeness gate until the images
+   exist.
 4. `python src/shoot_sets.py --only <set>` — isolated screenshots + the set
    thumbnail (`web/sets/<set>.png`) used by the landing page.
 5. `python src/build.py` again — all gates green.
@@ -133,6 +175,7 @@ everywhere in one build.
 | `web/<set>.glb` | `sets.write_all()` (via `build.export_glb`) | node coverage per set |
 | `sets/<set>/README.md` | `sets.write_all()` | every member row present |
 | `sets/<set>/img/<part>.png` | `src/shoot_sets.py` | file exists and is non-empty |
+| `sets/<set>/stl/<part>.stl` | `build.export_stls()` via `stlpaths.stlp()` | one per generated member; no copy outside its set folder |
 | `web/sets.json` | `sets.write_all()` | member count matches the registry |
 | `web/index.html` | `sets.write_all()` | every set card + link + thumbnail |
 | `web/sets/<set>.png` | `src/shoot_sets.py` | thumbnail exists |

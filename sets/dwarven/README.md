@@ -2,7 +2,7 @@
 
 Every styled piece authored in `src/geo.py` for the first map, the **Dwarven Vault**. Floors, walls, doorways, the window, the hearth, the round vault door, the dais and the platforms are **surfaces**; they ride a connector from `generic` (the *base needed* column names it). The door leaves and the vault wheel are the moving parts, and the props stand directly on the finished floor.
 
-**49 members.** One GLB: `web/dwarven.glb`. The screenshots below are isolated renders of that GLB. Bulk preset `dwarven-set` (mapping in `web/sets.json`).
+**49 members.** One GLB: `web/dwarven.glb`. The screenshots below are isolated renders of that GLB; the print files sit beside them in `sets/dwarven/stl/`. Bulk preset `dwarven-set` (mapping in `web/sets.json`).
 
 | part | what it is | size X x Y x Z (mm) | base needed | screenshot |
 |---|---|---|---|---|

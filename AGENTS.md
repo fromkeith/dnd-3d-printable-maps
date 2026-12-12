@@ -66,6 +66,11 @@
    - **Connectivity (R7.13):** every part must be **one connected body**
      (`mesh.body_count == 1`); no floating rivets/gems/moss/etc. Embed decorative
      adds ≥0.1–0.3 mm into the parent.
+   - **Floor grid legibility (R7.15):** every floor tile's top carries a visible
+     division at each interior 25.4 mm grid line and at the tile perimeter. The
+     as-built gate in `src/checks.py` samples every line and requires it
+     `GRID_RELIEF_MIN` (0.30 mm) below the panes either side — a floor that reads
+     as one undifferentiated surface fails the build.
    - Add a gate the **same turn** any new sliding/insert/spec interface is added
      (R7.3), then run `src/assembly_check.py` on every `web/*.glb`.
 
@@ -97,7 +102,7 @@ Before adding a piece, read **`docs/BASES.md`**. The workflow is: clone the
 closest base, add a style/opening pass, keep every magnet/slot/window/firebox
 cut intact, register the base in `build.BASES` and its spec/probes in
 `checks._check_bases`, then build + gate + render. Base catalog: `web/generic.glb`;
-STLs: `stl/bases/`.
+STLs: `sets/generic/stl/`.
 
 ## Bulk printing (A1 mini)
 
@@ -149,11 +154,15 @@ are new theme sets on the same system.
 - `src/` — all Python builders (source of truth: `src/build.py` + PARAMETERS);
   `src/bulk.py` packs print plates (see Bulk printing below);
   `src/sets.py` derives the theme sets, their GLBs/READMEs and the landing page;
-  `src/shoot_sets.py` renders the per-part set screenshots
+  `src/shoot_sets.py` renders the per-part set screenshots. Python that exists
+  for one set alone lives in that set's folder (`sets/<set>/src/`) behind a
+  two-line `src/` shim (`nature.py`, `build_templates.py`); shared code stays here.
 - `exports/bulk/` — generated plate STL/3MF print runs (gitignored)
-- `stl/<subsystem>/` — generated STLs (routed by `src/stlpaths.py`)
+- `sets/<set>/` — the set's **home**: generated `README.md` part table, `img/`
+  screenshots, `stl/` print files (one canonical STL per part, routed by
+  `src/stlpaths.stlp()`), and `src/` when the set owns unique Python. `stl/misc/`
+  is the documented fallback for a name that is not a set member.
 - `web/` — set GLBs (`<set>.glb`), demo GLBs, viewers, generated landing page
-- `sets/<set>/` — generated part catalogue (README table + `img/` screenshots)
 - `docs/` — INDEX.md, SETS.md, DESIGN-RULES.md, OPENFORGE-SPEC.md, BASES.md,
   BULK-PRINT.md, SHAPE-GUIDE.md, SHAPE-TECHNIQUES.md, ASSEMBLY.md,
   NATURE-RENDERING.md, NATURE-KIT.md, AGENT-LOOP.md, VERIFY-NATURE.md,

@@ -410,6 +410,95 @@ def _check_bases(bases, parts=None):
           and not solid_at(cr, [t / 2 - 0.5, t / 2 - 0.5, P.MAG_Z]))
 
 
+def _pane_top(mesh, x, y, patch=2.5):
+    """Standing height at a pane centre: the highest point in a 5 mm patch.
+
+    A mini stands on the highest thing at that square, so a decorative dimple or
+    a weave groove in the middle of a pane is not the floor the player reads.
+    """
+    vals = [top_z(mesh, x + dx, y + dy)
+            for dx in (-patch, 0.0, patch) for dy in (-patch, 0.0, patch)]
+    vals = [v for v in vals if np.isfinite(v)]
+    return max(vals) if vals else float("nan")
+
+
+def grid_relief(mesh, edge=P.GRID_SAMPLE_EDGE):
+    """Measure the 5-ft division of a floor on the AS-BUILT mesh (R7.15, R7.9).
+
+    One row per interior grid line: sample the surface along the line and
+    compare it with the standing height of the panes either side. The line is
+    "divided" where it sits `GRID_RELIEF_MIN` below BOTH adjacent panes, so a
+    line that only reads on one side of a slab is not a division.
+
+    The grid is derived from the mesh (extent / GRID cells), not from a list; the
+    tile perimeter is a boundary too, but it is the part's own edge and seam, so
+    only interior lines are sampled.
+    """
+    ex, ey = float(mesh.extents[0]), float(mesh.extents[1])
+    xs, ys = geo.grid_lines(ex, ey)
+
+    def cells(extent, lines):
+        b = [-extent / 2.0] + sorted(lines) + [extent / 2.0]
+        return [0.5 * (a + c) for a, c in zip(b[:-1], b[1:])]
+
+    cx, cy = cells(ex, xs), cells(ey, ys)
+    out = []
+    for axis in ("x", "y"):
+        lines = xs if axis == "x" else ys
+        normals = cx if axis == "x" else cy        # pane centres across the line
+        along = cy if axis == "x" else cx          # pane centres along the line
+        span = ey if axis == "x" else ex
+        for c in lines:
+            lo, hi = -span / 2.0 + edge, span / 2.0 - edge
+            # an EVEN count keeps every sample off the tile centre / the
+            # perpendicular joint, where a ray can graze a shared edge
+            n = max(6, int(round((hi - lo) / 5.0)))
+            n += n % 2
+            j = int(np.searchsorted(normals, c, side="right"))
+            near = [normals[i] for i in (j - 1, j) if 0 <= i < len(normals)]
+            reliefs = []
+            for u in np.linspace(lo, hi, n):
+                x, y = (c, u) if axis == "x" else (u, c)
+                line_z = top_z(mesh, x, y)
+                k = min(int(np.searchsorted(along, u)), len(along) - 1)
+                panes = []
+                for p in near:
+                    px, py = (p, along[k]) if axis == "x" else (along[k], p)
+                    panes.append(_pane_top(mesh, px, py))
+                panes = [p for p in panes if np.isfinite(p)]
+                if panes and np.isfinite(line_z):
+                    reliefs.append(min(panes) - line_z)
+            if not reliefs:
+                continue
+            ok = sum(r >= P.GRID_RELIEF_MIN for r in reliefs)
+            out.append({"axis": axis, "coord": float(c), "ok": ok,
+                        "n": len(reliefs), "frac": ok / len(reliefs),
+                        "min": float(np.min(reliefs)),
+                        "med": float(np.median(reliefs)),
+                        "max": float(np.max(reliefs))})
+    return out
+
+
+def _check_floor_grid(parts):
+    """The 5-ft grid must read on every floor tile's top (R7.15).
+
+    Scoped by naming convention, never a hand-kept list: every `floor_*` tile
+    and every plain `template_floor_*` top is walkable, so a new floor (styled,
+    template or nature) is gated the moment it builds. Raised floors (dais,
+    platform) are a different family and are not floor tiles.
+    """
+    names = sorted(n for n in parts
+                   if n.startswith("floor_") or n.startswith("template_floor_"))
+    for name in names:
+        lines = grid_relief(parts[name])
+        ok = all(ln["frac"] >= P.GRID_PASS_SHARE for ln in lines)
+        detail = "; ".join(
+            f"{ln['axis']}={ln['coord']:+.1f}: {ln['min']:.2f}..{ln['max']:.2f} mm, "
+            f"{ln['ok']}/{ln['n']} points" for ln in lines)
+        check(f"{name} divides the 5-ft grid along every interior line (R7.15)",
+              ok, detail or "1x1: the tile edges are the grid boundary")
+
+
 def run_checks(parts, bases=None, wall_surfaces=()):
     # the spec freeze comes first: a drifted standard invalidates every fit.
     _check_spec_freeze()
@@ -481,6 +570,8 @@ def run_checks(parts, bases=None, wall_surfaces=()):
         "floor_grate": P.FLOOR_GRATE_H,
         "floor_rock": P.FLOOR_ROCK_H,
         "floor_carpet": P.FLOOR_CARPET_H,
+        # nature ground cover: same pairing, its own declared height
+        "floor_dirt": P.NATURE_DIRT_H,
     }
     well = P.TILE - 2 * P.BASE_BAND
     band_probes = ((20.0, 0.0), (-20.0, 0.0), (0.0, 20.0), (0.0, -20.0))
@@ -510,6 +601,9 @@ def run_checks(parts, bases=None, wall_surfaces=()):
             clash = geo.intersection([bases["base_floor"], m], engine="manifold")
             check(f"{name} does not interpenetrate base_floor (R2.2)",
                   clash.volume <= 1e-3, f"{clash.volume:.3f} mm3")
+
+    # -- R7.15: every floor tile must make the 5-ft grid legible -------------
+    _check_floor_grid(parts)
 
     # -- two-part walls: every styled wall is a SURFACE on base_swall_<n>x1 --
     # (docs/OPENFORGE-SPEC.md: the base carries the rib + flex sockets, so the
@@ -857,12 +951,16 @@ def run_checks(parts, bases=None, wall_surfaces=()):
     check("mosaic floor surface keeps the tile rim",
           np.allclose(fm.extents[:2], [rim, rim], atol=0.02), f"{fm.extents[:2]}")
     mtop = P.BASE_H + P.FLOOR_MOSAIC_H
-    check("mosaic ring and cross sit flush with the surface top",
-          abs(top_z(fm, 0.0, 10.5) - mtop) <= 0.1
-          and abs(top_z(fm, 0.0, 0.0) - mtop) <= 0.1,
-          f"ring {top_z(fm, 0.0, 10.5):.2f}, cross {top_z(fm, 0.0, 0.0):.2f}")
-    check("mosaic medallion is recessed 0.8 into the surface",
-          abs((mtop - top_z(fm, 0.0, 13.0)) - 0.8) <= 0.1,
+    inlay = mtop - P.FLOOR_MOSAIC_INLAY_DROP
+    check("mosaic inlay (ring + cross) sits below the walkable plane so the "
+          "5-ft joint reads over the medallion (R7.15)",
+          abs(top_z(fm, 0.0, 10.5) - inlay) <= 0.1
+          and abs(top_z(fm, 0.0, 0.0) - inlay) <= 0.1,
+          f"ring {top_z(fm, 0.0, 10.5):.2f}, cross {top_z(fm, 0.0, 0.0):.2f}, "
+          f"walkable plane {mtop:.2f}")
+    check(f"mosaic medallion field is recessed "
+          f"{P.FLOOR_MOSAIC_MED_D:.1f} into the surface",
+          abs((mtop - top_z(fm, 0.0, 13.0)) - P.FLOOR_MOSAIC_MED_D) <= 0.1,
           f"{mtop - top_z(fm, 0.0, 13.0):.2f} mm recess")
     fg = parts["floor_grate"]
     pit = (P.BASE_H + P.FLOOR_GRATE_H) - P.FLOOR_GRATE_PIT_D
@@ -971,9 +1069,30 @@ def run_checks(parts, bases=None, wall_surfaces=()):
           and ((P.FRIEZE_Z1 - P.FRIEZE_Z0) - fr.extents[1]) / 2 >= P.CLEAR_MIN,
           f"{(P.FRIEZE_X - fr.extents[0]) / 2:.2f} mm")
 
+    # -- nature floors: the pattern must survive the surface mount (R1.1) ---
+    # A nature floor is now a decorated top on a solid plate (base_floor under
+    # it), so the two things that can quietly go wrong are a flattened texture
+    # and a plate so thin the slicer eats it. Both are probed on the as-built
+    # mesh (R7.9): the deepest hollow must leave NATURE_PLATE_MIN of material
+    # above the surface underside.
+    for name in ("floor_dirt",):
+        m = parts[name]
+        half = (P.TILE - 2 * P.LOCATE_CLEAR) / 2 - 0.2
+        tops = [top_z(m, x, y) for x in np.linspace(-half, half, 9)
+                for y in np.linspace(-half, half, 9)]
+        tops = [t for t in tops if np.isfinite(t)]
+        hi = float(m.bounds[1][2])          # the declared top is the peak
+        lo = min(tops)                      # a grid can only over-estimate it
+        check(f"{name} still carries at least {P.NATURE_MIN_RELIEF:.1f} mm of "
+              f"pattern relief (not flattened by the mount)",
+              hi - lo >= P.NATURE_MIN_RELIEF,
+              f"{hi - lo:.2f} mm deepest -> highest")
+        check(f"{name} keeps >= {P.NATURE_PLATE_MIN:.1f} mm of plate under its "
+              f"relief (R1.1)", lo - P.BASE_H >= P.NATURE_PLATE_MIN - 1e-6,
+              f"{lo - P.BASE_H:.2f} mm under the deepest hollow")
+
     # -- nature floor tiles (standard 2x2, periodic patterns) --------------
-    for name, min_top in (("floor_dirt", P.BASE_H + 0.8),
-                          ("floor_moss", P.BASE_H + 0.6),
+    for name, min_top in (("floor_moss", P.BASE_H + 0.6),
                           ("floor_maple", P.BASE_H + 0.6),
                           ("floor_gravel", P.BASE_H + 0.5)):
         m = parts[name]
@@ -1029,7 +1148,7 @@ def run_checks(parts, bases=None, wall_surfaces=()):
     check("spec constants: 25.4 grid / 50.8 tile / 6 base / 12.7 wall",
           abs(P.GRID - 25.4) < 1e-6 and abs(P.TILE - 50.8) < 1e-6
           and abs(P.BASE_H - 6.0) < 1e-6 and abs(P.WALL_T - 12.7) < 1e-6)
-    FLOOR_NAMES = ("floor_dirt", "floor_moss", "floor_maple", "floor_gravel")
+    FLOOR_NAMES = ("floor_moss", "floor_maple", "floor_gravel")
     for name in FLOOR_NAMES:
         lo, hi = bed_box(parts[name])
         check(f"{name} bed footprint is 50.8 x 50.8",

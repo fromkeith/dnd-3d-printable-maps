@@ -2,8 +2,9 @@
 
 A *set* is a theme, not a part type: a dwarven door, floor and wall all belong to
 `dwarven`. One set owns exactly one GLB (`web/<set>.glb`), one README
-(`sets/<set>/README.md`), one image per member (`sets/<set>/img/<name>.png`) and one
-bulk preset (see `docs/SETS.md`).
+(`sets/<set>/README.md`), one image per member (`sets/<set>/img/<name>.png`), one
+print file per generated member (`sets/<set>/stl/<name>.stl`, routed by
+`stlpaths.stlp`) and one bulk preset (see `docs/SETS.md`).
 
 Membership is **derived from the registries**, never hand-written. The rules, in
 order:
@@ -94,7 +95,7 @@ SET_META = {
     "nature": {
         "title": "Nature",
         "blurb": "Outdoor floor patterns and scatter - the nature kit authored in "
-                 "`src/nature.py`.",
+                 "`sets/nature/src/nature.py`.",
         "intro": (
             "The nature kit (docs/NATURE-KIT.md). Its floor tiles are "
             "**one-piece**: the OpenForge connector is built into the tile, so "
@@ -334,13 +335,14 @@ _KINDS = (
 )
 
 
-def kind_of(name, theme):
+def kind_of(name, theme, mesh=None):
     """A short human label for the README table (presentation, not membership)."""
     if name in imported_labels():
         return "imported OpenForge base (unmodified)"
     if theme == "nature":
         if name.startswith("floor_"):
-            return "one-piece nature floor tile"
+            return ("nature floor surface" if _is_surface(mesh)
+                    else "one-piece nature floor tile")
         if name.startswith("tree_"):
             return "tree part"
         return "nature prop"
@@ -349,6 +351,18 @@ def kind_of(name, theme):
             return label
     return {"generic": "connector base", "template": "plain surface",
             "dwarven": "prop"}.get(theme, "part")
+
+
+def _is_surface(mesh):
+    """True if the part drops a locating skirt into a base well (a SURFACE).
+
+    Derived from the as-built mesh, never a name list: a surface's underside is
+    `FLOOR_SKIRT_H` below the base top (that is the skirt), while a one-piece
+    tile sits on the bed at z = 0 (docs/OPENFORGE-SPEC.md).
+    """
+    if mesh is None:
+        return False
+    return float(mesh.bounds[0][2]) < P.BASE_H - P.FLOOR_SKIRT_H + 0.05
 
 
 # ------------------------------------------------------------ base each needs
@@ -384,7 +398,12 @@ def base_needed(name, mesh, theme):
         return _floor_base_for(ex[0], ex[1])
 
     if theme == "nature":
-        return None                     # floors are one-piece; props sit on the floor
+        # floors are SURFACES on base_floor once they carry the locating skirt;
+        # an unconverted one-piece tile carries its own connector and a prop
+        # just stands on the floor (both derived, never listed).
+        if name.startswith("floor_") and _is_surface(mesh):
+            return _floor_base_for(ex[0], ex[1])
+        return None
 
     # ---- dwarven ---------------------------------------------------------
     if name.startswith("bridge_"):
@@ -469,7 +488,8 @@ def _readme(setname, rows):
         meta["intro"],
         "",
         f"**{len(rows)} members.** One GLB: `web/{setname}.glb`. The screenshots "
-        f"below are isolated renders of that GLB. Bulk preset "
+        f"below are isolated renders of that GLB; the print files sit beside them "
+        f"in `sets/{setname}/stl/`. Bulk preset "
         f"`{setname}-set` (mapping in `web/sets.json`).",
         "",
         ("| part | what it is | size X x Y x Z (mm) | contract-identical to | "
@@ -538,7 +558,7 @@ def write_all(parts, base_parts, export, builders=None):
             is_imported = name in imported
             rows[setname].append({
                 "name": name,
-                "kind": kind_of(name, setname),
+                "kind": kind_of(name, setname, m),
                 "size": _size(m),
                 "needs": base_needed(name, m, setname),
                 "imported": is_imported,
@@ -745,6 +765,17 @@ def run_checks():
         check(f"set {setname}: screenshot per member", not gone,
               f"{len(imgs)} images" if not gone else "missing " + ", ".join(gone))
 
+        # 3b. every GENERATED member has its print STL in this set's folder. An
+        #    imported OpenForge piece is a reference file (assets/openforge/),
+        #    not our print file, so it is exempt.
+        from stlpaths import stlp
+        generated = [n for n in names if n not in imported_labels()]
+        no_stl = [n for n in generated
+                  if not os.path.isfile(stlp(f"{n}.stl", create=False))]
+        check(f"set {setname}: STL sits in sets/{setname}/stl/", not no_stl,
+              f"{len(generated)} STLs" if not no_stl
+              else "missing " + ", ".join(sorted(no_stl)))
+
     # 4. the landing page is generated and its links resolve
     idx = os.path.join(WEB_DIR, "index.html")
     page = ""
@@ -764,6 +795,35 @@ def run_checks():
     check("every part belongs to exactly one set",
           len(all_names) == len(set(all_names)),
           f"{len(all_names)} members in {len(SET_ORDER)} sets")
+
+    # 5b. ONE canonical print file per part: `stlpaths.stlp` is the only route,
+    #     so every generated member's STL lives in its set folder and nowhere
+    #     else. A copy left behind (or an STL in the wrong set's folder, e.g. a
+    #     retired part) fails; the documented unscoped fallback `stl/misc/` is
+    #     reported, never counted as a set location.
+    from stlpaths import FALLBACK_DIR, stlp
+    canonical = {os.path.normcase(stlp(f"{n}.stl", create=False)): n
+                 for s in SET_ORDER for n in _STATE["members"][s]
+                 if n not in imported_labels()}
+    skip_dirs = {"tmp", "exports", ".git", ".venv", ".cache", "assets",
+                 "node_modules"}
+    on_disk = []
+    for dirpath, dirnames, filenames in os.walk(ROOT):
+        dirnames[:] = [d for d in dirnames if d not in skip_dirs]
+        on_disk += [os.path.normcase(os.path.join(dirpath, fn))
+                    for fn in filenames if fn.lower().endswith(".stl")]
+    fallback = os.path.normcase(FALLBACK_DIR) + os.sep
+    unscoped = [p for p in on_disk
+                if p not in canonical and p.startswith(fallback)]
+    orphans = [p for p in on_disk
+               if p not in canonical and p not in unscoped]
+    check("every STL sits at its one canonical set location (no copy, no orphan)",
+          not orphans,
+          f"{len(canonical)} expected, {len(on_disk)} on disk, "
+          f"{len(orphans)} orphan"
+          + (f" ({', '.join(os.path.relpath(p, ROOT) for p in orphans[:3])})"
+             if orphans else "")
+          + (f", {len(unscoped)} unscoped under stl/misc/" if unscoped else ""))
 
     with open(os.path.join(WEB_DIR, "sets.json"), encoding="utf-8") as fh:
         data = json.load(fh)

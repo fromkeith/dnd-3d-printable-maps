@@ -14,7 +14,7 @@ Source of truth:
   `box`, `cyl`, `frustum`, `prism_xz`, `cyl_axis`, boolean wrappers).
 - `src/checks.py` — `_check_bases()` gates every base the same way as styled parts.
 - `src/build.py` — `BASES` registry, `bases_catalog()`, exports.
-- `web/generic.glb` — live base catalog. `stl/bases/*.stl` — one STL per base.
+- `web/generic.glb` — live base catalog. `sets/generic/stl/*.stl` — one STL per base.
 - `src/materials.py` — the `base_primitive` family gives bases a neutral grey.
 
 ## The bases
@@ -35,7 +35,8 @@ horizontal Ø5 × 3 mm bore have no consumer and were removed with their builder
 gates and STLs. `base_corner` went with the corner piece (a corner is two
 straight walls), and `base_fireplace` with the hearth conversion (a hearth is a
 wall surface on `base_swall_2x1`). The plain wall surface is
-`template_wall_1x1..4x1` (from `src/build_templates.py`); the former `swall_*`
+`template_wall_1x1..4x1` (from `sets/template/src/build_templates.py`, loaded
+through the `src/build_templates.py` shim); the former `swall_*`
 duplicate export was retired, so there is one wall family, not two.
 
 The **10 × 5 ft** and **5 × 5 ft** entries are plain base floors. The styled floor
@@ -176,7 +177,8 @@ def wall_arrow_slit():
 ## Wiring a new base into the project
 
 1. Add the builder to `src/bases.py`.
-2. Register it in `BASES` in `src/build.py` (it then exports to `stl/bases/` and
+2. Register it in `BASES` in `src/build.py` (it then exports to
+   `sets/generic/stl/` and
    appears in `web/generic.glb` automatically).
 3. Add its bed footprint + height and any connector/opening probe to
    `_check_bases()` in `src/checks.py`.

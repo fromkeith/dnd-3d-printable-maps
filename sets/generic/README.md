@@ -2,7 +2,7 @@
 
 One connector catalogue, no duplicates (docs/BASES.md). A **generated** row is a frame we build (`base_floor*`, `base_swall_*`, the curved platform corner): envelope, flex sockets and the dovetail, nothing else. An **imported** row is an OpenForge 2.0 reference base we do not generate, shipped unmodified and attributed in NOTICE.md. Every styled piece is a **surface** that glues or slides onto one of these, so this is the set you print first and reuse. A 2x2 floor base is hollow with a through-well; a wall base is solid with the dovetail rib on top. Magnets go in before the surface goes on (docs/OPENFORGE-SPEC.md). Where a size exists in both, it appears once: the two are the same connector by contract (measured, not assumed), so the imported twin is not listed beside ours - the *contract-identical to* column states the equivalence.
 
-**26 members.** One GLB: `web/generic.glb`. The screenshots below are isolated renders of that GLB. Bulk preset `generic-set` (mapping in `web/sets.json`).
+**26 members.** One GLB: `web/generic.glb`. The screenshots below are isolated renders of that GLB; the print files sit beside them in `sets/generic/stl/`. Bulk preset `generic-set` (mapping in `web/sets.json`).
 
 | part | what it is | size X x Y x Z (mm) | contract-identical to | base needed | screenshot |
 |---|---|---|---|---|---|

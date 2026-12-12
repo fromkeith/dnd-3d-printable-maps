@@ -38,10 +38,12 @@ of truth and the numbers are deliberately not repeated here. If a number in
 ## The sets
 
 Parts are grouped by **theme**, not by type: a dwarven door, floor and wall all
-belong to `dwarven`. One set owns one GLB (`web/<set>.glb`), one part table with
-screenshots (`sets/<set>/README.md` + `sets/<set>/img/`), and one bulk preset.
-Membership is **derived** from the part registries — there is no hand-kept member
-list (R8.1), so the table below is a guide, not the register.
+belong to `dwarven`. One set owns one GLB (`web/<set>.glb`), one folder
+(`sets/<set>/`) holding its part table with screenshots (`README.md` + `img/`),
+its **print STLs** (`stl/`) and, where the set has builders of its own, its
+**Python** (`src/`), and one bulk preset. Membership is **derived** from the part
+registries — there is no hand-kept member list (R8.1), so the table below is a
+guide, not the register.
 
 | set | what it is | members | catalogue | view |
 |---|---|---|---|---|
@@ -94,8 +96,9 @@ geometry that renders upside down, clipped or empty (R7.1). Shape work that must
   interference and clearance on the assembled GLBs before anything is declared
   done;
 - **set completeness** — every derived member must be present in its set GLB,
-  its README table, and have a screenshot; the landing page must link every set
-  GLB (the gate fails the build otherwise);
+  its README table, have a screenshot, and (for generated parts) its print STL
+  in the set folder; an STL anywhere but its canonical set location fails; the
+  landing page must link every set GLB (the gate fails the build otherwise);
 - **no silent theme drift** — a new part whose theme cannot be derived fails the
   build instead of landing in the wrong set.
 
@@ -124,9 +127,9 @@ and [`LICENSE`](LICENSE) for the full legal code.
 
 ```
 src/        parametric builders, gates, set registry, render tools
-stl/        generated print STLs, routed by src/stlpaths.py
+            (a set's own module lives at sets/<set>/src/, behind a src/ shim)
+sets/<set>/ a set's home: README.md + img/ + stl/ (+ src/ if unique)
 web/        generated GLBs, viewers, set landing page, sets.json
-sets/       one README + screenshots per theme set (generated)
 docs/       design rules, connector spec, base map, set rules, guides
 assets/     imported OpenForge reference STLs
 exports/    generated bulk print plates (gitignored)

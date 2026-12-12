@@ -16,10 +16,11 @@ R7.14) and the forms were changed where the read was wrong. The tree is verified
 components, not the
 object. See the blind-read table below.
 
-- Source: `src/nature.py` (parametric; rebuild, never hand-edit STLs)
-- Floor STLs: `stl/floor/floor_dirt.stl`, `floor_moss.stl`, `floor_maple.stl`,
+- Source: `sets/nature/src/nature.py` (parametric; loaded through the
+  `src/nature.py` shim; rebuild, never hand-edit STLs)
+- Floor STLs: `sets/nature/stl/floor_dirt.stl`, `floor_moss.stl`, `floor_maple.stl`,
   `floor_gravel.stl`
-- Prop STLs: `stl/nature/*.stl`
+- Prop STLs: `sets/nature/stl/*.stl`
 - Mixed scene: `web/nature_field.glb` (3x3 field, rotated variants)
 - Repeat test: `web/nature_repeat.glb` (same-tile 2x2 blocks, seam check)
 - Theme-set catalogue: `web/nature.glb` (one node per part; table in

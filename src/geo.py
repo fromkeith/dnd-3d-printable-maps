@@ -523,6 +523,62 @@ def _floor_weathering(cuts, ztop=P.BASE_H):
         xs, ys, zt + 2.0, zt - np.maximum(wear, P.WEAR_MIN_CUT)))
 
 
+def grid_lines(sx, sy):
+    """Interior 5-ft grid lines of a floor footprint: `(xs, ys)` (R7.15, R8.1).
+
+    One derivation for the builders and the gate. A tile is laid on the 25.4 mm
+    battle grid, so a tile of an even number of cells is centred on a grid NODE
+    (lines at multiples of GRID) and an odd number on a CELL (lines at the
+    half-cell offsets). The perimeter is a grid boundary too, but it is the
+    part's own edge/seam, so it is not an INTERIOR line.
+    """
+    xs, ys = [], []
+    for out, span in ((xs, sx), (ys, sy)):
+        n = max(1, int(round(float(span) / P.GRID)))
+        phase = 0.5 * (n % 2)                  # odd cell counts centre on a cell
+        half = float(span) / 2.0
+        out.extend((k + phase) * P.GRID for k in range(-n, n + 1)
+                   if abs((k + phase) * P.GRID) < half - 0.05 * P.GRID)
+    return xs, ys
+
+
+def grid_channel_cuts(sx, sy, ztop, depth=P.GRID_CHANNEL_D, floor=None,
+                      w=P.GRID_CHANNEL_W, bevel_w=P.GRID_CHANNEL_BEVEL_W,
+                      bevel_d=P.GRID_CHANNEL_BEVEL_D, border=None, clip=None):
+    """Cutters that divide a floor top on the 5-ft grid (R7.15).
+
+    The profile is a major joint: a 45 deg shoulder out of the walkable plane so
+    there is no knife edge, over a flat-bottom channel. `floor` fixes the bottom
+    for a top whose height varies (rock plates); otherwise it is `ztop - depth`.
+    `border` insets a perimeter joint that far from the footprint edge, and
+    `clip` keeps the division off a central feature (the mosaic medallion).
+    """
+    xs, ys = grid_lines(sx, sy)
+    zf = ztop - depth if floor is None else float(floor)
+    cuts = []
+
+    def one(axis, c, u0, u1):
+        cuts.append(chamfer_groove(u0, u1, c, ztop, ztop - bevel_d,
+                                   bevel_w, w, axis=axis))
+        if axis == "x":            # joint at constant y, running along X
+            cuts.append(box(u0, u1, c - w / 2, c + w / 2, zf, ztop - bevel_d + 0.1))
+        else:                      # joint at constant x, running along Y
+            cuts.append(box(c - w / 2, c + w / 2, u0, u1, zf, ztop - bevel_d + 0.1))
+
+    for x in xs:
+        one("y", x, -sy / 2 - 1.0, sy / 2 + 1.0)
+    for y in ys:
+        one("x", y, -sx / 2 - 1.0, sx / 2 + 1.0)
+    if border:
+        for x in (-sx / 2 + border, sx / 2 - border):
+            one("y", x, -sy / 2 - 1.0, sy / 2 + 1.0)
+        for y in (-sy / 2 + border, sy / 2 - border):
+            one("x", y, -sx / 2 - 1.0, sx / 2 + 1.0)
+    if clip is not None:
+        cuts = [difference([c, clip], engine="manifold") for c in cuts]
+    return cuts
+
+
 def floor_tile(cracked=False, base=None):
     """Flagstone floor.
 
@@ -543,14 +599,18 @@ def floor_tile(cracked=False, base=None):
         cuts = []
     _floor_flagstones(cuts, zt)
     _floor_weathering(cuts, zt)
+    # R7.15: the 5-ft division is the MAJOR joint of the floor: the flagstone
+    # joints are the minor ones, cut deeper so the squares read at a glance.
+    cuts.extend(grid_channel_cuts(P.TILE, P.TILE, zt))
     if cracked:
-        # a jagged crack and one sunken broken slab
+        # a jagged crack and one sunken broken slab; the slab stays shallower
+        # than the grid joint so the 5-ft division still reads over it (R7.15)
         pts = [(-18, -22), (-9, -10), (-13, -2), (-2, 4), (-4, 13), (6, 22)]
         crack = LineString(pts).buffer(P.CRACK_W / 2, cap_style=2)
         cm = trimesh.creation.extrude_polygon(crack, height=1.0)
         cm.apply_translation([0, 0, zt - 0.8])   # groove on the top, not through
         cuts.append(cm)
-        cuts.append(box(6, 20, -22, -8, zt - 1.2, zt + 1))
+        cuts.append(box(6, 20, -22, -8, zt - P.FLOOR_CRACK_SLAB_D, zt + 1))
     cutter = union(cuts, engine="manifold")
     return difference([body, cutter], engine="manifold")
 
@@ -1284,23 +1344,12 @@ def floor_large():
     """2x2 floor of large slabs (a cross joint + border) instead of brick.
 
     A two-part SURFACE: it sits on `base_floor`; the connector lives there.
+    The cross is the 5-ft division itself (R7.15), cut by the shared major-joint
+    profile so it matches every other floor in the set.
     """
     h = P.FLOOR_LARGE_H
     body = surface_body(P.TILE, P.TILE, h)
-    cuts = []
-    zt = P.BASE_H + h
-    W, BW, D, BD = P.MORTAR_W, P.MORTAR_BEVEL_W, P.MORTAR_D, P.MORTAR_BEVEL_D
-
-    def gx(y):
-        cuts.append(box(-P.TILE, P.TILE, y - BW / 2, y + BW / 2, zt - BD, zt + 1))
-        cuts.append(box(-P.TILE, P.TILE, y - W / 2, y + W / 2, zt - D, zt + 1))
-
-    def gy(x):
-        cuts.append(box(x - BW / 2, x + BW / 2, -P.TILE, P.TILE, zt - BD, zt + 1))
-        cuts.append(box(x - W / 2, x + W / 2, -P.TILE, P.TILE, zt - D, zt + 1))
-
-    gx(0.0)
-    gy(0.0)
+    cuts = grid_channel_cuts(P.TILE, P.TILE, P.BASE_H + h)
     return difference([body, union(cuts, engine="manifold")], engine="manifold")
 
 
@@ -1349,13 +1398,24 @@ def floor_rock():
     # normalise so the tallest plate is exactly the declared surface height
     scale = h / max(heights)
     plates = []
+    tops = []
     for cell, top_h in zip(cells, heights):
         top_h *= scale
+        tops.append(top_h)
         bottom = [(x, y, P.BASE_H + plate_h - 0.5)
                   for (x, y) in list(cell.exterior.coords)[:-1]]
         top = [(x, y, P.BASE_H + top_h) for (x, y) in _scaled_loop(cell, 0.88)]
         plates.append(trimesh.convex.convex_hull(np.array(bottom + top)))
-    return union([body] + plates, engine="manifold")
+    body = union([body] + plates, engine="manifold")
+    # R7.15: the rock keeps its shape; the 5-ft division is a joint cut THROUGH
+    # every plate down to a common floor just under the lowest slab, so a groove
+    # through stone reads as a joint between slabs at every height it crosses.
+    joint = grid_channel_cuts(P.TILE, P.TILE, P.BASE_H + h,
+                              floor=P.BASE_H + min(tops) - P.FLOOR_ROCK_JOINT_DROP,
+                              w=P.FLOOR_ROCK_JOINT_W,
+                              bevel_w=P.FLOOR_ROCK_JOINT_BEVEL_W,
+                              bevel_d=P.GRID_CHANNEL_BEVEL_D)
+    return difference([body, union(joint, engine="manifold")], engine="manifold")
 
 
 def floor_carpet():
@@ -1363,6 +1423,8 @@ def floor_carpet():
 
     A two-part SURFACE on `base_floor`. The rug embeds 0.3 mm into the stone
     plate so the part is one body (R7.13); its pile tops out at FLOOR_CARPET_H.
+    The 5-ft division is a seam woven into the pile (R7.15): the rug keeps its
+    weave, and the squares read without cutting a slot through to the stone.
     """
     h = P.FLOOR_CARPET_H
     plate_h = P.FLOOR_CARPET_PLATE_H
@@ -1377,6 +1439,9 @@ def floor_carpet():
         weave.append(box(-20, 20, y - 0.35, y + 0.35, zt + 0.85, zt + 1.6))
     weave.append(box(-21, 21, 20.6, 21.6, zt - 0.2, zt + 1.7))
     weave.append(box(-21, 21, -21.6, -20.6, zt - 0.2, zt + 1.7))
+    weave.extend(grid_channel_cuts(P.TILE, P.TILE, zt + 1.2,
+                                   depth=P.FLOOR_CARPET_GRID_D,
+                                   bevel_w=1.6, bevel_d=0.15))
     return difference([body, union(weave, engine="manifold")], engine="manifold")
 
 
@@ -1443,23 +1508,30 @@ def frieze():
 
 # --------------------------------------------------------------- new tiles
 def floor_mosaic():
-    """Flagstone floor with a recessed rune medallion (flush inlay ring + cross).
+    """Flagstone floor with a recessed rune medallion (inlay ring + cross).
 
-    A two-part SURFACE on `base_floor`; the medallion is recessed 0.8 into the
-    same walkable plate.
+    A two-part SURFACE on `base_floor`; the medallion field is recessed
+    FLOOR_MOSAIC_MED_D into the walkable plate and its ring/cross inlay sits
+    FLOOR_MOSAIC_INLAY_DROP below the walkable plane, so the 5-ft joint reads
+    across the medallion too (R7.15). The grid joints stop at the medallion rim
+    and the inlay carries the division through the middle of the tile.
     """
     h = P.FLOOR_MOSAIC_H
     body = surface_body(P.TILE, P.TILE, h)
     zt = P.BASE_H + h
+    med_r, med_d = P.FLOOR_MOSAIC_MED_R, P.FLOOR_MOSAIC_MED_D
+    drop = P.FLOOR_MOSAIC_INLAY_DROP
     cuts = []
     _floor_flagstones(cuts, zt)
-    cuts.append(cyl(15, zt - 0.8, zt + 1, sections=72))
+    cuts.append(cyl(med_r, zt - med_d, zt + 1, sections=72))
+    cuts.extend(grid_channel_cuts(P.TILE, P.TILE, zt,
+                                  clip=cyl(med_r, -1.0, zt + 2, sections=72)))
     body = difference([body, union(cuts, engine="manifold")], engine="manifold")
-    zr = zt - 0.8
+    zr = zt - med_d - drop
     ring = trimesh.creation.torus(major_radius=10.5, minor_radius=0.8,
                                   major_segments=64, minor_segments=10)
     ring.apply_translation([0, 0, zr])
-    # cross embeds 0.2 below the recess floor so the union is one body (R7.13)
+    # cross embeds 0.2 below the inlay plane so the union is one body (R7.13)
     cross = [box(-1.2, 1.2, -8, 8, zr - 0.2, zr + 0.8),
              box(-8, 8, -1.2, 1.2, zr - 0.2, zr + 0.8)]
     return union([body, ring] + cross, engine="manifold")
@@ -1470,7 +1542,9 @@ def floor_grate():
 
     A two-part SURFACE on `base_floor`. The grate top is deliberately 1 mm
     lower than a walkable floor (FLOOR_GRATE_H), and the pit floor stays above
-    the base top so the surface is still a solid, printable plate.
+    the base top so the surface is still a solid, printable plate. The 5-ft
+    division crosses the rim as a joint and the pit as the major bar on the same
+    lines (R7.15), so the squares read across the whole tile.
     """
     h = P.FLOOR_GRATE_H
     body = surface_body(P.TILE, P.TILE, h)
@@ -1478,6 +1552,7 @@ def floor_grate():
     pit = zt - P.FLOOR_GRATE_PIT_D
     cuts = []
     _floor_flagstones(cuts, zt)
+    cuts.extend(grid_channel_cuts(P.TILE, P.TILE, zt))
     cuts.append(box(-13, 13, -13, 13, pit, zt + 1))
     body = difference([body, union(cuts, engine="manifold")], engine="manifold")
     # bars embed 0.3 into the pit floor so they print as one body (R7.13)

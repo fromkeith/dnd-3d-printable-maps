@@ -34,18 +34,18 @@ agent is most likely to make.
 | `build.py` | The registries `PARTS` + `BASES`, the assembly demos, STL export, set writing, and the call into the invariant suite. Entry point. |
 | `checks.py` | The standing invariant suite (`run_checks`). Every approved fit/spec/feature is a check here (R7.3). |
 | `sets.py` | Theme sets: membership derivation, one GLB + README per set, `web/sets.json`, generated `web/index.html`, completeness gate. |
-| `build_templates.py` | The plain template surfaces + their fit gate (`web/template.glb` via `sets.py`). |
+| `build_templates.py` | Shim: the plain template surfaces + their fit gate live at [`sets/template/src/build_templates.py`](../sets/template/src/build_templates.py) (`web/template.glb` via `sets.py`). |
 | `build_openforge.py` | Imports the measured OpenForge STLs, measures socket layouts, gates our compatibility (the pieces are catalogued inside `web/generic.glb` by `sets.py`, never a second catalogue). |
 | `bulk.py` | A1 mini plate packer → `exports/bulk/<run>/` + `web/bulk_*.glb`. Owned by the bulk session. |
 | `materials.py` | Colour families and per-vertex albedo baked into every GLB; writes `web/materials.json`. |
-| `stlpaths.py` | Routes a bare STL name to `stl/<subsystem>/` by filename prefix; also `webpath()` / `exportpath()`. |
+| `stlpaths.py` | Routes a bare STL name to its set's folder — `sets/<set>/stl/<name>.stl` — using the `src/sets.py` derivation; also `webpath()` / `exportpath()`. Unscoped names fall back to `stl/misc/`. |
 | `serve.py` | Per-project static server for `web/` (port derived from the folder name; answers `/__project__`). |
 | `shoot.py` | Multi-angle headless renders of a GLB/STL through the viewer (`.claude/renders/`). |
 | `shoot_sets.py` | One isolated screenshot per set member + set thumbnails + labelled contact sheets. |
 | `assembly_check.py` | Pairwise interference / clearance / motion-sweep gate for assembled GLBs. |
 | `fitmap.py` | Signed-distance fit map; writes `fit_report.json` that the viewer paints as the fits overlay. |
 | `verify_nature.py` | Phase-4 nature verifier: geometry gates + image metrics + rubric + coaching report. |
-| `nature.py` | Nature floor tiles and props. |
+| `nature.py` | Shim: the nature floor tiles and props live at [`sets/nature/src/nature.py`](../sets/nature/src/nature.py). |
 | `shapes.py`, `shape_lab.py` | Shape lab: parametric forms and the sweep/render/verify runner. |
 | `checks_template.py` | A template/reference copy of the invariant suite. |
 | `make_palette_board.py` | Renders `docs/reference/nature/palette.json` to a swatch board. |
@@ -54,9 +54,9 @@ agent is most likely to make.
 
 | path | contents |
 |---|---|
-| `stl/<subsystem>/` | One STL per part, routed by `stlpaths.py`: `bases`, `templates`, `floor`, `wall`, `door`, `vault`, `props`, `stairs`, `nature`, `misc`. |
+| `sets/<set>/` | The set's home: generated `README.md` part table, `img/<part>.png` screenshots and `stl/<part>.stl` print files, plus `src/` when the set owns Python that exists only for it (`sets/nature/src/nature.py`, `sets/template/src/build_templates.py`). Committed, so a human can see every file. |
+| `stl/misc/` | Fallback only, created on demand: an STL for a name that is not a set member (demo/one-off). The build gate reports its contents as non-canonical. |
 | `web/` | Set GLBs (`generic.glb` — the one connector catalogue — `template.glb`, `dwarven.glb`, `nature.glb`), demo GLBs (`assembly`, `parts`, `floors`, `walls`, `platform`, `bridge`, `crypt`, `wrap`, `nature_field`, `nature_repeat`, `tree`, `single_door`, `tiny_wall`), viewers, generated `index.html` + `sets.json` + `materials.json`, set thumbnails in `web/sets/`. |
-| `sets/<set>/` | Generated `README.md` part table + `img/<part>.png` screenshots (committed, so a human can see every file). |
 | `exports/` | Generated bulk print runs (`exports/bulk/<run>/`), gitignored. |
 | `assets/openforge/` | The 21 measured OpenForge reference STLs (imported, never edited). |
 | `tmp/` | **All** scratch work (gitignored): build logs, render kits, contact sheets, probes. Never the OS temp dir. |
@@ -68,8 +68,8 @@ agent is most likely to make.
 
 1. Build it in `src/bases.py` from `geo` primitives; keep every socket/rib cut
    intact (clone the closest base, do not redraw the connector).
-2. Register it in `BASES` in `src/build.py` (it then exports to `stl/bases/` and
-   joins the `generic` set automatically).
+2. Register it in `BASES` in `src/build.py` (it then exports to
+   `sets/generic/stl/` and joins the `generic` set automatically).
 3. Add its as-built footprint/height and connector probe to `_check_bases()` in
    `src/checks.py` (R7.12).
 4. `build.py`, then `shoot_sets.py --only generic` so the new screenshot exists.
@@ -77,7 +77,8 @@ agent is most likely to make.
 ### Add a styled part / surface
 
 1. Read `docs/BASES.md` and `docs/DESIGN-RULES.md`.
-2. Author it in `src/geo.py` (dwarven) or `src/nature.py`; start from the plain
+2. Author it in `src/geo.py` (dwarven) or `sets/nature/src/nature.py` (nature,
+   imported through the `src/nature.py` shim); start from the plain
    template/base for its family and add a style or functional opening.
 3. Register it in `PARTS` in `src/build.py`; add its invariants to
    `checks.run_checks()` the same turn (R7.3).
@@ -104,10 +105,10 @@ theme derives (or add a documented override), then `build.py` and
 ### Regenerate a catalogue / the landing page
 
 `src/build.py` does it: it rewrites every `web/<set>.glb`, every
-`sets/<set>/README.md`, `web/sets.json` and `web/index.html` from the
-registries. Never hand-edit those files — the completeness gate compares them to
-the registry. Images are regenerated only by `src/shoot_sets.py` (it needs
-`serve.py` running).
+`sets/<set>/README.md`, every `sets/<set>/stl/<part>.stl`, `web/sets.json` and
+`web/index.html` from the registries. Never hand-edit those files — the
+completeness gate compares them to the registry. Images are regenerated only by
+`src/shoot_sets.py` (it needs `serve.py` running).
 
 ### Make a print plate
 
