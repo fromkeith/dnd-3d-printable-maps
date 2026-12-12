@@ -196,6 +196,7 @@ def wall_arrow_slit():
 | `door_jamb` / `door_leaf` | `base_swall_2x1` + leaf (the leaf is a separate moving part) |
 | `door_single_jamb` / `door_single_leaf` | `base_swall_2x1` + leaf |
 | `window_square` | `base_swall_2x1` (16 × 16 clear opening, sill 5 above the floor) |
+| `vault_frame` | `base_swall_2x1` (round 25 bore + back lip; prints lying on its back) |
 | `fireplace` | `base_swall_2x1` (hearth = a wall surface, 16 mm body over the 12.7 mm base) |
 | `dais` | `base_dais` (raised floor: top 23.7) |
 | `platform` / `platform_corner_round` | `base_platform` / `base_platform_corner_round` (top 23.7) |
@@ -239,9 +240,12 @@ normal `base_swall_2x1` slide-on joint. `geo.corner_arms()` owns that layout, so
 the demos (`web/wrap.glb`, `web/assembly.glb`) and `checks.py` cannot drift
 apart. The former one-piece `wall_corner` + `base_corner` are retired.
 
-`vault_frame` / `vault_wheel`, props and nature do **not** have bases yet. If you
-need themes for them, add `base_vault_frame`, `base_shelf`, `base_brazier`,
-`base_tree`, etc. following the same rules.
+`vault_wheel` (the round door's moving part), props and nature do **not** have
+bases. If you need themes for them, add `base_shelf`, `base_brazier`,
+`base_tree`, etc. following the same rules. The vault frame itself is a wall
+surface: it prints lying on its **back** (`build.PRINT_ROT`) so the round bore is
+a vertical hole with no overhang, while its exported pose stays standing on its
+base like every other wall.
 
 ## Rules that always apply
 

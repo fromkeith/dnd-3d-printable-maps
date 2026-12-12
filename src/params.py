@@ -231,9 +231,14 @@ BRIDGE_WING = 4.0         # splayed abutment wing, outward at the shore
 BRIDGE_WING_LEN = 3.0     # wing length back from the shore face
 
 # ---- round vault door ----------------------------------------------------
-# Frame prints lying on its back so the bore is a vertical hole (no overhang).
+# The frame is a wall SURFACE on base_swall_2x1 and its STL prints lying on its
+# back (PRINT_ROT in build.py) so the bore is a vertical hole (no overhang).
 VAULT_BORE = 25.0         # clear bore diameter (keeps a thick lintel above)
-VAULT_Z = 15.5            # bore centre height
+VAULT_Z = 16.5            # bore centre height in the authored one-piece frame
+                          # (was 15.5: lifted 1 mm so the bore's lowest point
+                          #  clears the surface foot groove by 1 mm; the lintel
+                          #  above the bore stays 2.4 mm)
+VAULT_WHEEL_Z = VAULT_Z + SURFACE_H   # bore centre in the assembled surface
 VAULT_LIP = 19.5          # smaller back bore -> retaining lip for the wheel
 VAULT_LIP_D = 2.5         # lip thickness at the back
 VAULT_DISC_T = 8.0        # wheel thickness

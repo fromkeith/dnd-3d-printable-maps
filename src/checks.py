@@ -765,18 +765,44 @@ def run_checks(parts, bases=None, wall_surfaces=()):
     check("dais recess floor is solid",
           solid_at(d, [0, 0, dtop - P.DAIS_RECESS_D - 0.7]))
 
-    # -- round vault door ---------------------------------------------------
+    # -- round vault door: a wall SURFACE on base_swall_2x1 ------------------
     vf = parts["vault_frame"]
+    zc = P.VAULT_WHEEL_Z
     check("vault bore pierces the frame",
-          pocket_open(vf, [0, -P.WALL_T, P.VAULT_Z], [0, 1, 0], 2 * P.WALL_T))
+          pocket_open(vf, [0, -P.WALL_T, zc], [0, 1, 0], 2 * P.WALL_T))
     check("vault back lip is solid (retains the wheel)",
-          solid_at(vf, [(P.VAULT_LIP + P.VAULT_BORE) / 4, -5.0, P.VAULT_Z]))
+          solid_at(vf, [(P.VAULT_LIP + P.VAULT_BORE) / 4, -5.0, zc]))
     check("vault frame is solid outside the bore",
-          solid_at(vf, [P.VAULT_BORE / 2 + 3, 0, P.VAULT_Z]))
+          solid_at(vf, [P.VAULT_BORE / 2 + 3, 0, zc]))
+    groove_top = P.BASE_H + P.DT_DEPTH + 0.2
+    check("vault bore clears the wall-surface foot groove (R1.1)",
+          (zc - P.VAULT_BORE / 2) - groove_top >= P.CLEAR_MIN,
+          f"{(zc - P.VAULT_BORE / 2) - groove_top:.2f} mm of material")
+    check("vault lintel above the bore is as authored (2.4 mm)",
+          abs((wall_top - (zc + P.VAULT_BORE / 2)) - 2.4) <= 0.05,
+          f"{wall_top - (zc + P.VAULT_BORE / 2):.2f} mm")
     w = parts["vault_wheel"]
     check("wheel diameter fits the bore with running clearance",
           abs(w.extents[0] - (P.VAULT_BORE - 2 * P.VAULT_CLEAR)) < 0.05,
           f"{w.extents[0]:.2f} mm")
+    check("wheel disc fits the bore depth under the lip (R2.7)",
+          P.VAULT_DISC_T <= P.WALL_T - P.VAULT_LIP_D,
+          f"{P.VAULT_DISC_T:.1f} <= {P.WALL_T - P.VAULT_LIP_D:.1f} mm")
+    check("wheel bottom clears the foot groove (R2.7)",
+          (zc - (P.VAULT_BORE / 2 - P.VAULT_CLEAR)) > groove_top,
+          f"{zc - (P.VAULT_BORE / 2 - P.VAULT_CLEAR) - groove_top:.2f} mm")
+    if bases is not None:
+        # the seat contract, measured in the same assembled pose the demo uses
+        vf0 = geo.stamp_pose_origin(vf, P.TILE / 2, -P.WALL_T + P.WALL_T / 2)
+        w0 = geo.place_wheel_in_bore(w, 0.0, -P.WALL_T)
+        lip_face = -P.WALL_T + P.VAULT_LIP_D
+        check("wheel seats against the back lip (axial seat, R2.7/R5.1)",
+              abs(w0.bounds[0][1] - lip_face) <= 0.05,
+              f"wheel back {w0.bounds[0][1]:.2f} vs lip {lip_face:.2f}")
+        clash = geo.intersection([w0, vf0], engine="manifold")
+        vol = 0.0 if clash is None else float(clash.volume)
+        check("wheel runs clear in the bore (R2.2/R2.7)", vol <= 1e-6,
+              f"{vol:.3f} mm3 interference")
 
     # -- new tiles ----------------------------------------------------------
     fm = parts["floor_mosaic"]
@@ -978,7 +1004,6 @@ def run_checks(parts, bases=None, wall_surfaces=()):
         "wall_mossy": (P.TILE, P.WALL_T),
         "door_jamb": (P.TILE, P.WALL_T),
         "door_single_jamb": (P.TILE, P.WALL_T),
-        "vault_frame": (P.TILE, P.WALL_T),
     }
     for name, (ex, ey) in WALL_SPEC.items():
         if name in wall_surfaces:       # converted: gated as a SURFACE above

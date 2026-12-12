@@ -111,7 +111,12 @@ BASES = {
     "base_swall_4x1": lambda: bases.separate_wall_base(4 * P.GRID),
 }
 
-# parts whose print orientation differs from the assembly pose: rotate the STL.
+# Parts whose PRINT orientation differs from the assembly pose: rotate the STL
+# only (the GLB/demo pose is unchanged). The vault frame is a wall surface like
+# any other, but its round bore would be a horizontal hole (a >45 deg overhang at
+# the top of the circle), so it prints lying on its back with the bore vertical;
+# in that pose the foot groove is a side pocket, not a ceiling. Every other wall
+# surface (gabled doorways, square windows) prints standing.
 PRINT_ROT = {"vault_frame": (90.0, [1, 0, 0])}
 
 # ---- two-part styled floors -------------------------------------------------
@@ -612,12 +617,6 @@ def vault_bay(parts, base_parts):
     scene["brazier"] = geo.stamp_center(parts["brazier"], 127.0, cy, P.TILE_TOTAL)
     scene["barrel"] = geo.stamp_center(parts["barrel"], 12.7, 127.0, P.TILE_TOTAL)
     return scene
-
-
-def _place_wheel(wheel, frame_x, frame_y):
-    """Removed: the wheel seat now lives in `geo.place_wheel_in_bore`."""
-    raise NotImplementedError
-
 
 
 def export_stls(parts):

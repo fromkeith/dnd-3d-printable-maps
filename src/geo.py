@@ -958,9 +958,17 @@ def dais():
 
 # -------------------------------------------------------------- vault door
 def vault_frame():
-    """2in wall with a round bore and a back retaining lip (prints lying down)."""
+    """2in doorway frame SURFACE with a round bore and a back retaining lip.
+
+    A doorway is a WALL, so the frame rides `base_swall_2x1` like every straight
+    wall: same groove, same seat, top at TILE_TOTAL + WALL_H. Authored in the
+    historic one-piece frame and lifted by `as_wall_surface`, so the bore, lip
+    and ashlar are not retyped. The bore bottom clears the surface's foot groove
+    by 1 mm (VAULT_Z carries that lift). Printed lying on its back (PRINT_ROT),
+    so the round bore is a vertical hole with no overhang.
+    """
     body = wall_body()
-    cuts = magnet_cutters(P.TILE, P.WALL_T, edges=("+x", "-x"))
+    cuts = []
     # ashlar only below the bore: a vertical joint crossing the thin lintel
     # above the bore would leave a sub-0.6 mm sliver (R1.1).
     zlo, zhi = P.BASE_H + 1.0, 24.0
@@ -969,7 +977,20 @@ def vault_frame():
     lip_face = -P.WALL_T / 2 + P.VAULT_LIP_D
     cuts.append(cyl_y(P.VAULT_BORE / 2, lip_face, P.WALL_T / 2 + 1, P.VAULT_Z))
     cuts.append(cyl_y(P.VAULT_LIP / 2, -P.WALL_T / 2 - 1, lip_face, P.VAULT_Z))
-    return difference([body, union(cuts, engine="manifold")], engine="manifold")
+    body = difference([body, union(cuts, engine="manifold")], engine="manifold")
+    return as_wall_surface(body, P.TILE)
+
+
+def place_wheel_in_bore(wheel, frame_x, frame_y):
+    """Stand the flat-printed wheel in a frame stamped with its min corner at
+    (frame_x, frame_y), seated against the back lip (the one seat the demo and
+    the checks share)."""
+    m = wheel.copy()
+    m.apply_transform(trimesh.transformations.rotation_matrix(-np.pi / 2, [1, 0, 0]))
+    fx = frame_x + P.TILE / 2
+    fy = frame_y + P.WALL_T / 2
+    m.apply_translation([fx, fy - P.WALL_T / 2 + P.VAULT_LIP_D, P.VAULT_WHEEL_Z])
+    return m
 
 
 def vault_wheel():
