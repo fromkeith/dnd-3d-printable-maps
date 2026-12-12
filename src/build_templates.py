@@ -90,15 +90,14 @@ def main():
     out = sets.export_glb(sets.catalogue(items), "template.glb")
     print(f"wrote {out} ({len(items)} templates)")
 
-    # print files: floors here; the wall templates are exported by build.py
-    # (stlpaths routes both under stl/templates/) so they are written once.
+    # print files: every template (floor and wall) is exported here now that the
+    # `swall_*` duplicate is retired; one family, one STL per surviving name.
     tdir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                         "stl", "templates")
     os.makedirs(tdir, exist_ok=True)
-    floors = {k: v for k, v in templates().items() if k.startswith("template_floor")}
-    for tname, tmesh in floors.items():
+    for tname, tmesh in templates().items():
         tmesh.export(os.path.join(tdir, tname + ".stl"))
-    print(f"wrote {len(floors)} floor STLs to stl/templates/")
+    print(f"wrote {len(templates())} template STLs to stl/templates/")
     for name in sorted(templates()):
         print("  ", name)
     print("\ntemplates fit their bases" if ok else "\nTEMPLATES DO NOT FIT")

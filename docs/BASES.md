@@ -36,7 +36,9 @@ The **one-piece `base_wall` / `base_wall_long` / `base_wall_half` /
 horizontal Ø5 × 3 mm bore have no consumer and were removed with their builders,
 gates and STLs. `base_corner` went with the corner piece (a corner is two
 straight walls), and `base_fireplace` with the hearth conversion (a hearth is a
-wall surface on `base_swall_2x1`).
+wall surface on `base_swall_2x1`). The plain wall surface is
+`template_wall_1x1..4x1` (from `src/build_templates.py`); the former `swall_*`
+duplicate export was retired, so there is one wall family, not two.
 
 The **10 × 5 ft** and **5 × 5 ft** entries are plain base floors. The styled floor
 catalog (`floor_plain`, `floor_cracked`, `floor_mosaic`, ...) still ships at the

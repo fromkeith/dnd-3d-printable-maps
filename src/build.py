@@ -18,6 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import params as P          # noqa: E402
 import geo                  # noqa: E402
 import bases                # noqa: E402
+import build_templates      # noqa: E402
 import checks               # noqa: E402
 import materials            # noqa: E402
 import nature               # noqa: E402
@@ -80,11 +81,6 @@ PARTS = {
     "log": nature.log,
     "tree_trunk": nature.tree_trunk,
     "tree_canopy": nature.tree_canopy,
-    # separate wall surfaces (slide onto base_swall_*)
-    "swall_1x1": lambda: bases.separate_wall(P.GRID),
-    "swall_2x1": lambda: bases.separate_wall(P.TILE),
-    "swall_3x1": lambda: bases.separate_wall(3 * P.GRID),
-    "swall_4x1": lambda: bases.separate_wall(4 * P.GRID),
     # bridge decks: FLOOR TILE + kerbs, glued to a standard floor base
     "bridge_mid_5": bases.bridge_mid_5,
     "bridge_mid_10": bases.bridge_mid_10,
@@ -183,6 +179,17 @@ def wall_surfaces(parts):
             continue
         out.append(n)
     return tuple(sorted(out))
+
+
+def template_walls():
+    """The plain wall SURFACES from the template manifest (one wall family).
+
+    The former `swall_*` duplicate retired; `template_wall_*` is the surviving
+    catalogue name. They are gated and demoed with the styled surfaces so the
+    plain walls keep the same slide-on joint checks (R8.1).
+    """
+    return {n: m for n, m in build_templates.templates().items()
+            if n.startswith("template_wall_")}
 
 
 def place_wall(scene, key, parts, base_parts, name, x, y, z=0.0, deg=0.0):
@@ -648,15 +655,19 @@ def main():
     print("writing theme sets ...")
     sets.write_all(parts, base_parts, export_glb, builders=(PARTS, BASES))
 
+    # plain wall templates are surfaces too: gate + demo them on their
+    # base_swall_* connector alongside the styled walls (one wall family).
+    check_parts = {**parts, **template_walls()}
+
     print("checking invariants ...")
-    checks.run_checks(parts, base_parts, wall_surfaces(parts))
+    checks.run_checks(check_parts, base_parts, wall_surfaces(check_parts))
 
     print("exporting ...")
     export_stls(parts)
     export_stls(base_parts)
     export_glb(diorama(parts), "parts.glb")
     export_glb(floors_demo(parts, base_parts), "floors.glb")
-    export_glb(walls_demo(parts, base_parts), "walls.glb")
+    export_glb(walls_demo(check_parts, base_parts), "walls.glb")
     export_glb(platform_demo(parts, base_parts), "platform.glb")
     export_glb(bridge_demo(parts, base_parts), "bridge.glb")
     export_glb(vault_bay(parts, base_parts), "assembly.glb")

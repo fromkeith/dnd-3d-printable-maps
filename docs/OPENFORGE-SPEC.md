@@ -86,10 +86,19 @@ The two halves of a tile are named so the viewer tells you which is which:
 | `base_*` | the 6 mm **connector frame** — every socket and the dovetail live here | `base_floor`, `base_swall_2x1` |
 | `template_*` | the plain **surface** that drops onto a base; has no connector of its own | `template_floor_2x2`, `template_wall_2x1` |
 
-`web/generic.glb` is the connector catalogue (our bases + the imported OpenForge
-set lives in `web/openforge.glb`). `web/template.glb` is the plain tops.
+`web/generic.glb` is the connector catalogue: our floor bases, dais/platform
+bases and the wall-side `base_swall_*` frames. `web/openforge.glb` is the 21
+imported reference pieces, unmodified. `web/template.glb` is the plain tops and
+wall surfaces (`template_wall_*`; the former `swall_*` duplicate is retired).
 Styled variants (brick, wood, dwarven, nature) are made by **decorating a
 template**, never by adding a connector to a top.
+
+Where a connector size exists in both `generic` and the imported OpenForge set,
+the two are geometrically the same part by contract (same socket centres/count
+and envelope, within `build_openforge.SOCKET_MATCH_MM` / `EXTENT_MATCH_MM`).
+`sets/generic/README.md` states the match per connector in a generated
+*contract-identical to* column; `src/build.py` fails if the table and the live
+comparison disagree.
 
 ### How a floor top is retained (decided)
 

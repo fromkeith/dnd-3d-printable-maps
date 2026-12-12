@@ -2,7 +2,7 @@
 
 Every styled piece authored in `src/geo.py` for the dwarven vault. Floors, walls, doorways, the window, the hearth, the round vault door, the dais and the platforms are **surfaces**; they ride a connector from `generic` or `openforge` (the *base needed* column names it). The door leaves and the vault wheel are the moving parts, and the props stand directly on the finished floor.
 
-**48 members.** One GLB: `web/dwarven.glb`. The screenshots below are isolated renders of that GLB. Bulk preset `dwarven-set` (mapping in `web/sets.json`).
+**49 members.** One GLB: `web/dwarven.glb`. The screenshots below are isolated renders of that GLB. Bulk preset `dwarven-set` (mapping in `web/sets.json`).
 
 | part | what it is | size X x Y x Z (mm) | base needed | screenshot |
 |---|---|---|---|---|
@@ -54,6 +54,7 @@ Every styled piece authored in `src/geo.py` for the dwarven vault. Floors, walls
 | `wall_window` | wall surface | 50.8 x 15.2 x 30.4 | `base_swall_2x1` | ![wall_window](img/wall_window.png) |
 | `wall_wood` | wall surface | 50.8 x 13.9 x 30.4 | `base_swall_2x1` | ![wall_wood](img/wall_wood.png) |
 | `window_square` | window surface | 50.8 x 12.7 x 30.4 | `base_swall_2x1` | ![window_square](img/window_square.png) |
+| `base_stair` | one-piece stair base | 50.8 x 50.8 x 31.4 | - | ![base_stair](img/base_stair.png) |
 
 ---
 

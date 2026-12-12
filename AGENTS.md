@@ -80,9 +80,11 @@ with kerbs, so it is a SURFACE on a standard floor base: `bridge_mid_5` /
 Walls are **not** bases: every straight wall, doorway, window, the hearth and the
 round vault frame is a SURFACE on `base_swall_<n>x1`, and a corner is two straight
 walls meeting at 90 degrees (`geo.corner_arms`) — nothing to print for the corner.
-The one-piece `base_wall*`, `base_corner`, `base_fireplace`, `base_vault_frame`,
-`base_door_*` and `base_window_square` frames are retired (legacy horizontal Ø5 × 3
-bore) and must not come back.
+The plain wall surfaces are `template_wall_1x1..4x1` (the `swall_*` duplicate is
+retired); the `base_swall_*` frames live in `generic`, while `openforge` is the
+imported reference set only. The one-piece `base_wall*`, `base_corner`,
+`base_fireplace`, `base_vault_frame`, `base_door_*` and `base_window_square`
+frames are retired (legacy horizontal Ø5 × 3 bore) and must not come back.
 
 Before adding a piece, read **`docs/BASES.md`**. The workflow is: clone the
 closest base, add a style/opening pass, keep every magnet/slot/window/firebox

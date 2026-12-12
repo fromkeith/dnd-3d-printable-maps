@@ -42,9 +42,9 @@ these rules **in order**:
 |---|---|---|
 | 1. the name is in the OpenForge import manifest | `openforge` | imported, not authored here |
 | 2. the name is in `THEME_OVERRIDES` | as listed | genuine exceptions only |
-| 3. `template_*` or `swall_*` | `template` | plain surfaces: the starting point for a style |
+| 3. `template_*` | `template` | plain surfaces: the starting point for a style |
 | 4. `bridge_*` | `dwarven` | a bridge deck is a styled floor surface (authored next to the base kit) |
-| 5. `base_*` | `generic` | connector frames |
+| 5. `base_*` | `generic` | connector frames, including the wall-side `base_swall_*` |
 | 6. builder module is `nature` | `nature` | nature kit |
 | 7. builder module is `geo` | `dwarven` | styled dwarven parts |
 | — anything else | **build fails** | stops a new part silently landing in the wrong set |
@@ -54,12 +54,20 @@ Notes:
 - The builder module is read from the callable itself, including
   `lambda: geo.floor_tile(...)` entries in `PARTS` (the lambda's body module is
   used, not `build`).
-- `THEME_OVERRIDES` currently holds only the four `base_swall_*` connectors: they
-  are bases by name, but they are the **wall side of the OpenForge connection**,
-  so they ship with the imported reference set.
-- A name found in two registries must derive the same theme (the gate checks
-  this); `base_swall_*` appears in both `BASES` and the OpenForge manifest by
-  design.
+- `THEME_OVERRIDES` holds one genuine exception: `base_stair`. It is a base by
+  name but is a **one-piece functional piece** (`BASE_H + STAIR_H` tall) that
+  pairs with the `stair` surface, not a connector frame, so it ships with
+  `dwarven`.
+- The plain wall surfaces are `template_wall_1x1..4x1`; the former `swall_*`
+  duplicate export is retired (same builder, one catalogue name).
+- `base_swall_1x1..4x1` are our wall-side connectors and are **members of
+  `generic`**, not `openforge`: `generic` is the connector catalogue.
+- The `openforge` set is the **21 imported reference pieces, unmodified** — the
+  geometry this kit is gated against. They are not decorated or restyled, and
+  they mate with our `base_floor*` / `base_swall_*` connectors catalogued in
+  `generic`. Where a size exists in both sets the two are the same connector by
+  contract; the `generic` README's generated *contract-identical to* column
+  states which imported part each connector matches.
 
 ### The failure mode is the point
 

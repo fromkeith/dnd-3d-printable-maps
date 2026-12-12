@@ -3,7 +3,7 @@
  "sets": {
   "generic": {
    "title": "Generic connector bases",
-   "blurb": "Unstyled OpenForge 2.0 connector frames - the bottom half of every two-part tile.",
+   "blurb": "Unstyled OpenForge 2.0 connector frames - the bottom half of every two-part tile, including the wall-side frames.",
    "glb": "generic.glb",
    "readme": "../sets/generic/README.md",
    "thumbnail": "sets/generic.png",
@@ -13,6 +13,7 @@
      "kind": "connector base",
      "size": "50.8 x 50.8 x 6.0",
      "needs": null,
+     "reference": "of_2x2",
      "img": "img/base_dais.png"
     },
     {
@@ -20,6 +21,7 @@
      "kind": "connector base",
      "size": "50.8 x 50.8 x 6.0",
      "needs": null,
+     "reference": "of_2x2",
      "img": "img/base_floor.png"
     },
     {
@@ -27,6 +29,7 @@
      "kind": "connector base",
      "size": "101.6 x 25.4 x 6.0",
      "needs": null,
+     "reference": "of_4x1",
      "img": "img/base_floor_4x1.png"
     },
     {
@@ -34,6 +37,7 @@
      "kind": "connector base",
      "size": "50.8 x 25.4 x 6.0",
      "needs": null,
+     "reference": "of_2x1",
      "img": "img/base_floor_half.png"
     },
     {
@@ -41,6 +45,7 @@
      "kind": "connector base",
      "size": "25.4 x 25.4 x 6.0",
      "needs": null,
+     "reference": "of_1x1",
      "img": "img/base_floor_small.png"
     },
     {
@@ -48,6 +53,7 @@
      "kind": "connector base",
      "size": "50.8 x 50.8 x 6.0",
      "needs": null,
+     "reference": "of_2x2",
      "img": "img/base_platform.png"
     },
     {
@@ -55,14 +61,40 @@
      "kind": "connector base",
      "size": "50.8 x 50.8 x 6.0",
      "needs": null,
+     "reference": null,
      "img": "img/base_platform_corner_round.png"
     },
     {
-     "name": "base_stair",
-     "kind": "connector base",
-     "size": "50.8 x 50.8 x 31.4",
+     "name": "base_swall_1x1",
+     "kind": "separate-wall connector base",
+     "size": "25.4 x 12.7 x 7.8",
      "needs": null,
-     "img": "img/base_stair.png"
+     "reference": null,
+     "img": "img/base_swall_1x1.png"
+    },
+    {
+     "name": "base_swall_2x1",
+     "kind": "separate-wall connector base",
+     "size": "50.8 x 12.7 x 7.8",
+     "needs": null,
+     "reference": null,
+     "img": "img/base_swall_2x1.png"
+    },
+    {
+     "name": "base_swall_3x1",
+     "kind": "separate-wall connector base",
+     "size": "76.2 x 12.7 x 7.8",
+     "needs": null,
+     "reference": null,
+     "img": "img/base_swall_3x1.png"
+    },
+    {
+     "name": "base_swall_4x1",
+     "kind": "separate-wall connector base",
+     "size": "101.6 x 12.7 x 7.8",
+     "needs": null,
+     "reference": null,
+     "img": "img/base_swall_4x1.png"
     }
    ],
    "bulk_preset": {
@@ -73,7 +105,10 @@
     "base_floor_small": 1,
     "base_platform": 1,
     "base_platform_corner_round": 1,
-    "base_stair": 1
+    "base_swall_1x1": 1,
+    "base_swall_2x1": 1,
+    "base_swall_3x1": 1,
+    "base_swall_4x1": 1
    }
   },
   "template": {
@@ -84,38 +119,11 @@
    "thumbnail": "sets/template.png",
    "members": [
     {
-     "name": "swall_1x1",
-     "kind": "plain wall surface",
-     "size": "25.4 x 12.7 x 30.4",
-     "needs": "base_swall_1x1",
-     "img": "img/swall_1x1.png"
-    },
-    {
-     "name": "swall_2x1",
-     "kind": "plain wall surface",
-     "size": "50.8 x 12.7 x 30.4",
-     "needs": "base_swall_2x1",
-     "img": "img/swall_2x1.png"
-    },
-    {
-     "name": "swall_3x1",
-     "kind": "plain wall surface",
-     "size": "76.2 x 12.7 x 30.4",
-     "needs": "base_swall_3x1",
-     "img": "img/swall_3x1.png"
-    },
-    {
-     "name": "swall_4x1",
-     "kind": "plain wall surface",
-     "size": "101.6 x 12.7 x 30.4",
-     "needs": "base_swall_4x1",
-     "img": "img/swall_4x1.png"
-    },
-    {
      "name": "template_floor_1x1",
      "kind": "plain floor surface",
      "size": "25.1 x 25.1 x 5.0",
      "needs": "base_floor_small",
+     "reference": null,
      "img": "img/template_floor_1x1.png"
     },
     {
@@ -123,6 +131,7 @@
      "kind": "plain floor surface",
      "size": "50.5 x 25.1 x 5.0",
      "needs": "base_floor_half",
+     "reference": null,
      "img": "img/template_floor_2x1.png"
     },
     {
@@ -130,6 +139,7 @@
      "kind": "plain floor surface",
      "size": "50.5 x 50.5 x 7.0",
      "needs": "base_floor",
+     "reference": null,
      "img": "img/template_floor_2x2.png"
     },
     {
@@ -137,6 +147,7 @@
      "kind": "plain wall surface",
      "size": "25.4 x 12.7 x 30.4",
      "needs": "base_swall_1x1",
+     "reference": null,
      "img": "img/template_wall_1x1.png"
     },
     {
@@ -144,6 +155,7 @@
      "kind": "plain wall surface",
      "size": "50.8 x 12.7 x 30.4",
      "needs": "base_swall_2x1",
+     "reference": null,
      "img": "img/template_wall_2x1.png"
     },
     {
@@ -151,6 +163,7 @@
      "kind": "plain wall surface",
      "size": "76.2 x 12.7 x 30.4",
      "needs": "base_swall_3x1",
+     "reference": null,
      "img": "img/template_wall_3x1.png"
     },
     {
@@ -158,6 +171,7 @@
      "kind": "plain wall surface",
      "size": "101.6 x 12.7 x 30.4",
      "needs": "base_swall_4x1",
+     "reference": null,
      "img": "img/template_wall_4x1.png"
     }
    ],
@@ -165,14 +179,10 @@
     "base_floor": 1,
     "base_floor_half": 1,
     "base_floor_small": 1,
-    "base_swall_1x1": 2,
-    "base_swall_2x1": 2,
-    "base_swall_3x1": 2,
-    "base_swall_4x1": 2,
-    "swall_1x1": 1,
-    "swall_2x1": 1,
-    "swall_3x1": 1,
-    "swall_4x1": 1,
+    "base_swall_1x1": 1,
+    "base_swall_2x1": 1,
+    "base_swall_3x1": 1,
+    "base_swall_4x1": 1,
     "template_floor_1x1": 1,
     "template_floor_2x1": 1,
     "template_floor_2x2": 1,
@@ -194,6 +204,7 @@
      "kind": "prop",
      "size": "19.0 x 19.0 x 20.0",
      "needs": null,
+     "reference": null,
      "img": "img/barrel.png"
     },
     {
@@ -201,6 +212,7 @@
      "kind": "prop",
      "size": "21.4 x 21.4 x 20.7",
      "needs": null,
+     "reference": null,
      "img": "img/brazier.png"
     },
     {
@@ -208,6 +220,7 @@
      "kind": "bridge deck surface",
      "size": "25.4 x 58.8 x 11.0",
      "needs": "base_floor_half",
+     "reference": null,
      "img": "img/bridge_end_10.png"
     },
     {
@@ -215,6 +228,7 @@
      "kind": "bridge deck surface",
      "size": "25.4 x 33.4 x 11.0",
      "needs": "base_floor_small",
+     "reference": null,
      "img": "img/bridge_end_5.png"
     },
     {
@@ -222,6 +236,7 @@
      "kind": "bridge deck surface",
      "size": "25.4 x 54.0 x 7.6",
      "needs": "base_floor_half",
+     "reference": null,
      "img": "img/bridge_mid_10.png"
     },
     {
@@ -229,6 +244,7 @@
      "kind": "bridge deck surface",
      "size": "25.4 x 28.6 x 7.6",
      "needs": "base_floor_small",
+     "reference": null,
      "img": "img/bridge_mid_5.png"
     },
     {
@@ -236,6 +252,7 @@
      "kind": "prop",
      "size": "20.0 x 14.1 x 17.0",
      "needs": null,
+     "reference": null,
      "img": "img/chest.png"
     },
     {
@@ -243,6 +260,7 @@
      "kind": "column prop",
      "size": "24.0 x 24.0 x 25.0",
      "needs": null,
+     "reference": null,
      "img": "img/column.png"
     },
     {
@@ -250,6 +268,7 @@
      "kind": "prop",
      "size": "28.0 x 13.0 x 30.0",
      "needs": null,
+     "reference": null,
      "img": "img/cupboard.png"
     },
     {
@@ -257,6 +276,7 @@
      "kind": "raised dais surface",
      "size": "50.5 x 50.5 x 19.7",
      "needs": "base_dais",
+     "reference": null,
      "img": "img/dais.png"
     },
     {
@@ -264,6 +284,7 @@
      "kind": "double-doorway surface",
      "size": "50.8 x 12.7 x 30.4",
      "needs": "base_swall_2x1",
+     "reference": null,
      "img": "img/door_jamb.png"
     },
     {
@@ -271,6 +292,7 @@
      "kind": "door leaf (moving part)",
      "size": "29.4 x 30.4 x 4.4",
      "needs": null,
+     "reference": null,
      "img": "img/door_leaf.png"
     },
     {
@@ -278,6 +300,7 @@
      "kind": "single-doorway surface",
      "size": "50.8 x 12.7 x 30.4",
      "needs": "base_swall_2x1",
+     "reference": null,
      "img": "img/door_single_jamb.png"
     },
     {
@@ -285,6 +308,7 @@
      "kind": "single-door leaf (moving part)",
      "size": "13.4 x 30.4 x 4.4",
      "needs": null,
+     "reference": null,
      "img": "img/door_single_leaf.png"
     },
     {
@@ -292,6 +316,7 @@
      "kind": "hearth surface",
      "size": "50.8 x 20.0 x 30.4",
      "needs": "base_swall_2x1",
+     "reference": null,
      "img": "img/fireplace.png"
     },
     {
@@ -299,6 +324,7 @@
      "kind": "floor surface",
      "size": "50.5 x 50.5 x 5.7",
      "needs": "base_floor",
+     "reference": null,
      "img": "img/floor_carpet.png"
     },
     {
@@ -306,6 +332,7 @@
      "kind": "floor surface",
      "size": "50.5 x 50.5 x 7.0",
      "needs": "base_floor",
+     "reference": null,
      "img": "img/floor_cracked.png"
     },
     {
@@ -313,6 +340,7 @@
      "kind": "floor surface",
      "size": "50.5 x 50.5 x 6.0",
      "needs": "base_floor",
+     "reference": null,
      "img": "img/floor_grate.png"
     },
     {
@@ -320,6 +348,7 @@
      "kind": "floor surface",
      "size": "50.5 x 50.5 x 7.0",
      "needs": "base_floor",
+     "reference": null,
      "img": "img/floor_large.png"
     },
     {
@@ -327,6 +356,7 @@
      "kind": "floor surface",
      "size": "50.5 x 50.5 x 7.0",
      "needs": "base_floor",
+     "reference": null,
      "img": "img/floor_mosaic.png"
     },
     {
@@ -334,6 +364,7 @@
      "kind": "floor surface",
      "size": "50.5 x 50.5 x 7.0",
      "needs": "base_floor",
+     "reference": null,
      "img": "img/floor_plain.png"
     },
     {
@@ -341,6 +372,7 @@
      "kind": "floor surface",
      "size": "50.5 x 50.5 x 7.0",
      "needs": "base_floor",
+     "reference": null,
      "img": "img/floor_rock.png"
     },
     {
@@ -348,6 +380,7 @@
      "kind": "frieze insert",
      "size": "39.2 x 3.2 x 2.8",
      "needs": null,
+     "reference": null,
      "img": "img/frieze.png"
     },
     {
@@ -355,6 +388,7 @@
      "kind": "prop",
      "size": "32.0 x 32.0 x 12.8",
      "needs": null,
+     "reference": null,
      "img": "img/gold_pile.png"
     },
     {
@@ -362,6 +396,7 @@
      "kind": "raised platform surface",
      "size": "50.5 x 50.5 x 19.7",
      "needs": "base_platform",
+     "reference": null,
      "img": "img/platform.png"
     },
     {
@@ -369,6 +404,7 @@
      "kind": "round-corner platform surface",
      "size": "50.5 x 50.5 x 19.7",
      "needs": "base_platform_corner_round",
+     "reference": null,
      "img": "img/platform_corner_round.png"
     },
     {
@@ -376,6 +412,7 @@
      "kind": "prop",
      "size": "40.0 x 20.0 x 19.0",
      "needs": null,
+     "reference": null,
      "img": "img/sarcophagus.png"
     },
     {
@@ -383,6 +420,7 @@
      "kind": "straight stair",
      "size": "50.8 x 50.8 x 31.4",
      "needs": null,
+     "reference": null,
      "img": "img/stair.png"
     },
     {
@@ -390,6 +428,7 @@
      "kind": "spiral stair",
      "size": "50.8 x 50.8 x 31.4",
      "needs": null,
+     "reference": null,
      "img": "img/stairs_spiral.png"
     },
     {
@@ -397,6 +436,7 @@
      "kind": "prop",
      "size": "33.5 x 24.0 x 37.5",
      "needs": null,
+     "reference": null,
      "img": "img/statue.png"
     },
     {
@@ -404,6 +444,7 @@
      "kind": "prop",
      "size": "36.0 x 20.0 x 23.0",
      "needs": null,
+     "reference": null,
      "img": "img/table.png"
     },
     {
@@ -411,6 +452,7 @@
      "kind": "prop",
      "size": "26.0 x 26.0 x 8.5",
      "needs": null,
+     "reference": null,
      "img": "img/treasure.png"
     },
     {
@@ -418,6 +460,7 @@
      "kind": "round vault-door surface",
      "size": "50.8 x 12.7 x 30.4",
      "needs": "base_swall_2x1",
+     "reference": null,
      "img": "img/vault_frame.png"
     },
     {
@@ -425,6 +468,7 @@
      "kind": "vault wheel (moving part)",
      "size": "24.4 x 24.4 x 11.7",
      "needs": null,
+     "reference": null,
      "img": "img/vault_wheel.png"
     },
     {
@@ -432,6 +476,7 @@
      "kind": "wall surface",
      "size": "50.8 x 13.6 x 30.4",
      "needs": "base_swall_2x1",
+     "reference": null,
      "img": "img/wall_arch.png"
     },
     {
@@ -439,6 +484,7 @@
      "kind": "wall surface",
      "size": "50.8 x 12.7 x 30.4",
      "needs": "base_swall_2x1",
+     "reference": null,
      "img": "img/wall_art.png"
     },
     {
@@ -446,6 +492,7 @@
      "kind": "wall surface",
      "size": "50.8 x 12.7 x 30.4",
      "needs": "base_swall_2x1",
+     "reference": null,
      "img": "img/wall_crypt.png"
     },
     {
@@ -453,6 +500,7 @@
      "kind": "wall surface",
      "size": "76.2 x 12.7 x 30.4",
      "needs": "base_swall_3x1",
+     "reference": null,
      "img": "img/wall_long.png"
     },
     {
@@ -460,6 +508,7 @@
      "kind": "wall surface",
      "size": "50.8 x 15.3 x 29.8",
      "needs": "base_swall_2x1",
+     "reference": null,
      "img": "img/wall_mossy.png"
     },
     {
@@ -467,6 +516,7 @@
      "kind": "wall surface",
      "size": "50.8 x 12.7 x 30.4",
      "needs": "base_swall_2x1",
+     "reference": null,
      "img": "img/wall_niche.png"
     },
     {
@@ -474,6 +524,7 @@
      "kind": "wall surface",
      "size": "50.8 x 20.7 x 30.4",
      "needs": "base_swall_2x1",
+     "reference": null,
      "img": "img/wall_pilaster.png"
     },
     {
@@ -481,6 +532,7 @@
      "kind": "wall surface",
      "size": "50.8 x 13.5 x 30.4",
      "needs": "base_swall_2x1",
+     "reference": null,
      "img": "img/wall_rubble.png"
     },
     {
@@ -488,6 +540,7 @@
      "kind": "wall surface",
      "size": "50.8 x 14.7 x 30.4",
      "needs": "base_swall_2x1",
+     "reference": null,
      "img": "img/wall_steel.png"
     },
     {
@@ -495,6 +548,7 @@
      "kind": "wall surface",
      "size": "50.8 x 12.7 x 30.4",
      "needs": "base_swall_2x1",
+     "reference": null,
      "img": "img/wall_straight.png"
     },
     {
@@ -502,6 +556,7 @@
      "kind": "wall surface",
      "size": "25.4 x 12.7 x 30.4",
      "needs": "base_swall_1x1",
+     "reference": null,
      "img": "img/wall_tiny.png"
     },
     {
@@ -509,6 +564,7 @@
      "kind": "wall surface",
      "size": "50.8 x 15.2 x 30.4",
      "needs": "base_swall_2x1",
+     "reference": null,
      "img": "img/wall_window.png"
     },
     {
@@ -516,6 +572,7 @@
      "kind": "wall surface",
      "size": "50.8 x 13.9 x 30.4",
      "needs": "base_swall_2x1",
+     "reference": null,
      "img": "img/wall_wood.png"
     },
     {
@@ -523,7 +580,16 @@
      "kind": "window surface",
      "size": "50.8 x 12.7 x 30.4",
      "needs": "base_swall_2x1",
+     "reference": null,
      "img": "img/window_square.png"
+    },
+    {
+     "name": "base_stair",
+     "kind": "one-piece stair base",
+     "size": "50.8 x 50.8 x 31.4",
+     "needs": null,
+     "reference": null,
+     "img": "img/base_stair.png"
     }
    ],
    "bulk_preset": {
@@ -534,6 +600,7 @@
     "base_floor_small": 2,
     "base_platform": 1,
     "base_platform_corner_round": 1,
+    "base_stair": 1,
     "base_swall_1x1": 1,
     "base_swall_2x1": 16,
     "base_swall_3x1": 1,
@@ -598,6 +665,7 @@
      "kind": "nature prop",
      "size": "21.6 x 21.6 x 17.7",
      "needs": null,
+     "reference": null,
      "img": "img/bush.png"
     },
     {
@@ -605,6 +673,7 @@
      "kind": "one-piece nature floor tile",
      "size": "50.8 x 50.8 x 7.4",
      "needs": null,
+     "reference": null,
      "img": "img/floor_dirt.png"
     },
     {
@@ -612,6 +681,7 @@
      "kind": "one-piece nature floor tile",
      "size": "50.8 x 50.8 x 7.8",
      "needs": null,
+     "reference": null,
      "img": "img/floor_gravel.png"
     },
     {
@@ -619,6 +689,7 @@
      "kind": "one-piece nature floor tile",
      "size": "50.8 x 50.8 x 7.9",
      "needs": null,
+     "reference": null,
      "img": "img/floor_maple.png"
     },
     {
@@ -626,6 +697,7 @@
      "kind": "one-piece nature floor tile",
      "size": "50.8 x 50.8 x 8.5",
      "needs": null,
+     "reference": null,
      "img": "img/floor_moss.png"
     },
     {
@@ -633,6 +705,7 @@
      "kind": "nature prop",
      "size": "6.3 x 6.6 x 8.1",
      "needs": null,
+     "reference": null,
      "img": "img/grass_tuft.png"
     },
     {
@@ -640,6 +713,7 @@
      "kind": "nature prop",
      "size": "38.7 x 14.2 x 12.0",
      "needs": null,
+     "reference": null,
      "img": "img/log.png"
     },
     {
@@ -647,6 +721,7 @@
      "kind": "tree part",
      "size": "26.2 x 26.5 x 22.1",
      "needs": null,
+     "reference": null,
      "img": "img/tree_canopy.png"
     },
     {
@@ -654,6 +729,7 @@
      "kind": "tree part",
      "size": "14.2 x 14.9 x 45.0",
      "needs": null,
+     "reference": null,
      "img": "img/tree_trunk.png"
     }
    ],
@@ -671,44 +747,17 @@
   },
   "openforge": {
    "title": "OpenForge reference set",
-   "blurb": "The measured OpenForge 2.0 reference bases, plus our `base_swall_*` wall-side connectors.",
+   "blurb": "The measured OpenForge 2.0 reference bases, imported unmodified - the geometry this kit is gated against.",
    "glb": "openforge.glb",
    "readme": "../sets/openforge/README.md",
    "thumbnail": "sets/openforge.png",
    "members": [
     {
-     "name": "base_swall_1x1",
-     "kind": "separate-wall connector base",
-     "size": "25.4 x 12.7 x 7.8",
-     "needs": null,
-     "img": "img/base_swall_1x1.png"
-    },
-    {
-     "name": "base_swall_2x1",
-     "kind": "separate-wall connector base",
-     "size": "50.8 x 12.7 x 7.8",
-     "needs": null,
-     "img": "img/base_swall_2x1.png"
-    },
-    {
-     "name": "base_swall_3x1",
-     "kind": "separate-wall connector base",
-     "size": "76.2 x 12.7 x 7.8",
-     "needs": null,
-     "img": "img/base_swall_3x1.png"
-    },
-    {
-     "name": "base_swall_4x1",
-     "kind": "separate-wall connector base",
-     "size": "101.6 x 12.7 x 7.8",
-     "needs": null,
-     "img": "img/base_swall_4x1.png"
-    },
-    {
      "name": "of_1x1",
      "kind": "imported OpenForge base",
      "size": "25.4 x 25.4 x 6.0",
      "needs": null,
+     "reference": null,
      "img": "img/of_1x1.png"
     },
     {
@@ -716,6 +765,7 @@
      "kind": "imported OpenForge base",
      "size": "25.4 x 50.8 x 6.0",
      "needs": null,
+     "reference": null,
      "img": "img/of_1x2.png"
     },
     {
@@ -723,6 +773,7 @@
      "kind": "imported OpenForge base",
      "size": "25.4 x 76.2 x 6.0",
      "needs": null,
+     "reference": null,
      "img": "img/of_1x3.png"
     },
     {
@@ -730,6 +781,7 @@
      "kind": "imported OpenForge base",
      "size": "25.4 x 101.6 x 6.0",
      "needs": null,
+     "reference": null,
      "img": "img/of_1x4.png"
     },
     {
@@ -737,6 +789,7 @@
      "kind": "imported OpenForge base",
      "size": "50.8 x 25.4 x 6.0",
      "needs": null,
+     "reference": null,
      "img": "img/of_2x1.png"
     },
     {
@@ -744,6 +797,7 @@
      "kind": "imported OpenForge base",
      "size": "50.8 x 50.8 x 6.0",
      "needs": null,
+     "reference": null,
      "img": "img/of_2x2.png"
     },
     {
@@ -751,6 +805,7 @@
      "kind": "imported OpenForge base",
      "size": "50.8 x 76.2 x 6.0",
      "needs": null,
+     "reference": null,
      "img": "img/of_2x3.png"
     },
     {
@@ -758,6 +813,7 @@
      "kind": "imported OpenForge base",
      "size": "50.8 x 101.6 x 6.0",
      "needs": null,
+     "reference": null,
      "img": "img/of_2x4.png"
     },
     {
@@ -765,6 +821,7 @@
      "kind": "imported OpenForge base",
      "size": "76.2 x 25.4 x 6.0",
      "needs": null,
+     "reference": null,
      "img": "img/of_3x1.png"
     },
     {
@@ -772,6 +829,7 @@
      "kind": "imported OpenForge base",
      "size": "76.2 x 50.8 x 6.0",
      "needs": null,
+     "reference": null,
      "img": "img/of_3x2.png"
     },
     {
@@ -779,6 +837,7 @@
      "kind": "imported OpenForge base",
      "size": "76.2 x 76.2 x 6.0",
      "needs": null,
+     "reference": null,
      "img": "img/of_3x3.png"
     },
     {
@@ -786,6 +845,7 @@
      "kind": "imported OpenForge base",
      "size": "76.2 x 101.6 x 6.0",
      "needs": null,
+     "reference": null,
      "img": "img/of_3x4.png"
     },
     {
@@ -793,6 +853,7 @@
      "kind": "imported OpenForge base",
      "size": "101.6 x 25.4 x 6.0",
      "needs": null,
+     "reference": null,
      "img": "img/of_4x1.png"
     },
     {
@@ -800,6 +861,7 @@
      "kind": "imported OpenForge base",
      "size": "101.6 x 50.8 x 6.0",
      "needs": null,
+     "reference": null,
      "img": "img/of_4x2.png"
     },
     {
@@ -807,6 +869,7 @@
      "kind": "imported OpenForge base",
      "size": "101.6 x 76.2 x 6.0",
      "needs": null,
+     "reference": null,
      "img": "img/of_4x3.png"
     },
     {
@@ -814,6 +877,7 @@
      "kind": "imported OpenForge base",
      "size": "101.6 x 101.6 x 6.0",
      "needs": null,
+     "reference": null,
      "img": "img/of_4x4.png"
     },
     {
@@ -821,6 +885,7 @@
      "kind": "imported OpenForge base",
      "size": "152.4 x 152.4 x 6.0",
      "needs": null,
+     "reference": null,
      "img": "img/of_6x6.png"
     },
     {
@@ -828,6 +893,7 @@
      "kind": "imported OpenForge base",
      "size": "152.4 x 152.4 x 6.0",
      "needs": null,
+     "reference": null,
      "img": "img/of_6x6_grid.png"
     },
     {
@@ -835,6 +901,7 @@
      "kind": "imported OpenForge base",
      "size": "50.8 x 50.8 x 6.0",
      "needs": null,
+     "reference": null,
      "img": "img/of_electronics_2x2.png"
     },
     {
@@ -842,6 +909,7 @@
      "kind": "imported OpenForge base",
      "size": "76.2 x 76.2 x 6.0",
      "needs": null,
+     "reference": null,
      "img": "img/of_notch_3x3.png"
     },
     {
@@ -849,14 +917,11 @@
      "kind": "imported OpenForge base",
      "size": "101.6 x 101.6 x 6.0",
      "needs": null,
+     "reference": null,
      "img": "img/of_notch_4x4.png"
     }
    ],
    "bulk_preset": {
-    "base_swall_1x1": 1,
-    "base_swall_2x1": 1,
-    "base_swall_3x1": 1,
-    "base_swall_4x1": 1,
     "of_1x1": 1,
     "of_1x2": 1,
     "of_1x3": 1,

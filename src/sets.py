@@ -9,10 +9,9 @@ Membership is **derived from the registries**, never hand-written. The rules, in
 order:
 
   1. the imported OpenForge reference pieces            -> openforge
-  2. `base_swall_*`  (our wall-side connector, shipped
-     with the imported set - explicit override)          -> openforge
-  3. `template_*` / `swall_*` (plain surfaces)           -> template
-  4. `base_*` (connector frames)                         -> generic
+  2. a name in `THEME_OVERRIDES` (genuine exceptions)    -> as listed
+  3. `template_*` (plain surfaces)                       -> template
+  4. `base_*` (connector frames, incl. `base_swall_*`)   -> generic
   5. the builder's module: `nature`                      -> nature
   6. the builder's module: `geo` (styled)                -> dwarven
 
@@ -42,14 +41,18 @@ SET_META = {
     "generic": {
         "title": "Generic connector bases",
         "blurb": "Unstyled OpenForge 2.0 connector frames - the bottom half of "
-                 "every two-part tile.",
+                 "every two-part tile, including the wall-side frames.",
         "intro": (
             "The unstyled connector frames: envelope, flex sockets and the "
             "slide-on rib, nothing else (docs/BASES.md). Every styled piece is a "
             "**surface** that glues or slides onto one of these, so this is the "
             "set you print first and reuse. A 2x2 floor base is hollow with a "
             "through-well; a wall base is solid with the dovetail rib on top. "
-            "Magnets go in before the surface goes on (docs/OPENFORGE-SPEC.md)."
+            "Magnets go in before the surface goes on (docs/OPENFORGE-SPEC.md). "
+            "These are the connector frames we print; where a size also exists "
+            "in the imported OpenForge set, the two are geometrically the same "
+            "part (gated by the contract-identity column below), so either will "
+            "mate; the rest are ours."
         ),
     },
     "template": {
@@ -90,33 +93,32 @@ SET_META = {
     },
     "openforge": {
         "title": "OpenForge reference set",
-        "blurb": "The measured OpenForge 2.0 reference bases, plus our "
-                 "`base_swall_*` wall-side connectors.",
+        "blurb": "The measured OpenForge 2.0 reference bases, imported "
+                 "unmodified - the geometry this kit is gated against.",
         "intro": (
             "The imported OpenForge 2.0 magnetic+flex reference set "
-            "(`assets/openforge/`, measured in docs/OPENFORGE-SPEC.md) plus our "
-            "separate-wall bases. The `base_swall_*` connectors are the wall side "
-            "of the same system: they carry the flex sockets on the floor-edge "
-            "line and the dovetail rib a wall surface slides onto, so they ship "
-            "with the imported set rather than with the floor bases."
+            "(`assets/openforge/`, measured in docs/OPENFORGE-SPEC.md), unmodified "
+            "and kept as the reference this kit is gated against. These are the "
+            "imported pieces only: they are not decorated or restyled, and they "
+            "mate with our `base_floor*` / `base_swall_*` connectors catalogued "
+            "in `generic`. The `base_swall_*` wall-side connectors are ours and "
+            "live in `generic`; where a size also exists here, the two are the "
+            "same connector by contract (gated)."
         ),
     },
 }
 
-# Genuine exceptions only. `base_swall_*` is a base by name but is the wall half
-# of the OpenForge connection, so it belongs with the imported reference set.
+# Genuine exceptions only. `base_stair` is a base by name but is a one-piece
+# functional piece (BASE_H + STAIR_H tall) that pairs with the `stair` surface,
+# not a connector frame - so it ships with the dwarven theme.
 THEME_OVERRIDES = {
-    "base_swall_1x1": "openforge",
-    "base_swall_2x1": "openforge",
-    "base_swall_3x1": "openforge",
-    "base_swall_4x1": "openforge",
+    "base_stair": "dwarven",
 }
 
 # Ordered name-prefix rules (first match wins). These are naming conventions, not
 # member lists: a new `floor_*` styled builder is automatically dwarven by module.
 PREFIX_RULES = (
     ("template_", "template"),
-    ("swall_", "template"),
     # a bridge deck is a styled dwarven floor surface (a floor tile with kerbs);
     # it is authored in bases.py beside the floor-base kit, so name the family.
     ("bridge_", "dwarven"),
@@ -241,10 +243,10 @@ def derive_members(builders=None):
 # ---------------------------------------------------------------- descriptions
 _KINDS = (
     ("base_swall_", "separate-wall connector base"),
+    ("base_stair", "one-piece stair base"),
     ("base_", "connector base"),
     ("template_floor_", "plain floor surface"),
     ("template_wall_", "plain wall surface"),
-    ("swall_", "plain wall surface"),
     ("of_", "imported OpenForge base"),
     ("floor_", "floor surface"),
     ("wall_", "wall surface"),
@@ -312,7 +314,7 @@ def base_needed(name, mesh, theme):
     ex = mesh.extents
 
     if theme == "template":
-        if name.startswith(("template_wall_", "swall_")):
+        if name.startswith("template_wall_"):
             return bases.wall_base_name(ex[0])
         return _floor_base_for(ex[0], ex[1])
 
@@ -395,6 +397,7 @@ def _img_rel(name):
 
 def _readme(setname, rows):
     meta = SET_META[setname]
+    ident = setname == "generic"
     lines = [
         f"# {meta['title']} set (`{setname}`)",
         "",
@@ -404,12 +407,18 @@ def _readme(setname, rows):
         f"below are isolated renders of that GLB. Bulk preset "
         f"`{setname}-set` (mapping in `web/sets.json`).",
         "",
-        "| part | what it is | size X x Y x Z (mm) | base needed | screenshot |",
-        "|---|---|---|---|---|",
+        ("| part | what it is | size X x Y x Z (mm) | contract-identical to | "
+         "base needed | screenshot |" if ident else
+         "| part | what it is | size X x Y x Z (mm) | base needed | screenshot |"),
+        ("|---|---|---|---|---|---|" if ident else "|---|---|---|---|---|"),
     ]
     for r in rows:
+        ref = ""
+        if ident:
+            ref = ((f"`{r['reference']}`" if r["reference"]
+                    else "— ours, no reference part") + " | ")
         lines.append(
-            f"| `{r['name']}` | {r['kind']} | {r['size']} | "
+            f"| `{r['name']}` | {r['kind']} | {r['size']} | {ref}"
             f"{('`' + r['needs'] + '`') if r['needs'] else '-'} | "
             f"![{r['name']}]({_img_rel(r['name'])}) |")
     lines += [
@@ -453,7 +462,8 @@ def write_all(parts, base_parts, export, builders=None):
     for name in members["template"]:
         meshes[name] = (template_meshes.get(name) or parts[name])
     for name in members["dwarven"] + members["nature"]:
-        meshes[name] = parts[name]
+        # a themed member can still be a base (base_stair ships with the stairs)
+        meshes[name] = base_parts[name] if name in base_parts else parts[name]
     for name in members["openforge"]:
         if name in base_parts:
             meshes[name] = base_parts[name]
@@ -469,6 +479,10 @@ def write_all(parts, base_parts, export, builders=None):
                 "kind": kind_of(name, setname),
                 "size": _size(m),
                 "needs": base_needed(name, m, setname),
+                # Which imported reference part is the SAME CONNECTOR by contract
+                # (socket centres/count + extents), derived by comparison (R8.1).
+                "reference": (build_openforge.reference_for(m, imported_meshes)
+                              if setname == "generic" else None),
                 "img": _img_rel(name),
             })
 
@@ -690,3 +704,56 @@ def run_checks():
     check("web/sets.json matches the registry",
           all(len(data["sets"][s]["members"]) == len(_STATE["members"][s])
               for s in SET_ORDER))
+
+    # 6. the generic "contract-identical to" column is the live comparison, not a
+    #    hand-kept map: recompute it from the as-built meshes and the imported
+    #    reference files, then require both the row data and the README cell to
+    #    agree. A claim the comparison rejects (or a missing match) fails (R8.1).
+    import build
+    import build_openforge
+    generic = {n: build.BASES[n]() for n in _STATE["members"]["generic"]}
+    imported = {}
+    for fn, label in build_openforge.IMPORTS:
+        path = os.path.join(ROOT, "assets", "openforge", fn)
+        if os.path.exists(path):
+            imported[label] = trimesh.load(path, force="mesh")
+    derived = {n: build_openforge.reference_for(m, imported)
+               for n, m in generic.items()}
+    claimed = {r["name"]: r["reference"] for r in _STATE["rows"]["generic"]}
+
+    readme = os.path.join(SETS_DIR, "generic", "README.md")
+    text = ""
+    if os.path.exists(readme):
+        with open(readme, encoding="utf-8") as fh:
+            text = fh.read()
+    for name in sorted(derived):
+        want = derived[name]
+        claimed_ref = claimed.get(name)
+        cell = f"`{want}`" if want else "— ours, no reference part"
+        row = next((ln for ln in text.splitlines()
+                    if ln.startswith(f"| `{name}` |")), "")
+        ok = (claimed_ref == want
+              and (want is None
+                   or build_openforge.contract_match(generic[name],
+                                                     imported[want]))
+              and cell in row)
+        check(f"generic {name}: contract-identical to "
+              f"{want or 'no imported reference part'}",
+              ok,
+              f"comparison {want!r}, table {claimed_ref!r}"
+              + ("" if cell in row else ", README cell missing"))
+
+    # the imported set is the reference: each piece must itself carry the measured
+    # socket spec (one per inch of perimeter), so the comparison is against a
+    # conforming reference, not a stale file (R7.12/R8.1).
+    for label, im in sorted(imported.items()):
+        got = len(build_openforge.socket_centres(im))
+        want = int(round(2 * (im.extents[0] + im.extents[1]) / P.SOCKET_PITCH))
+        check(f"imported {label}: one flex socket per inch of perimeter ({want})",
+              got == want, f"{got} sockets")
+
+    # the retired duplicate wall family must not come back
+    retired = [n for n in _STATE["members"]["template"]
+               if n.startswith("swall_")]
+    check("retired swall_* wall surfaces are gone (one template_wall family)",
+          not retired, ", ".join(retired) or "none")

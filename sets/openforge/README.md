@@ -1,15 +1,11 @@
 # OpenForge reference set set (`openforge`)
 
-The imported OpenForge 2.0 magnetic+flex reference set (`assets/openforge/`, measured in docs/OPENFORGE-SPEC.md) plus our separate-wall bases. The `base_swall_*` connectors are the wall side of the same system: they carry the flex sockets on the floor-edge line and the dovetail rib a wall surface slides onto, so they ship with the imported set rather than with the floor bases.
+The imported OpenForge 2.0 magnetic+flex reference set (`assets/openforge/`, measured in docs/OPENFORGE-SPEC.md), unmodified and kept as the reference this kit is gated against. These are the imported pieces only: they are not decorated or restyled, and they mate with our `base_floor*` / `base_swall_*` connectors catalogued in `generic`. The `base_swall_*` wall-side connectors are ours and live in `generic`; where a size also exists here, the two are the same connector by contract (gated).
 
-**25 members.** One GLB: `web/openforge.glb`. The screenshots below are isolated renders of that GLB. Bulk preset `openforge-set` (mapping in `web/sets.json`).
+**21 members.** One GLB: `web/openforge.glb`. The screenshots below are isolated renders of that GLB. Bulk preset `openforge-set` (mapping in `web/sets.json`).
 
 | part | what it is | size X x Y x Z (mm) | base needed | screenshot |
 |---|---|---|---|---|
-| `base_swall_1x1` | separate-wall connector base | 25.4 x 12.7 x 7.8 | - | ![base_swall_1x1](img/base_swall_1x1.png) |
-| `base_swall_2x1` | separate-wall connector base | 50.8 x 12.7 x 7.8 | - | ![base_swall_2x1](img/base_swall_2x1.png) |
-| `base_swall_3x1` | separate-wall connector base | 76.2 x 12.7 x 7.8 | - | ![base_swall_3x1](img/base_swall_3x1.png) |
-| `base_swall_4x1` | separate-wall connector base | 101.6 x 12.7 x 7.8 | - | ![base_swall_4x1](img/base_swall_4x1.png) |
 | `of_1x1` | imported OpenForge base | 25.4 x 25.4 x 6.0 | - | ![of_1x1](img/of_1x1.png) |
 | `of_1x2` | imported OpenForge base | 25.4 x 50.8 x 6.0 | - | ![of_1x2](img/of_1x2.png) |
 | `of_1x3` | imported OpenForge base | 25.4 x 76.2 x 6.0 | - | ![of_1x3](img/of_1x3.png) |

@@ -232,14 +232,10 @@ def _check_bases(bases, parts=None):
               (P.WALL_BASE_D / 2) - (gy + P.DT_BOTTOM / 2) >= 0.8,
               f"{(P.WALL_BASE_D / 2) - (gy + P.DT_BOTTOM / 2):.2f} mm")
 
-    for name in ("swall_1x1", "swall_2x1", "swall_3x1", "swall_4x1"):
-        m = parts[name]
-        check(f"{name} is a watertight volume",
-              m.is_watertight and m.is_volume, f"vol={m.volume:.0f}mm3")
-        check(f"{name} top lands level with a finished floor ({P.TILE_TOTAL + P.WALL_H:.1f})",
-              abs(m.bounds[1][2] - (P.TILE_TOTAL + P.WALL_H)) <= 0.15,
-              f"top {m.bounds[1][2]:.2f}")
-        _wall_groove_gates(name, m)
+    # The plain wall surfaces are `template_wall_*` (the former `swall_*`
+    # duplicate is retired). They are run through the same wall-surface gates as
+    # the styled walls by run_checks() (top, groove open at one end, foot on the
+    # base, no body dig into the seat).
     check("wall tenon has sliding clearance per side (R2.9 >= 0.1)",
           P.DT_CLEAR >= P.CLEAR_MIN and P.DT_MOUTH - P.DT_BOTTOM < 0,
           f"clear {P.DT_CLEAR} mm/side, undercut {P.DT_BOTTOM - P.DT_MOUTH:.1f} mm")
