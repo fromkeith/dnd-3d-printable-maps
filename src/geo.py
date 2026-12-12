@@ -558,8 +558,9 @@ def grid_channel_cuts(sx, sy, ztop, depth=P.GRID_CHANNEL_D, floor=None,
     cuts = []
 
     def one(axis, c, u0, u1):
-        cuts.append(chamfer_groove(u0, u1, c, ztop, ztop - bevel_d,
-                                   bevel_w, w, axis=axis))
+        if bevel_d > 0:
+            cuts.append(chamfer_groove(u0, u1, c, ztop, ztop - bevel_d,
+                                       bevel_w, w, axis=axis))
         if axis == "x":            # joint at constant y, running along X
             cuts.append(box(u0, u1, c - w / 2, c + w / 2, zf, ztop - bevel_d + 0.1))
         else:                      # joint at constant x, running along Y
@@ -1416,7 +1417,7 @@ def floor_rock():
                               floor=P.BASE_H + min(tops) - P.FLOOR_ROCK_JOINT_DROP,
                               w=P.FLOOR_ROCK_JOINT_W,
                               bevel_w=P.FLOOR_ROCK_JOINT_BEVEL_W,
-                              bevel_d=P.GRID_CHANNEL_BEVEL_D)
+                              bevel_d=P.FLOOR_ROCK_JOINT_BEVEL_D)
     return difference([body, union(joint, engine="manifold")], engine="manifold")
 
 
