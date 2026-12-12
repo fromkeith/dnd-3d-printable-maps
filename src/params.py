@@ -15,6 +15,14 @@ WALL_H = 25.4             # wall height above the base (1 in)
 WALL_CAP = 0.8            # 45 deg top cap chamfer (printable, R1.2)
 WALL_TOTAL = BASE_H + WALL_H
 
+# ---- FROZEN SPEC (docs/OPENFORGE-SPEC.md) --------------------------------
+# SPEC_VERSION names the recorded standard in checks.SPEC_FROZEN. The connector
+# and envelope values below (socket, band, dovetail, base/tile/wall/surface
+# height) are FROZEN for this version: changing any of them is a spec bump, not
+# an implementation detail. A deliberate change bumps this string and records a
+# new table in src/checks.py; any unreleased drift fails the build.
+SPEC_VERSION = "v1"
+
 # ---- connector: OpenForge 2.0 magnetic+flex socket (MEASURED) -------------
 # The connector is a VERTICAL pocket in the 6 mm base, open at the TOP face,
 # with a 1.00 mm "flex" wall between the pocket and the tile face. A magnet

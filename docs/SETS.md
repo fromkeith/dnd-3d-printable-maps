@@ -32,6 +32,19 @@ A theme is only *done* when all five exist:
    its set GLB, its README table, or its image directory, or if the landing page
    does not link every set GLB.
 
+## The connector spec is frozen
+
+The connector and envelope numbers in
+[`docs/OPENFORGE-SPEC.md`](OPENFORGE-SPEC.md) are **SPEC v1, frozen**: socket,
+band, dovetail, base/tile/wall dimensions and the default surface plate.
+`src/checks.py` holds the recorded values (`SPEC_FROZEN`) and fails the build
+if `src/params.py` drifts without a `SPEC_VERSION` bump.
+
+A part that cannot meet the frozen spec is **not added to a set**. That is a
+new spec version — never a local exception, and never a one-off tolerance in a
+builder. Bump the version, record the new table, and re-gate every existing
+part against it.
+
 ## How membership is derived
 
 `src/sets.py` walks the live registries (`build.PARTS`, `build.BASES`, the

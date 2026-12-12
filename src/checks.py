@@ -135,6 +135,58 @@ def _socket_stats(m, z=None):
     return len(holes), (sum(holes) / len(holes) if holes else 0.0)
 
 
+# ---- FROZEN SPEC (docs/OPENFORGE-SPEC.md) --------------------------------
+# SPEC v1 is a fixed standard, not tuned parameters. Each table is the RECORDED
+# standard for one SPEC_VERSION: the gate compares params to these literals and
+# fails on any drift. A deliberate change to the connector or envelope is a
+# spec bump -- bump P.SPEC_VERSION and add a new table -- never a silent edit.
+# Keep this table and docs/OPENFORGE-SPEC.md in step (R7.3, R8.1).
+SPEC_FROZEN = {
+    "v1": {
+        "SOCKET_W": 6.0,        # socket width along the edge
+        "SOCKET_DEPTH": 6.0,    # 3 straight + 3 half round into the tile
+        "SOCKET_ROUND": 3.0,    # half-round end radius
+        "SOCKET_WALL": 1.0,     # flex wall to the tile face
+        "SOCKET_FLOOR": 1.0,    # material under the pocket
+        "SOCKET_PITCH": 25.4,   # one socket per inch of edge
+        "SOCKET_WIN_W": 1.8,    # push-out window width
+        "SOCKET_WIN_L": 3.9,    # push-out window length
+        "BASE_BAND": 13.7,      # perimeter band on hollow 2x2+ bases
+        "DT_MOUTH": 3.0,        # dovetail groove mouth width
+        "DT_BOTTOM": 4.0,       # dovetail width at the undercut
+        "DT_DEPTH": 1.8,        # groove depth / rib height
+        "DT_CY": 3.3,           # dovetail centre, toward the wall
+        "DT_CLEAR": 0.15,       # sliding clearance per side (R2.9)
+        "DT_STOP": 1.2,         # end stop
+        "BASE_H": 6.0,          # connector base height
+        "TILE": 50.8,           # 2x2 tile footprint
+        "WALL_T": 12.7,         # wall thickness / wall-base depth
+        "SURFACE_H": 5.0,       # default surface plate height
+    },
+}
+
+
+def _check_spec_freeze():
+    """Hold every frozen value to the standard recorded for SPEC_VERSION.
+
+    This is the freeze mechanism: the table above is the single recorded
+    standard. Editing params without bumping SPEC_VERSION fails here, and
+    bumping the version without recording the new numbers fails too.
+    """
+    table = SPEC_FROZEN.get(P.SPEC_VERSION)
+    check(f"SPEC_VERSION {P.SPEC_VERSION!r} has a recorded standard",
+          table is not None,
+          "recorded: " + ", ".join(sorted(SPEC_FROZEN)))
+    if table is None:
+        return
+    drift = [f"{k}: params={getattr(P, k)!r} frozen={v!r}"
+             for k, v in table.items() if getattr(P, k) != v]
+    check(f"frozen spec {P.SPEC_VERSION}: all {len(table)} values unchanged",
+          not drift,
+          "; ".join(drift) if drift
+          else "the recorded connector/envelope standard holds")
+
+
 def _check_bases(bases, parts=None):
     """Gate the unstyled primitives: body, spec envelope, connectors, openings."""
     parts = parts or {}
@@ -360,6 +412,8 @@ def _check_bases(bases, parts=None):
 
 
 def run_checks(parts, bases=None, wall_surfaces=()):
+    # the spec freeze comes first: a drifted standard invalidates every fit.
+    _check_spec_freeze()
     for name, m in parts.items():
         check(f"{name} is a watertight volume",
               m.is_watertight and m.is_volume,

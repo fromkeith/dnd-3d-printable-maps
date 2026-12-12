@@ -1,5 +1,10 @@
 # OpenForge 2.0 "magnetic+flex" base — measured spec
 
+> **SPEC v1 — FROZEN (2026-12-12).** Changing any number below is a spec bump,
+> not an implementation detail. `src/checks.py` records every frozen value in
+> `SPEC_FROZEN["v1"]` and fails the build if `src/params.py` drifts from it; the
+> only way through is to bump `SPEC_VERSION` and record the new standard.
+
 Everything here was measured from the reference STL set
 (`plain#base+square.*.magnetic+flex.stl`, 21 files, 2023-03-30) by cross-section
 and occupancy sampling — not copied from documentation. Figures are mm.
