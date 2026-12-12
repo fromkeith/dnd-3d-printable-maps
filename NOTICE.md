@@ -122,7 +122,8 @@ generated outputs — is:
 
 For a digital page, a reasonable credit is:
 
-> Dwarven Vault tiles by Fromkeith, CC BY-NC-SA 4.0.
+> D&D 3D-Printable Maps (first map: the Dwarven Vault) by Fromkeith,
+> CC BY-NC-SA 4.0.
 > Compatible connector measured from OpenForge 2.0 by Devon Jones /
 > Masterwork Tools, CC BY-NC-SA 4.0.
 > Changes were made: original geometry authored for this set.

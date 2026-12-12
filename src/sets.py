@@ -78,11 +78,12 @@ SET_META = {
         ),
     },
     "dwarven": {
-        "title": "Dwarven vault",
-        "blurb": "The dwarven vault theme: floors, walls, doors, window, hearth, "
-                 "vault door, dais, platforms, stairs, bridges and props.",
+        "title": "Dwarven Vault",
+        "blurb": "The first map: the Dwarven Vault - floors, walls, doors, window, "
+                 "hearth, vault door, dais, platforms, stairs, bridges and props.",
         "intro": (
-            "Every styled piece authored in `src/geo.py` for the dwarven vault. "
+            "Every styled piece authored in `src/geo.py` for the first map, the "
+            "**Dwarven Vault**. "
             "Floors, walls, doorways, the window, the hearth, the round vault door, "
             "the dais and the platforms are **surfaces**; they ride a connector "
             "from `generic` (the *base needed* column names it). "
@@ -642,7 +643,7 @@ def write_index():
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dwarven Vault - OpenForge-compatible tiles</title>
+<title>D&D 3D-Printable Maps - OpenForge-compatible tiles</title>
 <style>
 :root{{--bg:#14171b;--card:#1d2228;--ink:#e8edf2;--dim:#9aa6b2;--accent:#d8a657}}
 *{{box-sizing:border-box}}
@@ -674,10 +675,11 @@ a{{color:var(--accent)}}
 </head>
 <body>
 <header>
-  <h1>Dwarven Vault</h1>
-  <p>Interlocking 3D-printable dungeon tiles for a dwarven vault, compatible with
-     the OpenForge 2.0 magnetic+flex system. Every tile is two prints: a connector
-     <strong>base</strong> plus a decorated <strong>surface</strong>.</p>
+  <h1>D&amp;D 3D-Printable Maps</h1>
+  <p>Interlocking 3D-printable D&amp;D map tiles, compatible with the OpenForge
+     2.0 magnetic+flex system. The first map is the <strong>Dwarven
+     Vault</strong>. Every tile is two prints: a connector <strong>base</strong>
+     plus a decorated <strong>surface</strong>.</p>
   <p>Pick a theme set to walk around it. Each set GLB is a catalogue: one part per
      node, so you can pick any piece in the viewer's part list.</p>
 </header>

@@ -1,4 +1,4 @@
-"""Dwarven Vault - Phase 0 sampler build (single source of truth).
+"""D&D 3D-printable maps - build (single source of truth).
 
 Builds the seven-part fit sampler in print orientation, exports STLs to
 stl/<subsystem>/, assembles a small diorama + catalog into web/assembly.glb for
@@ -642,7 +642,7 @@ def _color(name):
 
 
 def main():
-    print("building Dwarven Vault set ...")
+    print("building D&D 3D-printable map tiles ...")
     parts = build_parts()
     base_parts = build_bases()
 

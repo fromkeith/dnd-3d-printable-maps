@@ -1,9 +1,12 @@
-# AGENTS.md — Dwarven Vault (OpenForge-compatible 3D-printable map tiles)
+# AGENTS.md — D&D 3D-Printable Maps (OpenForge-compatible tile system)
 
 > **Start here:** [`docs/INDEX.md`](docs/INDEX.md) is the document index, the
 > full file map and the "how to do X" recipes; [`docs/SETS.md`](docs/SETS.md) is
 > the theme-set rulebook (how a part is grouped, what a set requires, how to add
 > a set). The front door is [`README.md`](README.md).
+>
+> The first map built on this system is the **Dwarven Vault** (the `dwarven`
+> theme set); the project itself is the map tile system, not that one map.
 
 ## Hard project rules
 
@@ -135,9 +138,11 @@ results table and discovery log: `docs/SHAPE-TECHNIQUES.md`.
 
 ## Project goal
 
-Build the most basic interlocking, 3D-printable dungeon pieces for a **dwarven
-vault**, designed to be **compatible with OpenForge** tiles (same grid, magnet
-holes, and wall/door join conventions) so they mix with existing OpenForge sets.
+Build an interlocking, 3D-printable **D&D map tile system**, designed to be
+**compatible with OpenForge** tiles (same grid, magnet holes, and wall/door join
+conventions) so the tiles mix with existing OpenForge sets. The **first map**
+built with it is the **Dwarven Vault** (the `dwarven` theme set); further maps
+are new theme sets on the same system.
 
 ## Layout (see the skill's "Project layout")
 

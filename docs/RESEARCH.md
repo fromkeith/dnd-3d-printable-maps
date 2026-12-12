@@ -25,7 +25,7 @@ Sources are listed at the bottom.
   diameter. Both are sold for the same job. Don't mix metric and imperial bases
   within one set. Scaling a 3D model scales its base too.
 
-### Dwarven-vault implications
+### Map-tile implications
 - Design everything on a **true 1-inch (25.4 mm) grid**. A "2×2" tile is **50.8 ×
   50.8 mm**.
 - Minis that will stand on the tiles are 28–32 mm scale on **25 mm round bases**

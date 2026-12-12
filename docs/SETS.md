@@ -1,7 +1,8 @@
 # Theme sets — the rulebook
 
 A **set** is a *theme*, not a part type. A dwarven door, window, floor and wall
-all belong to `dwarven`; the connector catalogue belongs to `generic`. That one
+all belong to `dwarven` — the **first map: the Dwarven Vault** — while the
+connector catalogue belongs to `generic`. That one
 catalogue holds the frames we generate **and** the imported OpenForge bases for
 sizes we do not generate, with no piece listed twice. Grouping by type
 (`doors.glb`, `floors.glb`) is explicitly **not** the scheme — the demos under

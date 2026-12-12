@@ -1,4 +1,4 @@
-"""Dwarven Vault tile set - single parameter surface (R8.2).
+"""D&D 3D-printable map tile system - single parameter surface (R8.2).
 
 All dimensions are millimetres. Derived values are computed here and imported
 everywhere else; never re-type a number in a builder. Each value carries the

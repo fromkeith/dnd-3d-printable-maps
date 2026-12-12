@@ -1,9 +1,12 @@
-# Dwarven Vault — OpenForge-compatible 3D-printable dungeon tiles
+# D&D 3D-Printable Maps — an OpenForge-compatible tile system
 
-Interlocking map tiles for a **dwarven vault**, built as parametric Python
+An interlocking **D&D 3D-printable map tile system**, built as parametric Python
 (`trimesh` + `manifold3d` + `shapely`) and printed on an FDM printer (Bambu A1
-mini, 0.4 mm nozzle). They mix with an existing **OpenForge 2.0** collection: same
-25.4 mm grid, same flex-socket connector, same wall/door join conventions.
+mini, 0.4 mm nozzle). The tiles mix with an existing **OpenForge 2.0** collection:
+same 25.4 mm grid, same flex-socket connector, same wall/door join conventions.
+
+The **first map** built with the system is the **Dwarven Vault** — the `dwarven`
+theme set below. The system is designed to carry further maps as new theme sets.
 
 Open the generated landing page (`web/index.html`) or run the viewer to walk
 around a set:
@@ -38,9 +41,10 @@ screenshots (`sets/<set>/README.md` + `sets/<set>/img/`), and one bulk preset.
 Membership is **derived** from the part registries — there is no hand-kept member
 list (R8.1). The four sets are `generic` (the connector catalogue: our frames
 plus the imported OpenForge bases for sizes we do not generate), `template` (plain
-surfaces), `dwarven` (the styled vault) and `nature`. The authoritative list,
-per-member sizes and bulk mappings are generated into `web/sets.json`; the rules
-for adding a part or a set are in [`docs/SETS.md`](docs/SETS.md).
+surfaces), `dwarven` (the first map: the Dwarven Vault) and `nature`. The
+authoritative list, per-member sizes and bulk mappings are generated into
+`web/sets.json`; the rules for adding a part or a set are in
+[`docs/SETS.md`](docs/SETS.md).
 
 ## Build → render → read
 

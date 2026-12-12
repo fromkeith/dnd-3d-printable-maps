@@ -42,7 +42,7 @@ def main():
     im = Image.new("RGB", (W, H), (22, 24, 28))
     d = ImageDraw.Draw(im)
 
-    d.text((pad, 16), "Dwarven Vault - nature material families", fill=(232, 236, 242), font=font(26))
+    d.text((pad, 16), "D&D map tiles - nature material families", fill=(232, 236, 242), font=font(26))
     d.text((pad, 48), "source: palette.json  |  swatches are albedo targets (sRGB)",
            fill=(150, 158, 168), font=font(14))
 

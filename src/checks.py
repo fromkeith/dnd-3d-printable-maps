@@ -1,4 +1,4 @@
-"""Design invariants for the Dwarven Vault kit. Run at the end of every build.
+"""Design invariants for the D&D 3D-printable map tile kit. Run at the end of every build.
 
 Every user-approved feature gets one check the same turn it is approved (R7.3).
 Never weaken a check without sign-off; a failing check means the geometry

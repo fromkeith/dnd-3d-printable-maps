@@ -361,8 +361,8 @@
    }
   },
   "dwarven": {
-   "title": "Dwarven vault",
-   "blurb": "The dwarven vault theme: floors, walls, doors, window, hearth, vault door, dais, platforms, stairs, bridges and props.",
+   "title": "Dwarven Vault",
+   "blurb": "The first map: the Dwarven Vault - floors, walls, doors, window, hearth, vault door, dais, platforms, stairs, bridges and props.",
    "glb": "dwarven.glb",
    "readme": "../sets/dwarven/README.md",
    "thumbnail": "sets/dwarven.png",

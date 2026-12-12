@@ -1,4 +1,4 @@
-"""Geometry helpers for the Dwarven Vault tile kit (trimesh + manifold3d).
+"""Geometry helpers for the D&D 3D-printable map tile kit (trimesh + manifold3d).
 
 Every part is built in its PRINT orientation, bed at z=0. The viewer re-poses
 parts into the assembled layout; export is already print-ready. All boolean

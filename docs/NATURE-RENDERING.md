@@ -1,4 +1,4 @@
-# Rendering Nature for the Dwarven Vault
+# Rendering Nature for the Map Tile System
 ### Research + a self-verification system for organic tiles, props and materials
 
 Scope: this is about **natural-looking geometry and natural-looking renders** for an
