@@ -110,24 +110,28 @@ GRID_RELIEF_MIN = 0.30    # how far below the panes a grid line must sit
 GRID_SAMPLE_EDGE = 7.0    # skip this band at the edge: socket band / locating skirt
 GRID_PASS_SHARE = 0.80    # share of sample points on a line that must clear the min
 # The division is a MAJOR joint, not another stone joint: a 45 deg shoulder out
-# of the walkable plane (no knife edge) over a flat-bottom channel deeper than
-# the 0.8 mortar joint. 1.2 deep clears the deepest settled stone (0.66 of wear
-# + tilt + grain) and still leaves 3.8 mm of plate under it (R1.1).
+# of the walkable plane (no knife edge) over a flat-bottom channel twice as deep
+# as the 0.8 mortar joint, so the squares read at a glance and the texture stays
+# subordinate. 1.6 deep clears the deepest settled stone (0.66 of wear + tilt +
+# grain) with 3.4 mm of plate still under it (R1.1).
 GRID_CHANNEL_W = 0.8      # flat-bottom width of the major joint (>= 0.6, R1.1)
-GRID_CHANNEL_BEVEL_W = 2.0   # 45 deg opening at the walkable plane
+GRID_CHANNEL_BEVEL_W = 2.8   # 45 deg opening at the walkable plane: wider than the
+                             # 1.6 mm stone-joint bevel, so the grid outranks the texture
 GRID_CHANNEL_BEVEL_D = 0.30  # shoulder depth before the flat-bottom channel
-GRID_CHANNEL_D = 1.2      # major joint depth below the walkable plane
+GRID_CHANNEL_D = 1.6      # major joint depth below the walkable plane
 GRID_BORDER_INSET = 1.6   # template floors: flat lip at the rim, then the border joint
 FLOOR_CRACK_SLAB_D = 0.75  # sunken broken slab: under GRID_CHANNEL_D - GRID_RELIEF_MIN
                            # so the grid joint still reads over the broken pane
-FLOOR_ROCK_JOINT_W = 2.0  # rock: the joint is cut through the plates at a common floor,
-FLOOR_ROCK_JOINT_BEVEL_W = 2.8  # wider than the Voronoi gaps so the grid outranks them
+FLOOR_ROCK_JOINT_W = 2.4  # rock: the grid joint is cut through the plates at a common
+FLOOR_ROCK_JOINT_BEVEL_W = 3.0  # floor, wider than the Voronoi gaps so the grid
+                                # outranks them
 FLOOR_ROCK_JOINT_DROP = 0.35  # joint floor sits this far under the LOWEST rock plate
 FLOOR_MOSAIC_MED_R = 15.0  # medallion recess radius (named: the checks probe it)
 FLOOR_MOSAIC_MED_D = 0.8   # medallion recess depth below the walkable plane
 FLOOR_MOSAIC_INLAY_DROP = 0.5  # ring and cross sit this far below the walkable
                                # plane, so the 5-ft joint reads across the medallion
-FLOOR_CARPET_GRID_D = 0.5  # rug: a woven 5-ft seam in the pile, not a slot to the stone
+FLOOR_CARPET_GRID_D = 0.6  # rug: a woven 5-ft seam in the pile (half the 1.2 pile,
+                           # so no slot is cut through to the stone)
 
 # ---- separate wall: its own base + a slide-on dovetail (OURS) -------------
 # A wall cannot carry a socket (a socket must open upward and the wall stands
@@ -300,6 +304,7 @@ NATURE_MIN_RELIEF = 0.8   # a floor must still read as relief; flatter = defect
 NATURE_GRID_SINK = 0.65   # ground-cover channel: deeper than the gate (R7.15) so
                           # the soil's own grain cannot swamp the division
 NATURE_DIRT_H = 2.8       # loose soil: clods/crumbs/stones on a solid plate
+NATURE_MOSS_H = 4.9       # flagstone plate + the fused moss carpet mounding over it
 
 # ---- periodic floor-tile patterns (all repeat on the 50.8 mm tile) ------
 DIRT_GRID = 96            # heightfield samples per tile edge
@@ -321,8 +326,9 @@ MOSS_TILE_R = (1.8, 4.0)  # patch radius range
 MOSS_TILE_SQUASH = 0.55   # patch z squash
 MOSS_TILE_SPACING = 5.5   # jittered-grid spacing
 MOSS_PITCH = 0.60         # fused-carpet field pitch (coarser than NATURE_PITCH)
-MOSS_MAT_Z = 4.8          # blob centre height (embeds below the flagstone top)
+MOSS_MAT_EMBED = 1.2      # blob centre below the stone top (the mat fuses into the joints)
 MOSS_MAT_H = 10.0         # field domain height
+MOSS_FIELD_DZ = 4.0       # field domain starts this far under the stone top
 MOSS_MARGIN = 4.0         # field margin for a seam-matched carpet
 
 MAPLE_UNDER = 9           # large underlayer maple leaves (3x3 grid)

@@ -553,7 +553,7 @@ def _tile_border(m, z, width=1.5, size=P.TILE):
     return difference([m, cutter], engine="manifold")
 
 
-def _mount_surface(decorated, h):
+def _mount_surface(decorated, h, plate=None):
     """Glue a decorated top onto the surface plate its declared height leaves.
 
     A nature floor is a SURFACE, not a tile: the connector lives in `base_floor`
@@ -565,12 +565,14 @@ def _mount_surface(decorated, h):
     footprint so neighbours never fight at the seam, and a skirt that drops into
     the hollow base's 23.4 mm well to locate it. A plate thinner than
     `NATURE_PLATE_MIN` is a build error, never a silently thin skin (R1.1).
+    `plate` overrides the plain plate with an already-carved one of the same
+    height (the moss floor's flagstones).
     """
     top = float(decorated.bounds[1][2])
-    plate = h - top
-    if plate < P.NATURE_PLATE_MIN:
+    plate_h = h - top
+    if plate_h < P.NATURE_PLATE_MIN:
         raise ValueError(
-            f"nature surface: declared height {h:.2f} mm leaves {plate:.2f} mm "
+            f"nature surface: declared height {h:.2f} mm leaves {plate_h:.2f} mm "
             f"of plate under {top:.2f} mm of relief (R1.1 wants "
             f"{P.NATURE_PLATE_MIN:.2f})")
     rim = P.TILE - 2 * P.LOCATE_CLEAR
@@ -578,13 +580,13 @@ def _mount_surface(decorated, h):
         [decorated,
          geo.box(-rim / 2, rim / 2, -rim / 2, rim / 2, -200.0, 200.0)],
         engine="manifold")
-    dec.apply_translation([0.0, 0.0, P.BASE_H + plate])
+    dec.apply_translation([0.0, 0.0, P.BASE_H + plate_h])
     # nothing may hang below the surface underside: that is the base's socket
     # band, and the connector must stay clear of the texture (R2.2)
     dec = intersection([dec, geo.box(-200.0, 200.0, -200.0, 200.0,
                                      P.BASE_H, 200.0)], engine="manifold")
-    return union([geo.surface_body(P.TILE, P.TILE, plate), dec],
-                 engine="manifold")
+    body = geo.surface_body(P.TILE, P.TILE, plate_h) if plate is None else plate
+    return union([body, dec], engine="manifold")
 
 
 def _heightfield_solid(xs, ys, top, bottom):
@@ -756,6 +758,9 @@ def _moss_carpet(centers, seed):
     The old separate squashed spheres read as pebbles; a single metaball mass
     with a fine irregular top reads as moss/lichen. The field is evaluated with
     a margin and periodic copies so repeated tiles meet at the same surface.
+
+    Authored in the SURFACE frame: z = 0 is the stone top, so the mat embeds
+    MOSS_MAT_EMBED into the flagstones and mounds above them by its own height.
     """
     T = P.TILE
     pitch = P.MOSS_PITCH
@@ -763,6 +768,7 @@ def _moss_carpet(centers, seed):
     span = T + 2 * P.MOSS_MARGIN
     n = int(math.ceil(span / pitch)) + 1
     nz = int(math.ceil(P.MOSS_MAT_H / pitch)) + 1
+    z0 = -P.MOSS_FIELD_DZ
     rng = np.random.default_rng(seed + 41)
     blobs = []
     limit = T / 2 + P.MOSS_MARGIN + 6.0
@@ -773,25 +779,31 @@ def _moss_carpet(centers, seed):
                 if abs(px) > limit or abs(py) > limit:
                     continue
                 r = rng.uniform(1.9, 3.2)
-                blobs.append(((px, py, P.MOSS_MAT_Z + rng.uniform(-0.6, 0.4)),
+                blobs.append(((px, py, -P.MOSS_MAT_EMBED + rng.uniform(-0.6, 0.4)),
                               r, 1.0))
                 for _ in range(3):
                     blobs.append((
                         (px + rng.uniform(-0.9, 0.9) * r,
                          py + rng.uniform(-0.9, 0.9) * r,
-                         P.MOSS_MAT_Z + rng.uniform(0.3, 1.6)),
+                         -P.MOSS_MAT_EMBED + rng.uniform(0.3, 1.6)),
                         rng.uniform(0.65, 1.4),
                         rng.uniform(0.30, 0.65)))
-    field = metaball_field((n, n, nz), pitch, (x0, x0, 0.0), blobs)
-    m = field_mesh(field, pitch, (x0, x0, 0.0), threshold=0.55, smooth=4)
+    field = metaball_field((n, n, nz), pitch, (x0, x0, z0), blobs)
+    m = field_mesh(field, pitch, (x0, x0, z0), threshold=0.55, smooth=4)
     m = _displace(m, amp=0.16, freq=1.35, seed=seed + 9.0)
     return _largest_body(m)
 
 
 def floor_moss(seed: int = 1) -> trimesh.Trimesh:
-    """Flagstone tile with a fused, lobed moss carpet in joints and patches."""
+    """2x2 mossy-stone floor SURFACE on `base_floor`: flagstones + fused carpet.
+
+    The connector is in the base (docs/OPENFORGE-SPEC.md). The stone is the
+    styled flagstone plate (`geo.floor_tile`, same joints/wear/grid as the
+    dressed floors); the moss mat is a fused, lobed carpet that grows out of the
+    joints and mounds over the stones. It keeps its own declared height.
+    """
     T = P.TILE
-    body = geo.floor_tile(base=bases.floor_base())
+    rim = T - 2 * P.LOCATE_CLEAR
     rng = np.random.default_rng(seed)
 
     step = P.MOSS_TILE_SPACING
@@ -808,19 +820,25 @@ def floor_moss(seed: int = 1) -> trimesh.Trimesh:
             centers.append((x + rng.uniform(-0.8, 0.8), yj + rng.uniform(-0.6, 0.6)))
 
     centers = [(x, y) for x, y in centers if not _near_corner(x, y, T)]
-    parts = [body, _moss_carpet(centers, seed)]
+    carpet = intersection(
+        [_moss_carpet(centers, seed),
+         geo.box(-rim / 2, rim / 2, -rim / 2, rim / 2, -200.0, 200.0)],
+        engine="manifold")                         # the mount clips here anyway
+    plate_h = P.NATURE_MOSS_H - float(carpet.bounds[1][2])
+    if plate_h < P.NATURE_PLATE_MIN:
+        raise ValueError(f"floor_moss: {plate_h:.2f} mm of plate under the carpet")
+    plate = geo.floor_tile(h=plate_h)          # flagstones + wear + grid joint
 
-    body = union(parts, engine="manifold")
+    body = _mount_surface(carpet, P.NATURE_MOSS_H, plate=plate)
     # R7.15: the stone joint that divides the tile is the MAJOR joint, so it has
     # to cut the moss too - moss grows IN the joint, it does not bridge it. The
     # shared joint profile is re-cut from above the moss down to the joint floor.
-    joint = geo.grid_channel_cuts(T, T, P.BASE_H + 4.0,
-                                  floor=P.BASE_H - P.GRID_CHANNEL_D)
+    joint = geo.grid_channel_cuts(T, T, P.BASE_H + P.NATURE_MOSS_H + 1.0,
+                                  floor=P.BASE_H + plate_h - P.GRID_CHANNEL_D)
     body = difference([body, union(joint, engine="manifold")], engine="manifold")
-    body = intersection([body, geo.box(-T / 2, T / 2, -T / 2, T / 2, 0, 20)],
-                        engine="manifold")
-    body = _largest_body(body)
-    return _clear_sockets(_tile_border(body, P.BASE_H + 0.05, 1.5))
+    body = intersection([body, geo.box(-rim / 2, rim / 2, -rim / 2, rim / 2,
+                                       -20, 60)], engine="manifold")
+    return _tile_border(body, P.BASE_H + plate_h + 0.05, 1.5, size=rim)
 
 
 # ---------------------------------------------------------------- maple tile

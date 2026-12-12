@@ -10,7 +10,7 @@ The nature kit (docs/NATURE-KIT.md). Its floor tiles are **one-piece**: the Open
 | `floor_dirt` | nature floor surface | 50.5 x 50.5 x 4.8 | `base_floor` | ![floor_dirt](img/floor_dirt.png) |
 | `floor_gravel` | nature floor surface | 50.8 x 50.8 x 7.8 | `base_floor` | ![floor_gravel](img/floor_gravel.png) |
 | `floor_maple` | nature floor surface | 50.8 x 50.8 x 7.9 | `base_floor` | ![floor_maple](img/floor_maple.png) |
-| `floor_moss` | nature floor surface | 50.8 x 50.8 x 8.4 | `base_floor` | ![floor_moss](img/floor_moss.png) |
+| `floor_moss` | nature floor surface | 50.5 x 50.5 x 6.9 | `base_floor` | ![floor_moss](img/floor_moss.png) |
 | `grass_tuft` | nature prop | 6.3 x 6.6 x 8.1 | - | ![grass_tuft](img/grass_tuft.png) |
 | `log` | nature prop | 38.7 x 14.2 x 12.0 | - | ![log](img/log.png) |
 | `tree_canopy` | tree part | 26.2 x 26.5 x 22.1 | - | ![tree_canopy](img/tree_canopy.png) |

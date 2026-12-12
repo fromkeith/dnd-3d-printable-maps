@@ -914,7 +914,7 @@
     {
      "name": "floor_moss",
      "kind": "nature floor surface",
-     "size": "50.8 x 50.8 x 8.4",
+     "size": "50.5 x 50.5 x 6.9",
      "needs": "base_floor",
      "imported": false,
      "reference": null,

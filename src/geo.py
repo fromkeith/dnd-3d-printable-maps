@@ -579,17 +579,19 @@ def grid_channel_cuts(sx, sy, ztop, depth=P.GRID_CHANNEL_D, floor=None,
     return cuts
 
 
-def floor_tile(cracked=False, base=None):
+def floor_tile(cracked=False, base=None, h=None):
     """Flagstone floor.
 
     Two modes, one geometry (docs/OPENFORGE-SPEC.md):
       - `base=None`  -> a two-part SURFACE (rim at BASE_H..BASE_H+h + a skirt
         that drops into the hollow base_floor's well);
-      - `base=...`   -> the legacy one-piece tile used by the nature floors:
-        the stone pattern is carved into the supplied base's top face.
+      - `base=...`   -> the legacy one-piece tile: the stone pattern is carved
+        into the supplied base's top face (retired; no caller left).
+    `h` overrides the plate height for a themed surface that declares its own
+    (the nature moss floor); the pattern is authored against `zt` either way.
     """
     if base is None:
-        h = P.FLOOR_CRACKED_H if cracked else P.FLOOR_PLAIN_H
+        h = (P.FLOOR_CRACKED_H if cracked else P.FLOOR_PLAIN_H) if h is None else h
         body = surface_body(P.TILE, P.TILE, h)
         zt = P.BASE_H + h
         cuts = []
@@ -1440,8 +1442,7 @@ def floor_carpet():
     weave.append(box(-21, 21, 20.6, 21.6, zt - 0.2, zt + 1.7))
     weave.append(box(-21, 21, -21.6, -20.6, zt - 0.2, zt + 1.7))
     weave.extend(grid_channel_cuts(P.TILE, P.TILE, zt + 1.2,
-                                   depth=P.FLOOR_CARPET_GRID_D,
-                                   bevel_w=1.6, bevel_d=0.15))
+                                   depth=P.FLOOR_CARPET_GRID_D, bevel_d=0.20))
     return difference([body, union(weave, engine="manifold")], engine="manifold")
 
 

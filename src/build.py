@@ -134,6 +134,7 @@ STYLED_FLOORS = (
     # nature ground cover: the same pairing (a surface on base_floor), authored
     # in sets/nature/src/nature.py (docs/NATURE-KIT.md)
     "floor_dirt",
+    "floor_moss",
 )
 assert all(n in PARTS for n in STYLED_FLOORS)
 

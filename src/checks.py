@@ -572,6 +572,7 @@ def run_checks(parts, bases=None, wall_surfaces=()):
         "floor_carpet": P.FLOOR_CARPET_H,
         # nature ground cover: same pairing, its own declared height
         "floor_dirt": P.NATURE_DIRT_H,
+        "floor_moss": P.NATURE_MOSS_H,
     }
     well = P.TILE - 2 * P.BASE_BAND
     band_probes = ((20.0, 0.0), (-20.0, 0.0), (0.0, 20.0), (0.0, -20.0))
@@ -1075,7 +1076,7 @@ def run_checks(parts, bases=None, wall_surfaces=()):
     # and a plate so thin the slicer eats it. Both are probed on the as-built
     # mesh (R7.9): the deepest hollow must leave NATURE_PLATE_MIN of material
     # above the surface underside.
-    for name in ("floor_dirt",):
+    for name in ("floor_dirt", "floor_moss"):
         m = parts[name]
         half = (P.TILE - 2 * P.LOCATE_CLEAR) / 2 - 0.2
         tops = [top_z(m, x, y) for x in np.linspace(-half, half, 9)
@@ -1092,8 +1093,7 @@ def run_checks(parts, bases=None, wall_surfaces=()):
               f"{lo - P.BASE_H:.2f} mm under the deepest hollow")
 
     # -- nature floor tiles (standard 2x2, periodic patterns) --------------
-    for name, min_top in (("floor_moss", P.BASE_H + 0.6),
-                          ("floor_maple", P.BASE_H + 0.6),
+    for name, min_top in (("floor_maple", P.BASE_H + 0.6),
                           ("floor_gravel", P.BASE_H + 0.5)):
         m = parts[name]
         check(f"{name} keeps the 2x2 footprint",
@@ -1148,7 +1148,7 @@ def run_checks(parts, bases=None, wall_surfaces=()):
     check("spec constants: 25.4 grid / 50.8 tile / 6 base / 12.7 wall",
           abs(P.GRID - 25.4) < 1e-6 and abs(P.TILE - 50.8) < 1e-6
           and abs(P.BASE_H - 6.0) < 1e-6 and abs(P.WALL_T - 12.7) < 1e-6)
-    FLOOR_NAMES = ("floor_moss", "floor_maple", "floor_gravel")
+    FLOOR_NAMES = ("floor_maple", "floor_gravel")
     for name in FLOOR_NAMES:
         lo, hi = bed_box(parts[name])
         check(f"{name} bed footprint is 50.8 x 50.8",
