@@ -2,18 +2,24 @@
 
 A *set* is a theme, not a part type: a dwarven door, floor and wall all belong to
 `dwarven`. One set owns exactly one GLB (`web/<set>.glb`), one README
-(`sets/<set>/README.md`), one image per member (`sets/<set>/img/<name>.png`) and
-one bulk preset (see `docs/SETS.md`).
+(`sets/<set>/README.md`), one image per member (`sets/<set>/img/<name>.png`) and one
+bulk preset (see `docs/SETS.md`).
 
 Membership is **derived from the registries**, never hand-written. The rules, in
 order:
 
-  1. the imported OpenForge reference pieces            -> openforge
-  2. a name in `THEME_OVERRIDES` (genuine exceptions)    -> as listed
-  3. `template_*` (plain surfaces)                       -> template
-  4. `base_*` (connector frames, incl. `base_swall_*`)   -> generic
-  5. the builder's module: `nature`                      -> nature
-  6. the builder's module: `geo` (styled)                -> dwarven
+  1. an imported OpenForge reference piece             -> generic (connector cat.)
+  2. a name in `THEME_OVERRIDES` (genuine exceptions)  -> as listed
+  3. `template_*` (plain surfaces)                     -> template
+  4. `base_*` (connector frames, incl. `base_swall_*`) -> generic
+  5. the builder's module: `nature`                    -> nature
+  6. the builder's module: `geo` (styled)              -> dwarven
+
+`generic` is the ONE connector catalogue: our generated frames plus the imported
+OpenForge bases for sizes we do not generate. An imported piece is listed only
+when no generated frame is contract-identical to it (the same comparison that
+fills the README's *contract-identical to* column); a twin is dropped because the
+generated frame is the one the surfaces pair with.
 
 A name that matches none of them raises `ThemeError` and fails the build, so a
 new part can never silently land in the wrong set. Add a genuine exception to
@@ -35,24 +41,28 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SETS_DIR = os.path.join(ROOT, "sets")
 WEB_DIR = os.path.join(ROOT, "web")
 
-SET_ORDER = ("generic", "template", "dwarven", "nature", "openforge")
+SET_ORDER = ("generic", "template", "dwarven", "nature")
 
 SET_META = {
     "generic": {
-        "title": "Generic connector bases",
-        "blurb": "Unstyled OpenForge 2.0 connector frames - the bottom half of "
-                 "every two-part tile, including the wall-side frames.",
+        "title": "Connector catalogue",
+        "blurb": "Every OpenForge 2.0 connector in one catalogue: our generated "
+                 "frames plus the imported reference bases for the sizes we do "
+                 "not generate.",
         "intro": (
-            "The unstyled connector frames: envelope, flex sockets and the "
-            "slide-on rib, nothing else (docs/BASES.md). Every styled piece is a "
-            "**surface** that glues or slides onto one of these, so this is the "
-            "set you print first and reuse. A 2x2 floor base is hollow with a "
+            "One connector catalogue, no duplicates (docs/BASES.md). A **generated** "
+            "row is a frame we build (`base_floor*`, `base_swall_*`, the curved "
+            "platform corner): envelope, flex sockets and the dovetail, nothing "
+            "else. An **imported** row is an OpenForge 2.0 reference base we do not "
+            "generate, shipped unmodified and attributed in NOTICE.md. Every styled "
+            "piece is a **surface** that glues or slides onto one of these, so this "
+            "is the set you print first and reuse. A 2x2 floor base is hollow with a "
             "through-well; a wall base is solid with the dovetail rib on top. "
             "Magnets go in before the surface goes on (docs/OPENFORGE-SPEC.md). "
-            "These are the connector frames we print; where a size also exists "
-            "in the imported OpenForge set, the two are geometrically the same "
-            "part (gated by the contract-identity column below), so either will "
-            "mate; the rest are ours."
+            "Where a size exists in both, it appears once: the two are the same "
+            "connector by contract (measured, not assumed), so the imported twin is "
+            "not listed beside ours - the *contract-identical to* column states the "
+            "equivalence."
         ),
     },
     "template": {
@@ -75,7 +85,7 @@ SET_META = {
             "Every styled piece authored in `src/geo.py` for the dwarven vault. "
             "Floors, walls, doorways, the window, the hearth, the round vault door, "
             "the dais and the platforms are **surfaces**; they ride a connector "
-            "from `generic` or `openforge` (the *base needed* column names it). "
+            "from `generic` (the *base needed* column names it). "
             "The door leaves and the vault wheel are the moving parts, and the "
             "props stand directly on the finished floor."
         ),
@@ -89,21 +99,6 @@ SET_META = {
             "**one-piece**: the OpenForge connector is built into the tile, so "
             "there is no separate base to print or glue. The tuft, bush, log, tree "
             "trunk and canopy are floor dressing and carry no connector."
-        ),
-    },
-    "openforge": {
-        "title": "OpenForge reference set",
-        "blurb": "The measured OpenForge 2.0 reference bases, imported "
-                 "unmodified - the geometry this kit is gated against.",
-        "intro": (
-            "The imported OpenForge 2.0 magnetic+flex reference set "
-            "(`assets/openforge/`, measured in docs/OPENFORGE-SPEC.md), unmodified "
-            "and kept as the reference this kit is gated against. These are the "
-            "imported pieces only: they are not decorated or restyled, and they "
-            "mate with our `base_floor*` / `base_swall_*` connectors catalogued "
-            "in `generic`. The `base_swall_*` wall-side connectors are ours and "
-            "live in `generic`; where a size also exists here, the two are the "
-            "same connector by contract (gated)."
         ),
     },
 }
@@ -140,6 +135,7 @@ class ThemeError(RuntimeError):
 
 # --------------------------------------------------------------------- registry
 _IMPORTED = None
+_IMPORTED_MESHES = None
 
 
 def imported_labels():
@@ -149,6 +145,21 @@ def imported_labels():
         import build_openforge
         _IMPORTED = tuple(label for _fn, label in build_openforge.IMPORTS)
     return _IMPORTED
+
+
+def imported_meshes():
+    """{label: mesh} for the imported pieces, loaded once (references, never edited)."""
+    global _IMPORTED_MESHES
+    if _IMPORTED_MESHES is None:
+        import trimesh
+        import build_openforge
+        out = {}
+        for fn, label in build_openforge.IMPORTS:
+            path = os.path.join(ROOT, "assets", "openforge", fn)
+            if os.path.exists(path):
+                out[label] = trimesh.load(path, force="mesh")
+        _IMPORTED_MESHES = out
+    return _IMPORTED_MESHES
 
 
 def builder_module(builder):
@@ -174,7 +185,7 @@ def builder_module(builder):
 def derive_theme(name, builder=None, imported=False):
     """The theme for one part, or `ThemeError` if it cannot be derived."""
     if imported or name in imported_labels():
-        return "openforge"
+        return "generic"        # the connector catalogue holds imports too
     if name in THEME_OVERRIDES:
         return THEME_OVERRIDES[name]
     for prefix, theme in PREFIX_RULES:
@@ -190,6 +201,54 @@ def derive_theme(name, builder=None, imported=False):
 
 
 # ------------------------------------------------------------------- membership
+_CONNECTORS = "generic"
+_TWINS = {}
+
+
+def generated_connectors(builders=None):
+    """Names of the connector frames WE generate (bases deriving to `generic`)."""
+    if builders is None:
+        import build
+        builders = (build.PARTS, build.BASES)
+    out = []
+    for name, builder in builders[1].items():
+        if name in imported_labels():
+            continue
+        if derive_theme(name, builder) == _CONNECTORS:
+            out.append(name)
+    return sorted(out)
+
+
+def imported_twins(builders=None):
+    """Imported labels that are the contract-identical twin of a generated frame.
+
+    Derived, never listed: `build_openforge.reference_for` is the one comparison
+    that also fills the README's *contract-identical to* column. The catalogue
+    therefore cannot show the same connector twice, and the decision is measured
+    geometry, not a name map (R8.1). Where several imported pieces pass the
+    contract test (an electronics base shares the plain frame's sockets), the
+    closest-volume match is the twin; the other is a genuinely different part and
+    stays catalogued.
+    """
+    if builders is None:
+        import build
+        builders = (build.PARTS, build.BASES)
+    gen = tuple(generated_connectors(builders))
+    if gen in _TWINS:
+        return _TWINS[gen]
+    import build_openforge
+    ref = imported_meshes()
+    twins = set()
+    for name in gen:
+        label = build_openforge.reference_for(builders[1][name](), ref)
+        if label:
+            twins.add(label)
+    if _TWINS:
+        _TWINS.clear()
+    _TWINS[gen] = frozenset(twins)
+    return _TWINS[gen]
+
+
 def _registry():
     """{source: {name: builder}} for every part the project knows about.
 
@@ -210,7 +269,9 @@ def derive_members(builders=None):
 
     The registries are the source of truth: a name is a member the moment its
     builder is registered. `builders` is the `(PARTS, BASES)` pair; it defaults to
-    the live `build` registries.
+    the live `build` registries. An imported piece that is contract-identical to a
+    generated frame is not listed: the generated frame is the one surfaces pair
+    with, and the equivalence is recorded in its *contract-identical to* column.
     """
     if builders is None:
         import build
@@ -219,10 +280,13 @@ def derive_members(builders=None):
     reg["parts"] = dict(builders[0])
     reg["bases"] = dict(builders[1])
 
+    twins = imported_twins(builders)
     members = {s: [] for s in SET_ORDER}
     seen = {}
     for source, items in reg.items():
         for name in sorted(items):
+            if source == "imported" and name in twins:
+                continue
             builder = items[name] if source in ("parts", "bases") else None
             theme = derive_theme(name, builder, imported=(source == "imported"))
             if theme not in members:
@@ -271,19 +335,19 @@ _KINDS = (
 
 def kind_of(name, theme):
     """A short human label for the README table (presentation, not membership)."""
+    if name in imported_labels():
+        return "imported OpenForge base (unmodified)"
     if theme == "nature":
         if name.startswith("floor_"):
             return "one-piece nature floor tile"
         if name.startswith("tree_"):
             return "tree part"
         return "nature prop"
-    if theme == "openforge" and not name.startswith("base_"):
-        return "imported OpenForge base"
     for prefix, label in _KINDS:
         if name.startswith(prefix):
             return label
     return {"generic": "connector base", "template": "plain surface",
-            "dwarven": "prop", "openforge": "imported base"}.get(theme, "part")
+            "dwarven": "prop"}.get(theme, "part")
 
 
 # ------------------------------------------------------------ base each needs
@@ -309,7 +373,7 @@ def base_needed(name, mesh, theme):
     """
     import bases
 
-    if theme in ("generic", "openforge"):
+    if theme == "generic":
         return None
     ex = mesh.extents
 
@@ -415,8 +479,13 @@ def _readme(setname, rows):
     for r in rows:
         ref = ""
         if ident:
-            ref = ((f"`{r['reference']}`" if r["reference"]
-                    else "— ours, no reference part") + " | ")
+            if r["imported"]:
+                cell = "— imported, no generated twin"
+            elif r["reference"]:
+                cell = f"`{r['reference']}`"
+            else:
+                cell = "— ours, no reference part"
+            ref = cell + " | "
         lines.append(
             f"| `{r['name']}` | {r['kind']} | {r['size']} | {ref}"
             f"{('`' + r['needs'] + '`') if r['needs'] else '-'} | "
@@ -449,40 +518,35 @@ def write_all(parts, base_parts, export, builders=None):
 
     # meshes for every set, from their own sources (no second build)
     template_meshes = build_templates.templates()
-    imported_meshes = {}
-    for fn, label in build_openforge.IMPORTS:
-        path = os.path.join(ROOT, "assets", "openforge", fn)
-        if os.path.exists(path):
-            import trimesh
-            imported_meshes[label] = trimesh.load(path, force="mesh")
+    imported = imported_meshes()
 
     meshes = {}
     for name in members["generic"]:
-        meshes[name] = base_parts[name]
+        # the one connector catalogue: generated frames plus imported extras
+        meshes[name] = base_parts[name] if name in base_parts else imported[name]
     for name in members["template"]:
         meshes[name] = (template_meshes.get(name) or parts[name])
     for name in members["dwarven"] + members["nature"]:
         # a themed member can still be a base (base_stair ships with the stairs)
         meshes[name] = base_parts[name] if name in base_parts else parts[name]
-    for name in members["openforge"]:
-        if name in base_parts:
-            meshes[name] = base_parts[name]
-        else:
-            meshes[name] = imported_meshes[name]
 
     rows = {s: [] for s in SET_ORDER}
     for setname in SET_ORDER:
         for name in members[setname]:
             m = meshes[name]
+            is_imported = name in imported
             rows[setname].append({
                 "name": name,
                 "kind": kind_of(name, setname),
                 "size": _size(m),
                 "needs": base_needed(name, m, setname),
+                "imported": is_imported,
                 # Which imported reference part is the SAME CONNECTOR by contract
                 # (socket centres/count + extents), derived by comparison (R8.1).
-                "reference": (build_openforge.reference_for(m, imported_meshes)
-                              if setname == "generic" else None),
+                # An imported row is itself the reference; there is no twin.
+                "reference": (build_openforge.reference_for(m, imported)
+                              if setname == "generic" and not is_imported
+                              else None),
                 "img": _img_rel(name),
             })
 
@@ -711,39 +775,64 @@ def run_checks():
     #    agree. A claim the comparison rejects (or a missing match) fails (R8.1).
     import build
     import build_openforge
-    generic = {n: build.BASES[n]() for n in _STATE["members"]["generic"]}
+    names = _STATE["members"]["generic"]
+    generated = [n for n in names if n in build.BASES]
     imported = {}
     for fn, label in build_openforge.IMPORTS:
         path = os.path.join(ROOT, "assets", "openforge", fn)
         if os.path.exists(path):
             imported[label] = trimesh.load(path, force="mesh")
+    generic = {n: build.BASES[n]() for n in generated}
     derived = {n: build_openforge.reference_for(m, imported)
                for n, m in generic.items()}
-    claimed = {r["name"]: r["reference"] for r in _STATE["rows"]["generic"]}
+    claimed = {r["name"]: r for r in _STATE["rows"]["generic"]}
 
     readme = os.path.join(SETS_DIR, "generic", "README.md")
     text = ""
     if os.path.exists(readme):
         with open(readme, encoding="utf-8") as fh:
             text = fh.read()
+
+    def _row(name):
+        return next((ln for ln in text.splitlines()
+                     if ln.startswith(f"| `{name}` |")), "")
+
     for name in sorted(derived):
         want = derived[name]
-        claimed_ref = claimed.get(name)
+        r = claimed[name]
         cell = f"`{want}`" if want else "— ours, no reference part"
-        row = next((ln for ln in text.splitlines()
-                    if ln.startswith(f"| `{name}` |")), "")
-        ok = (claimed_ref == want
+        ok = (not r["imported"] and r["reference"] == want
               and (want is None
                    or build_openforge.contract_match(generic[name],
                                                      imported[want]))
-              and cell in row)
+              and cell in _row(name))
         check(f"generic {name}: contract-identical to "
               f"{want or 'no imported reference part'}",
               ok,
-              f"comparison {want!r}, table {claimed_ref!r}"
-              + ("" if cell in row else ", README cell missing"))
+              f"comparison {want!r}, table {r['reference']!r}"
+              + ("" if cell in _row(name) else ", README cell missing"))
 
-    # the imported set is the reference: each piece must itself carry the measured
+    # 7. ONE catalogue, no duplicates: the imported twin of a generated frame is
+    #    not listed, and every other imported piece is. Both halves come from the
+    #    same contract comparison (`reference_for`), never a hand list.
+    twins = {v for v in derived.values() if v}
+    listed = {n for n in names if n in imported}
+    dupes = sorted(listed & twins)
+    check("generic lists no imported twin of a generated frame", not dupes,
+          ", ".join(dupes) or f"{len(generated)} generated, no duplicates")
+    check("every imported piece is catalogued unless its twin is generated",
+          set(imported) <= listed | twins,
+          f"{len(listed)} imported rows + {len(twins)} generated twins "
+          f"= {len(imported)}")
+    check("generic is both halves of the connector catalogue",
+          bool(generated) and bool(listed),
+          f"{len(generated)} generated + {len(listed)} imported")
+    for name in sorted(listed):
+        r = claimed[name]
+        check(f"generic {name}: marked as an imported reference", r["imported"],
+              f"README cell {'present' if '— imported, no generated twin' in _row(name) else 'MISSING'}")
+
+    # the imported pieces are the reference: each must itself carry the measured
     # socket spec (one per inch of perimeter), so the comparison is against a
     # conforming reference, not a stale file (R7.12/R8.1).
     for label, im in sorted(imported.items()):

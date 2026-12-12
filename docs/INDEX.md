@@ -30,12 +30,12 @@ agent is most likely to make.
 |---|---|
 | `params.py` | Every dimension and **named clearance** (R8.2). Edit numbers here, not in geometry code. |
 | `geo.py` | The dwarven styled builders + shared primitives (`box`, `cyl`, booleans, wall-surface conversion, `corner_arms`, wheel seat). |
-| `bases.py` | Unstyled connector primitives (floors, wall bases, dais/platform/stair), plus `wall_base_name` / `bridge_base_name` derivations. |
+| `bases.py` | Unstyled connector primitives (floors, wall bases, the curved platform corner, stair), plus `wall_base_name` / `bridge_base_name` derivations. |
 | `build.py` | The registries `PARTS` + `BASES`, the assembly demos, STL export, set writing, and the call into the invariant suite. Entry point. |
 | `checks.py` | The standing invariant suite (`run_checks`). Every approved fit/spec/feature is a check here (R7.3). |
 | `sets.py` | Theme sets: membership derivation, one GLB + README per set, `web/sets.json`, generated `web/index.html`, completeness gate. |
 | `build_templates.py` | The plain template surfaces + their fit gate (`web/template.glb` via `sets.py`). |
-| `build_openforge.py` | Imports the measured OpenForge STLs, measures socket layouts, gates our compatibility (`web/openforge.glb` via `sets.py`). |
+| `build_openforge.py` | Imports the measured OpenForge STLs, measures socket layouts, gates our compatibility (the pieces are catalogued inside `web/generic.glb` by `sets.py`, never a second catalogue). |
 | `bulk.py` | A1 mini plate packer → `exports/bulk/<run>/` + `web/bulk_*.glb`. Owned by the bulk session. |
 | `materials.py` | Colour families and per-vertex albedo baked into every GLB; writes `web/materials.json`. |
 | `stlpaths.py` | Routes a bare STL name to `stl/<subsystem>/` by filename prefix; also `webpath()` / `exportpath()`. |
@@ -55,7 +55,7 @@ agent is most likely to make.
 | path | contents |
 |---|---|
 | `stl/<subsystem>/` | One STL per part, routed by `stlpaths.py`: `bases`, `templates`, `floor`, `wall`, `door`, `vault`, `props`, `stairs`, `nature`, `misc`. |
-| `web/` | Set GLBs (`generic.glb`, `template.glb`, `dwarven.glb`, `nature.glb`, `openforge.glb`), demo GLBs (`assembly`, `parts`, `floors`, `walls`, `platform`, `bridge`, `crypt`, `wrap`, `nature_field`, `nature_repeat`, `tree`, `single_door`, `tiny_wall`), viewers, generated `index.html` + `sets.json` + `materials.json`, set thumbnails in `web/sets/`. |
+| `web/` | Set GLBs (`generic.glb` — the one connector catalogue — `template.glb`, `dwarven.glb`, `nature.glb`), demo GLBs (`assembly`, `parts`, `floors`, `walls`, `platform`, `bridge`, `crypt`, `wrap`, `nature_field`, `nature_repeat`, `tree`, `single_door`, `tiny_wall`), viewers, generated `index.html` + `sets.json` + `materials.json`, set thumbnails in `web/sets/`. |
 | `sets/<set>/` | Generated `README.md` part table + `img/<part>.png` screenshots (committed, so a human can see every file). |
 | `exports/` | Generated bulk print runs (`exports/bulk/<run>/`), gitignored. |
 | `assets/openforge/` | The 21 measured OpenForge reference STLs (imported, never edited). |

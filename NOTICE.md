@@ -81,8 +81,18 @@ release 2023-03-30.)
 They are **reference geometry**: our connector and envelope are measured
 against them, and `src/build.py` compares our bases to them within
 `build_openforge.SOCKET_MATCH_MM` / `EXTENT_MATCH_MM`. They are not decorated,
-restyled or sold as ours. `web/openforge.glb` is a generated viewer catalogue
-whose nodes are these same files; it adds no new geometry.
+restyled or sold as ours.
+
+All 21 are catalogued, but **not twice**: the connector catalogue `generic`
+(`web/generic.glb`) lists an imported piece only when we do not generate that
+size. The four that have a generated counterpart (`1x1`, `2x1`, `2x2`, `4x1`)
+appear once, as our own frame, because a surface pairs with that frame; the
+imported file is the same connector by contract (measured socket-for-socket and
+gated), and the `sets/generic/README.md` *contract-identical to* column records
+the equivalence. The other **17** imported pieces — the sizes we never generate —
+are listed in `generic` as imported rows, unmodified, with this notice as their
+attribution. Nothing here is a new model: every imported node is the file
+extracted from the upstream release.
 
 ## 3. Our connector geometry — derivative, stated honestly
 

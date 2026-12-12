@@ -1,10 +1,11 @@
 # Theme sets — the rulebook
 
 A **set** is a *theme*, not a part type. A dwarven door, window, floor and wall
-all belong to `dwarven`; the connector frames belong to `generic`; the measured
-OpenForge imports belong to `openforge`. Grouping by type (`doors.glb`,
-`floors.glb`) is explicitly **not** the scheme — the demos under `web/` (like
-`floors.glb` and `walls.glb`) are pairings/build checks, not sets.
+all belong to `dwarven`; the connector catalogue belongs to `generic`. That one
+catalogue holds the frames we generate **and** the imported OpenForge bases for
+sizes we do not generate, with no piece listed twice. Grouping by type
+(`doors.glb`, `floors.glb`) is explicitly **not** the scheme — the demos under
+`web/` (like `floors.glb` and `walls.glb`) are pairings/build checks, not sets.
 
 The source of truth is [`src/sets.py`](../src/sets.py). Everything below is
 derived from it at build time; nothing is hand-maintained (R8.1).
@@ -53,7 +54,7 @@ these rules **in order**:
 
 | rule | theme | why |
 |---|---|---|
-| 1. the name is in the OpenForge import manifest | `openforge` | imported, not authored here |
+| 1. the name is in the OpenForge import manifest **and no generated frame is contract-identical to it** | `generic` | the one connector catalogue: an imported piece is listed only when it is a real connector we do not produce |
 | 2. the name is in `THEME_OVERRIDES` | as listed | genuine exceptions only |
 | 3. `template_*` | `template` | plain surfaces: the starting point for a style |
 | 4. `bridge_*` | `dwarven` | a bridge deck is a styled floor surface (authored next to the base kit) |
@@ -74,13 +75,20 @@ Notes:
 - The plain wall surfaces are `template_wall_1x1..4x1`; the former `swall_*`
   duplicate export is retired (same builder, one catalogue name).
 - `base_swall_1x1..4x1` are our wall-side connectors and are **members of
-  `generic`**, not `openforge`: `generic` is the connector catalogue.
-- The `openforge` set is the **21 imported reference pieces, unmodified** — the
-  geometry this kit is gated against. They are not decorated or restyled, and
-  they mate with our `base_floor*` / `base_swall_*` connectors catalogued in
-  `generic`. Where a size exists in both sets the two are the same connector by
-  contract; the `generic` README's generated *contract-identical to* column
-  states which imported part each connector matches.
+  `generic`**: `generic` is the connector catalogue.
+- **The catalogue is deduplicated by the contract, not by a list.** Both halves
+  of rule 1 come from the same comparison (`build_openforge.reference_for`): for
+  every frame we generate, the imported part with the closest volume among those
+  that match socket-for-socket is its **twin**, and a twin is not listed beside
+  ours (ours is the one the surfaces pair with). Every other imported piece —
+  the sizes we never generate — is listed, marked *imported OpenForge base
+  (unmodified)*, and keeps its attribution in [`NOTICE.md`](../NOTICE.md). The
+  `generic` README's generated *contract-identical to* column states which
+  imported part each generated frame matches; imported rows read *imported, no
+  generated twin*.
+- Where a size exists in both, the two are the same connector by contract; the
+  gate fails if the catalogue lists a twin **or** drops an imported piece that
+  has no generated twin.
 
 ### The failure mode is the point
 

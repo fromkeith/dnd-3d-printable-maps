@@ -93,18 +93,21 @@ The two halves of a tile are named so the viewer tells you which is which:
 
 `web/generic.glb` is the connector catalogue: our floor bases (a raised dais or
 platform is a floor replacement and rides `base_floor`), the curved platform
-corner and the wall-side `base_swall_*` frames. `web/openforge.glb` is the 21
-imported reference pieces, unmodified. `web/template.glb` is the plain tops and
-wall surfaces (`template_wall_*`; the former `swall_*` duplicate is retired).
-Styled variants (brick, wood, dwarven, nature) are made by **decorating a
-template**, never by adding a connector to a top.
+corner, the wall-side `base_swall_*` frames, **and** the imported OpenForge
+reference bases for the sizes we do not generate. `web/template.glb` is the plain
+tops and wall surfaces (`template_wall_*`; the former `swall_*` duplicate is
+retired). Styled variants (brick, wood, dwarven, nature) are made by **decorating
+a template**, never by adding a connector to a top.
 
-Where a connector size exists in both `generic` and the imported OpenForge set,
-the two are geometrically the same part by contract (same socket centres/count
-and envelope, within `build_openforge.SOCKET_MATCH_MM` / `EXTENT_MATCH_MM`).
+Each connector size appears **once**. Where an imported piece is contract-identical
+to a frame we generate (same socket centres/count and envelope, within
+`build_openforge.SOCKET_MATCH_MM` / `EXTENT_MATCH_MM`), the generated frame is
+listed and the imported twin is not — the frame is what a surface pairs with.
 `sets/generic/README.md` states the match per connector in a generated
 *contract-identical to* column; `src/build.py` fails if the table and the live
-comparison disagree.
+comparison disagree, or if the catalogue lists a twin or drops an imported piece
+with no generated counterpart. The imported bases with no generated counterpart
+are listed as imported rows, unmodified (attribution in [`NOTICE.md`](../NOTICE.md)).
 
 ### How a floor top is retained (decided)
 

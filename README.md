@@ -36,11 +36,11 @@ Parts are grouped by **theme**, not by type: a dwarven door, floor and wall all
 belong to `dwarven`. One set owns one GLB (`web/<set>.glb`), one part table with
 screenshots (`sets/<set>/README.md` + `sets/<set>/img/`), and one bulk preset.
 Membership is **derived** from the part registries — there is no hand-kept member
-list (R8.1). The five sets are `generic` (connector bases), `template` (plain
-surfaces), `dwarven` (the styled vault), `nature`, and `openforge` (the imported
-reference set plus our wall bases). The authoritative list, per-member sizes and
-bulk mappings are generated into `web/sets.json`; the rules for adding a part or
-a set are in [`docs/SETS.md`](docs/SETS.md).
+list (R8.1). The four sets are `generic` (the connector catalogue: our frames
+plus the imported OpenForge bases for sizes we do not generate), `template` (plain
+surfaces), `dwarven` (the styled vault) and `nature`. The authoritative list,
+per-member sizes and bulk mappings are generated into `web/sets.json`; the rules
+for adding a part or a set are in [`docs/SETS.md`](docs/SETS.md).
 
 ## Build → render → read
 
@@ -95,8 +95,8 @@ day-to-day loop are in [`AGENTS.md`](AGENTS.md) and
 `src/bulk.py` packs the existing print STLs into 180 × 180 mm plates (one STL +
 3MF per plate, plus a manifest) under `exports/bulk/`. Presets include the
 existing `floor-set` / `wall-set` / `nature-set` / `prop-set`; the theme-set
-mappings (`generic-set`, `template-set`, `dwarven-set`, `nature-set`,
-`openforge-set`) are derived into `web/sets.json`. Stacking, supports and the
+mappings (`generic-set`, `template-set`, `dwarven-set`, `nature-set`) are derived
+into `web/sets.json`. Stacking, supports and the
 slicer recipe are in [`docs/BULK-PRINT.md`](docs/BULK-PRINT.md).
 
 ## Licence and attribution

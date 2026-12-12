@@ -1,8 +1,8 @@
-# Generic connector bases set (`generic`)
+# Connector catalogue set (`generic`)
 
-The unstyled connector frames: envelope, flex sockets and the slide-on rib, nothing else (docs/BASES.md). Every styled piece is a **surface** that glues or slides onto one of these, so this is the set you print first and reuse. A 2x2 floor base is hollow with a through-well; a wall base is solid with the dovetail rib on top. Magnets go in before the surface goes on (docs/OPENFORGE-SPEC.md). These are the connector frames we print; where a size also exists in the imported OpenForge set, the two are geometrically the same part (gated by the contract-identity column below), so either will mate; the rest are ours.
+One connector catalogue, no duplicates (docs/BASES.md). A **generated** row is a frame we build (`base_floor*`, `base_swall_*`, the curved platform corner): envelope, flex sockets and the dovetail, nothing else. An **imported** row is an OpenForge 2.0 reference base we do not generate, shipped unmodified and attributed in NOTICE.md. Every styled piece is a **surface** that glues or slides onto one of these, so this is the set you print first and reuse. A 2x2 floor base is hollow with a through-well; a wall base is solid with the dovetail rib on top. Magnets go in before the surface goes on (docs/OPENFORGE-SPEC.md). Where a size exists in both, it appears once: the two are the same connector by contract (measured, not assumed), so the imported twin is not listed beside ours - the *contract-identical to* column states the equivalence.
 
-**9 members.** One GLB: `web/generic.glb`. The screenshots below are isolated renders of that GLB. Bulk preset `generic-set` (mapping in `web/sets.json`).
+**26 members.** One GLB: `web/generic.glb`. The screenshots below are isolated renders of that GLB. Bulk preset `generic-set` (mapping in `web/sets.json`).
 
 | part | what it is | size X x Y x Z (mm) | contract-identical to | base needed | screenshot |
 |---|---|---|---|---|---|
@@ -15,6 +15,23 @@ The unstyled connector frames: envelope, flex sockets and the slide-on rib, noth
 | `base_swall_2x1` | separate-wall connector base | 50.8 x 12.7 x 7.8 | — ours, no reference part | - | ![base_swall_2x1](img/base_swall_2x1.png) |
 | `base_swall_3x1` | separate-wall connector base | 76.2 x 12.7 x 7.8 | — ours, no reference part | - | ![base_swall_3x1](img/base_swall_3x1.png) |
 | `base_swall_4x1` | separate-wall connector base | 101.6 x 12.7 x 7.8 | — ours, no reference part | - | ![base_swall_4x1](img/base_swall_4x1.png) |
+| `of_1x2` | imported OpenForge base (unmodified) | 25.4 x 50.8 x 6.0 | — imported, no generated twin | - | ![of_1x2](img/of_1x2.png) |
+| `of_1x3` | imported OpenForge base (unmodified) | 25.4 x 76.2 x 6.0 | — imported, no generated twin | - | ![of_1x3](img/of_1x3.png) |
+| `of_1x4` | imported OpenForge base (unmodified) | 25.4 x 101.6 x 6.0 | — imported, no generated twin | - | ![of_1x4](img/of_1x4.png) |
+| `of_2x3` | imported OpenForge base (unmodified) | 50.8 x 76.2 x 6.0 | — imported, no generated twin | - | ![of_2x3](img/of_2x3.png) |
+| `of_2x4` | imported OpenForge base (unmodified) | 50.8 x 101.6 x 6.0 | — imported, no generated twin | - | ![of_2x4](img/of_2x4.png) |
+| `of_3x1` | imported OpenForge base (unmodified) | 76.2 x 25.4 x 6.0 | — imported, no generated twin | - | ![of_3x1](img/of_3x1.png) |
+| `of_3x2` | imported OpenForge base (unmodified) | 76.2 x 50.8 x 6.0 | — imported, no generated twin | - | ![of_3x2](img/of_3x2.png) |
+| `of_3x3` | imported OpenForge base (unmodified) | 76.2 x 76.2 x 6.0 | — imported, no generated twin | - | ![of_3x3](img/of_3x3.png) |
+| `of_3x4` | imported OpenForge base (unmodified) | 76.2 x 101.6 x 6.0 | — imported, no generated twin | - | ![of_3x4](img/of_3x4.png) |
+| `of_4x2` | imported OpenForge base (unmodified) | 101.6 x 50.8 x 6.0 | — imported, no generated twin | - | ![of_4x2](img/of_4x2.png) |
+| `of_4x3` | imported OpenForge base (unmodified) | 101.6 x 76.2 x 6.0 | — imported, no generated twin | - | ![of_4x3](img/of_4x3.png) |
+| `of_4x4` | imported OpenForge base (unmodified) | 101.6 x 101.6 x 6.0 | — imported, no generated twin | - | ![of_4x4](img/of_4x4.png) |
+| `of_6x6` | imported OpenForge base (unmodified) | 152.4 x 152.4 x 6.0 | — imported, no generated twin | - | ![of_6x6](img/of_6x6.png) |
+| `of_6x6_grid` | imported OpenForge base (unmodified) | 152.4 x 152.4 x 6.0 | — imported, no generated twin | - | ![of_6x6_grid](img/of_6x6_grid.png) |
+| `of_electronics_2x2` | imported OpenForge base (unmodified) | 50.8 x 50.8 x 6.0 | — imported, no generated twin | - | ![of_electronics_2x2](img/of_electronics_2x2.png) |
+| `of_notch_3x3` | imported OpenForge base (unmodified) | 76.2 x 76.2 x 6.0 | — imported, no generated twin | - | ![of_notch_3x3](img/of_notch_3x3.png) |
+| `of_notch_4x4` | imported OpenForge base (unmodified) | 101.6 x 101.6 x 6.0 | — imported, no generated twin | - | ![of_notch_4x4](img/of_notch_4x4.png) |
 
 ---
 

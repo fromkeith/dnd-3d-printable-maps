@@ -83,8 +83,10 @@ Walls are **not** bases: every straight wall, doorway, window, the hearth and th
 round vault frame is a SURFACE on `base_swall_<n>x1`, and a corner is two straight
 walls meeting at 90 degrees (`geo.corner_arms`) — nothing to print for the corner.
 The plain wall surfaces are `template_wall_1x1..4x1` (the `swall_*` duplicate is
-retired); the `base_swall_*` frames live in `generic`, while `openforge` is the
-imported reference set only. The one-piece `base_wall*`, `base_corner`,
+retired); the `base_swall_*` frames are members of `generic`, the **one connector
+catalogue**, which also carries the imported OpenForge bases for sizes we do not
+generate (an imported piece is listed only when no generated frame is
+contract-identical to it). The one-piece `base_wall*`, `base_corner`,
 `base_fireplace`, `base_vault_frame`, `base_door_*` and `base_window_square`
 frames are retired (legacy horizontal Ø5 × 3 bore) and must not come back.
 

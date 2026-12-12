@@ -3,15 +3,16 @@ with it socket-for-socket.
 
     python src/build_openforge.py
 
-Writes  web/openforge.glb   the 21 imported reference pieces, unmodified
-        web/openforge_sockets.json   measured socket layout per piece
+Writes  web/openforge_sockets.json   measured socket layout per piece
 Exits nonzero if one of OUR connectors does not line up with its OpenForge
 counterpart (same footprint -> same socket centres).
 
-The set itself is written by `src/sets.py` from the same `IMPORTS` manifest; this
-script is the import + socket-compatibility gate. `contract_match()` is the one
-definition of "the same connector by contract", shared with the derived
-"contract-identical to" column in `sets/generic/README.md` (R8.1).
+The catalogue GLB is **web/generic.glb**: the imported pieces are catalogued in
+`generic` by `src/sets.py` (the ones with no generated twin), so this script is the
+import + socket-compatibility gate and writes no second catalogue.
+`contract_match()` is the one definition of "the same connector by contract",
+shared with the derived *contract-identical to* column in sets/generic/README.md
+and with the dedupe of imported twins (R8.1).
 """
 import json
 import os
@@ -112,7 +113,6 @@ def main():
     if not os.path.isdir(SRC):
         sys.exit(f"missing {SRC} - copy the reference STLs into assets/openforge/")
 
-    items = []
     meshes = {}
     report = {}
     for fn, label in IMPORTS:
@@ -124,15 +124,9 @@ def main():
         meshes[label] = m
         report[label] = {"file": fn, "size": [round(float(v), 2) for v in m.extents],
                          "sockets": socket_centres(m)}
-        items.append((label, m))
 
-    # the set GLB is written by src/sets.py (one writer per set); this script is
-    # the import + socket-compatibility gate. The openforge set is imported
-    # reference only: our wall-side connectors are catalogued in `generic`.
-    import sets
-    out = sets.export_glb(sets.catalogue(items), "openforge.glb")
-    print(f"wrote {out}  ({len(items)} pieces)")
-
+    # the catalogue is web/generic.glb (one set, one writer: src/sets.py). This
+    # script is the import + socket-compatibility gate only.
     with open(webpath("openforge_sockets.json"), "w") as fh:
         json.dump(report, fh, indent=1)
 

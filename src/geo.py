@@ -887,7 +887,7 @@ def stair():
 
 # ------------------------------------------------------------ raised floors
 def platform():
-    """Plain raised-floor SURFACE on base_platform.
+    """Plain raised-floor SURFACE on base_floor.
 
     It is a floor tile lifted one half-inch: the foot is on the base top (it
     closes the flex sockets, R1.12), the 5 mm band BASE_H..TILE_TOTAL is the
@@ -913,7 +913,7 @@ def platform_corner_round():
 
 # --------------------------------------------------------------------- dais
 def dais():
-    """Raised dais SURFACE on base_dais: 45 deg edge, rune border, recess.
+    """Raised dais SURFACE on base_floor: 45 deg edge, rune border, recess.
 
     Authored in the old one-piece frame (0..DAIS_H) and then lifted so its top
     sits TILE_TOTAL + DAIS_H; the decorated body is inset to the surface rim and
