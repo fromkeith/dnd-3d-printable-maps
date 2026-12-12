@@ -91,7 +91,6 @@ BASES = {
     "base_floor": bases.floor_base,
     "base_floor_half": bases.floor_half_base,
     "base_floor_small": bases.floor_small_base,
-    "base_fireplace": bases.fireplace_base,
     "base_dais": bases.dais_base,
     "base_stair": bases.stair_base,
     # modular raised platform: one square tile (all square positions) + one round corner

@@ -155,7 +155,6 @@ def _check_bases(bases, parts=None):
         "base_swall_2x1": (P.TILE, P.WALL_BASE_D, P.BASE_H + P.DT_DEPTH),
         "base_swall_3x1": (3 * P.GRID, P.WALL_BASE_D, P.BASE_H + P.DT_DEPTH),
         "base_swall_4x1": (4 * P.GRID, P.WALL_BASE_D, P.BASE_H + P.DT_DEPTH),
-        "base_fireplace": (P.TILE, 16.0, P.WALL_TOTAL),
         "base_dais": (P.TILE, P.TILE, P.BASE_H),
         "base_stair": (P.TILE, P.TILE, P.BASE_H + P.STAIR_H),
         "base_platform": (P.TILE, P.TILE, P.BASE_H),
@@ -293,9 +292,7 @@ def _check_bases(bases, parts=None):
     # The one-piece base_wall* frames (legacy horizontal bore) are retired:
     # every straight wall is now a surface on base_swall_<n>x1, gated above.
     # A corner is two straight walls meeting at 90 degrees, so there is no
-    # base_corner either.
-    check("base fireplace firebox is open",
-          pocket_open(bases["base_fireplace"], [0, 9, 10], [0, -1, 0], 6.0))
+    # base_corner either, and the hearth is a wall surface (no base_fireplace).
 
     # -- modular raised platform set + dais: connector bases -----------------
     # The platform and the dais are raised FLOOR replacements, so their bases
@@ -792,8 +789,27 @@ def run_checks(parts, bases=None, wall_surfaces=()):
     check("table fits inside a tile",
           max(parts["table"].extents[:2]) <= P.TILE + 0.01)
     fp = parts["fireplace"]
-    check("fireplace firebox is open",
-          pocket_open(fp, [0, 9, 10], [0, -1, 0], 6.0))
+    # The hearth is a wall SURFACE on base_swall_2x1: the firebox is authored in
+    # the historic frame and lifted SURFACE_H, so every probe is taken on the
+    # as-built mesh at the assembled height (R7.9/R7.12). The straight section
+    # runs 11..17, the gable apex is 29, the mouth is at y=+8, the back wall
+    # spans y -8..2 and the back face is -8.
+    check("fireplace firebox is open from the room face",
+          pocket_open(fp, [0.0, 9.0, 15.0], [0, -1, 0], 6.5))
+    check("fireplace firebox clear width is 24 (as built)",
+          pocket_open(fp, [-11.9, 6.0, 15.0], [1, 0, 0], 23.8)
+          and solid_at(fp, [-12.2, 6.0, 15.0]) and solid_at(fp, [12.2, 6.0, 15.0]),
+          "24 mm clear between the jambs")
+    check("fireplace firebox gable tops out at the authored apex (29)",
+          not solid_at(fp, [0.0, 5.0, 28.5])
+          and solid_at(fp, [0.0, 5.0, 29.4]),
+          "opening is a gable, not a rectangle")
+    check("fireplace keeps its 10 mm back wall and a solid back face",
+          pocket_open(fp, [0.0, 6.0, 20.0], [0, -1, 0], 3.8)
+          and solid_at(fp, [0.0, 1.5, 20.0])
+          and solid_at(fp, [0.0, -5.0, 20.0])
+          and fp.bounds[0][1] <= -7.9,
+          "opening backs at y=2, back face at y=-8")
     check("fireplace has a projecting mantel", fp.extents[1] >= 18, f"{fp.extents[1]:.1f}")
 
     # -- catacomb walls -----------------------------------------------------
@@ -927,7 +943,6 @@ def run_checks(parts, bases=None, wall_surfaces=()):
         "door_jamb": (P.TILE, P.WALL_T),
         "door_single_jamb": (P.TILE, P.WALL_T),
         "vault_frame": (P.TILE, P.WALL_T),
-        "fireplace": (P.TILE, 16.0),
     }
     for name, (ex, ey) in WALL_SPEC.items():
         if name in wall_surfaces:       # converted: gated as a SURFACE above

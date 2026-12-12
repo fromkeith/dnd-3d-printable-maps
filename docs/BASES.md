@@ -28,7 +28,6 @@ Source of truth:
 | `base_bridge_end_5` | 12.7 × 33.4 | 12.0 | 2.5 ft abutment end: span magnet, two shore piers, splayed wings; two ends = 5 ft |
 | `base_bridge_mid_10` | 25.4 × 54.0 | 8.6 | 10 ft wide × 5 ft span, 3 span magnets (0, ±12.7); 50.8 clear deck |
 | `base_bridge_end_10` | 12.7 × 58.8 | 12.0 | 2.5 ft abutment end: 3 span magnets, two piers, splayed wings |
-| `base_fireplace` | 50.8 × 16.0 | 31.4 | gabled firebox + mantel; end magnets only |
 | `base_dais` | 50.8 × 50.8 | 6.0 | raised-floor connector: 8 flex sockets at z=3, 13.7 hollow band |
 | `base_stair` | 50.8 × 50.8 | 31.4 | no magnets (rests on a floor tile) |
 | `base_platform` | 50.8 × 50.8 | 6.0 | raised-floor connector: 8 flex sockets at z=3, 13.7 hollow band |
@@ -38,19 +37,22 @@ The **one-piece `base_wall` / `base_wall_long` / `base_wall_half` /
 `base_wall_end` frames are retired** (R8.1): a straight wall is a *surface* on
 `base_swall_<n>x1`, so the old full-height wall bodies with the legacy
 horizontal Ø5 × 3 mm bore have no consumer and were removed with their builders,
-gates and STLs.
+gates and STLs. `base_corner` went with the corner piece (a corner is two
+straight walls), and `base_fireplace` with the hearth conversion (a hearth is a
+wall surface on `base_swall_2x1`).
 
 The **10 × 5 ft** and **5 × 5 ft** entries are plain base floors. The styled floor
 catalog (`floor_plain`, `floor_cracked`, `floor_mosaic`, ...) still ships at the
 2 × 2 size; the new sizes are the printable plain pieces and the start point for
 sized styled variants.
 
-**Doors and windows have no base of their own.** A doorway or window is a
-full-height wall, and a base is a 6 mm connector frame, so both are wall
-**surfaces** on `base_swall_2x1` (`door_jamb`, `door_single_jamb`,
-`window_square`); the door leaf is the separate moving part. The old
-`base_door_double` / `base_door_single` / `base_window_square` were one-piece
-walls with the legacy horizontal bore and are gone.
+**Doors, windows and the hearth have no base of their own.** A doorway, window
+or hearth is a full-height wall, and a base is a 6 mm connector frame, so all
+are wall **surfaces** on `base_swall_2x1` (`door_jamb`, `door_single_jamb`,
+`window_square`, `fireplace`); the door leaf is the separate moving part. The
+old `base_door_double` / `base_door_single` / `base_window_square` /
+`base_fireplace` were one-piece walls with the legacy horizontal bore and are
+gone.
 
 ### Bridge kit (2.5 ft ends, 5 ft middles)
 
@@ -181,7 +183,7 @@ def wall_arrow_slit():
 | `door_jamb` / `door_leaf` | `base_swall_2x1` + leaf (the leaf is a separate moving part) |
 | `door_single_jamb` / `door_single_leaf` | `base_swall_2x1` + leaf |
 | `window_square` | `base_swall_2x1` (16 × 16 clear opening, sill 5 above the floor) |
-| `fireplace` | `base_fireplace` |
+| `fireplace` | `base_swall_2x1` (hearth = a wall surface, 16 mm body over the 12.7 mm base) |
 | `dais` | `base_dais` (raised floor: top 23.7) |
 | `platform` / `platform_corner_round` | `base_platform` / `base_platform_corner_round` (top 23.7) |
 | `stair` | `base_stair` |

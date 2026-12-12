@@ -101,18 +101,8 @@ def wall_base_name(length):
 # base_swall_2x1, so there is no base_window_square either.
 
 
-def fireplace_base():
-    """2in hearth: gabled firebox + mantel (no ashlar/logs)."""
-    base = geo.box(-25.4, 25.4, -8, 8, 0, 6)
-    upright = geo.box(-25.4, 25.4, -8, 8, 6, 30.4)
-    cap = geo.frustum(50.8, 16, 30.4, 49.8, 15, 31.4)
-    body = union([base, upright, cap], engine="manifold")
-    cuts = geo.magnet_cutters(P.TILE, 16, edges=("+x", "-x"))
-    poly = [(-12, 6), (12, 6), (12, 12), (0, 24), (-12, 12)]
-    cuts.append(geo.prism_xz(poly, 2, 9))
-    body = _clean(body, cuts)
-    mantel = geo.box(-23, 23, 8, 12, 24.5, 26.5)
-    return union([body, mantel], engine="manifold")
+# The hearth is a WALL: `geo.fireplace` is a wall surface on base_swall_2x1, so
+# there is no base_fireplace (a base is a 6 mm connector frame, docs/BASES.md).
 
 
 # --------------------------------------------------------------- raised set

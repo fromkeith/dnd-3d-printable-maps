@@ -1371,12 +1371,21 @@ def table():
 
 
 def fireplace():
-    """2in hearth wall: gabled firebox, mantel shelf, logs and coals."""
-    base = box(-25.4, 25.4, -8, 8, 0, 6)
+    """2in hearth wall SURFACE: gabled firebox, mantel shelf, logs and coals.
+
+    Rides `base_swall_2x1` like every straight wall. The firebox, fire and
+    mantel are authored in the historic one-piece frame and lifted by
+    `as_wall_surface`, so nothing is retyped: the firebox floor lands on the
+    finished-floor plane and the decor field starts there. The 5 mm foot band
+    is narrowed to the 12.7 mm wall base (the 16 mm body overhangs it above the
+    floor plane), so the hearth sits on its base instead of digging into the
+    neighbouring floor tile.
+    """
+    base = box(-25.4, 25.4, -P.WALL_T / 2, P.WALL_T / 2, 0, 6)
     upright = box(-25.4, 25.4, -8, 8, 6, 30.4)
     cap = frustum(50.8, 16, 30.4, 49.8, 15, 31.4)
     body = union([base, upright, cap], engine="manifold")
-    cuts = magnet_cutters(P.TILE, 16, edges=("+x", "-x"))
+    cuts = []
     for sign in (1, -1):
         _face_cuts(cuts, "y", sign * 8, sign, -25.4, 25.4, 7, 29)
     poly = [(-12, 6), (12, 6), (12, 12), (0, 24), (-12, 12)]
@@ -1395,7 +1404,8 @@ def fireplace():
         s = trimesh.creation.icosphere(subdivisions=1, radius=0.9)
         s.apply_translation([7.0 * np.cos(a), 4.5 + 1.5 * np.sin(a), 6.6])
         fire.append(s)
-    return union([body] + fire, engine="manifold")
+    body = union([body] + fire, engine="manifold")
+    return as_wall_surface(body, P.TILE)
 
 
 def frieze():
