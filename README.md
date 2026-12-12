@@ -99,6 +99,13 @@ mappings (`generic-set`, `template-set`, `dwarven-set`, `nature-set`,
 `openforge-set`) are derived into `web/sets.json`. Stacking, supports and the
 slicer recipe are in [`docs/BULK-PRINT.md`](docs/BULK-PRINT.md).
 
+## Licence and attribution
+
+Our content is **CC BY-NC-SA 4.0**, © 2026 Fromkeith; the imported OpenForge
+reference files are by Devon Jones / Masterwork Tools under the same licence.
+See [`NOTICE.md`](NOTICE.md) for the attribution, evidence and what is imported,
+and [`LICENSE`](LICENSE) for the full legal code.
+
 ## Layout at a glance
 
 ```
