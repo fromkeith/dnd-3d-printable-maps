@@ -905,7 +905,7 @@
     {
      "name": "floor_maple",
      "kind": "nature floor surface",
-     "size": "50.8 x 50.8 x 7.9",
+     "size": "50.5 x 50.5 x 4.7",
      "needs": "base_floor",
      "imported": false,
      "reference": null,

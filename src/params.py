@@ -305,6 +305,7 @@ NATURE_GRID_SINK = 0.65   # ground-cover channel: deeper than the gate (R7.15) s
                           # the soil's own grain cannot swamp the division
 NATURE_DIRT_H = 2.8       # loose soil: clods/crumbs/stones on a solid plate
 NATURE_MOSS_H = 4.9       # flagstone plate + the fused moss carpet mounding over it
+NATURE_MAPLE_H = 2.7      # leaf mat + the overlapping leaves/veins on a solid plate
 
 # ---- periodic floor-tile patterns (all repeat on the 50.8 mm tile) ------
 DIRT_GRID = 96            # heightfield samples per tile edge

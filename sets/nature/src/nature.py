@@ -910,17 +910,18 @@ def _maple_veins(cx, cy, r, ang, ztop):
 
 
 def floor_maple(seed: int = 1) -> trimesh.Trimesh:
-    """Standard 2x2 tile covered entirely by overlapping maple leaves.
+    """2x2 maple-litter floor SURFACE on `base_floor`: a full carpet of leaves.
 
-    A leaf-coloured mat fills the tile; a large underlayer, a top layer and a
-    small fill layer cover every part of it, so no stone or soil shows through.
-    Leaf veins are raised 0.6 mm geometry; the material only tints the relief.
+    The connector is in the base (docs/OPENFORGE-SPEC.md). A leaf-coloured mat
+    covers the plate and overlapping leaves cover every part of it, so no stone
+    or soil shows through. Leaf veins are raised 0.6 mm geometry; the material
+    only tints the relief. Authored in the surface frame (z = 0 = plate top).
     """
     T = P.TILE
-    body = union([bases.floor_base(),
-                  geo.box(-T / 2, T / 2, -T / 2, T / 2,
-                          P.BASE_H, P.BASE_H + P.MAPLE_MAT_H)],
-                 engine="manifold")
+    rim = T - 2 * P.LOCATE_CLEAR
+    # the mat is the carpet's floor: embedded 0.5 into the plate (R7.13)
+    body = geo.box(-rim / 2, rim / 2, -rim / 2, rim / 2,
+                   -0.5, P.MAPLE_MAT_H)
 
     rng = np.random.default_rng(seed)
     parts = [body]
@@ -940,9 +941,9 @@ def floor_maple(seed: int = 1) -> trimesh.Trimesh:
             leaf = union([leaf, veins], engine="manifold")
         parts.append(leaf)
 
-    layers = ((P.MAPLE_UNDER, P.MAPLE_UNDER_R, P.BASE_H),
-              (P.MAPLE_TOP, P.MAPLE_TOP_R, P.BASE_H + P.MAPLE_T),
-              (P.MAPLE_SMALL, P.MAPLE_SMALL_R, P.BASE_H + P.MAPLE_T))
+    layers = ((P.MAPLE_UNDER, P.MAPLE_UNDER_R, 0.0),
+              (P.MAPLE_TOP, P.MAPLE_TOP_R, P.MAPLE_T),
+              (P.MAPLE_SMALL, P.MAPLE_SMALL_R, P.MAPLE_T))
     for count, rrange, z0 in layers:
         if count <= 1:
             continue
@@ -962,19 +963,20 @@ def floor_maple(seed: int = 1) -> trimesh.Trimesh:
         variant = rng.uniform(0, 2 * np.pi)
         for wx, wy in _wrap_copies(cx, cy, r, T):
             _leafed(_maple_poly(wx, wy, r, ang, variant),
-                    wx, wy, r, ang, P.BASE_H + P.MAPLE_T)
+                    wx, wy, r, ang, P.MAPLE_T)
 
     body = union(parts, engine="manifold")
     # R7.15: the 5-ft division is a parting in the litter - the leaf pile is cut
     # back to just above the mat along each interior line, so the cell edge reads
     # without planing the leaves flat or losing the carpet.
-    joint = geo.grid_channel_cuts(T, T, P.BASE_H + 4.0,
-                                  floor=P.BASE_H + P.MAPLE_MAT_H - 0.1, w=2.0)
+    joint = geo.grid_channel_cuts(T, T, 4.0,
+                                  floor=P.MAPLE_MAT_H - 0.1, w=2.0)
     body = difference([body, union(joint, engine="manifold")], engine="manifold")
-    body = intersection([body, geo.box(-T / 2, T / 2, -T / 2, T / 2, 0, 20)],
-                        engine="manifold")
+    body = intersection([body, geo.box(-rim / 2, rim / 2, -rim / 2, rim / 2,
+                                       -20, 20)], engine="manifold")
     body = _largest_body(body)
-    return _tile_border(body, P.BASE_H + P.MAPLE_MAT_H, 2.0)
+    body = _tile_border(body, P.MAPLE_MAT_H, 2.0, size=rim)
+    return _mount_surface(body, P.NATURE_MAPLE_H)
 
 
 # ---------------------------------------------------------------- gravel tile

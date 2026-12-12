@@ -135,6 +135,7 @@ STYLED_FLOORS = (
     # in sets/nature/src/nature.py (docs/NATURE-KIT.md)
     "floor_dirt",
     "floor_moss",
+    "floor_maple",
 )
 assert all(n in PARTS for n in STYLED_FLOORS)
 
