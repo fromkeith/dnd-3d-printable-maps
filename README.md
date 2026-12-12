@@ -8,8 +8,10 @@ same 25.4 mm grid, same flex-socket connector, same wall/door join conventions.
 The **first map** built with the system is the **Dwarven Vault** — the `dwarven`
 theme set below. The system is designed to carry further maps as new theme sets.
 
-Open the generated landing page (`web/index.html`) or run the viewer to walk
-around a set:
+**Browse everything:** open the generated landing page,
+[`web/index.html`](web/index.html) — one card per set, with thumbnail, member
+count and a direct viewer link. The viewer fetches each set GLB over HTTP, so
+serve the folder first; `file://` will not load the models:
 
 ```powershell
 .venv\Scripts\python.exe src\serve.py
@@ -33,17 +35,25 @@ depth, pitch, flex wall and push-out window are recorded in
 of truth and the numbers are deliberately not repeated here. If a number in
 `src/params.py` disagrees with it, the spec wins.
 
-## Theme sets
+## The sets
 
 Parts are grouped by **theme**, not by type: a dwarven door, floor and wall all
 belong to `dwarven`. One set owns one GLB (`web/<set>.glb`), one part table with
 screenshots (`sets/<set>/README.md` + `sets/<set>/img/`), and one bulk preset.
 Membership is **derived** from the part registries — there is no hand-kept member
-list (R8.1). The four sets are `generic` (the connector catalogue: our frames
-plus the imported OpenForge bases for sizes we do not generate), `template` (plain
-surfaces), `dwarven` (the first map: the Dwarven Vault) and `nature`. The
-authoritative list, per-member sizes and bulk mappings are generated into
-`web/sets.json`; the rules for adding a part or a set are in
+list (R8.1), so the table below is a guide, not the register.
+
+| set | what it is | members | catalogue | view |
+|---|---|---|---|---|
+| `generic` | the connector catalogue: our generated frames plus the imported OpenForge bases for sizes we do not generate | 26 | [catalogue](sets/generic/README.md) | [view](web/viewer_glb.html?m=generic.glb) |
+| `template` | plain surfaces: the starting point for a new styled part | 7 | [catalogue](sets/template/README.md) | [view](web/viewer_glb.html?m=template.glb) |
+| `dwarven` | the first map, the **Dwarven Vault**: floors, walls, doors, window, hearth, vault door, dais, platforms, stairs, bridges, props | 49 | [catalogue](sets/dwarven/README.md) | [view](web/viewer_glb.html?m=dwarven.glb) |
+| `nature` | the nature kit: outdoor one-piece floor tiles and scatter | 9 | [catalogue](sets/nature/README.md) | [view](web/viewer_glb.html?m=nature.glb) |
+
+**`web/index.html` is generated at build time and is the authoritative list of
+sets** (the build fails if a set GLB is missing from it); `web/sets.json` carries
+the same data plus per-member sizes and the bulk mappings. If a set is added or
+removed, update this table too. The rules for adding a part or a set are in
 [`docs/SETS.md`](docs/SETS.md).
 
 ## Build → render → read
