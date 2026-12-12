@@ -574,6 +574,7 @@ def run_checks(parts, bases=None, wall_surfaces=()):
         "floor_dirt": P.NATURE_DIRT_H,
         "floor_moss": P.NATURE_MOSS_H,
         "floor_maple": P.NATURE_MAPLE_H,
+        "floor_gravel": P.NATURE_GRAVEL_H,
     }
     well = P.TILE - 2 * P.BASE_BAND
     band_probes = ((20.0, 0.0), (-20.0, 0.0), (0.0, 20.0), (0.0, -20.0))
@@ -1077,7 +1078,7 @@ def run_checks(parts, bases=None, wall_surfaces=()):
     # and a plate so thin the slicer eats it. Both are probed on the as-built
     # mesh (R7.9): the deepest hollow must leave NATURE_PLATE_MIN of material
     # above the surface underside.
-    for name in ("floor_dirt", "floor_moss", "floor_maple"):
+    for name in ("floor_dirt", "floor_moss", "floor_maple", "floor_gravel"):
         m = parts[name]
         half = (P.TILE - 2 * P.LOCATE_CLEAR) / 2 - 0.2
         tops = [top_z(m, x, y) for x in np.linspace(-half, half, 9)
@@ -1093,20 +1094,9 @@ def run_checks(parts, bases=None, wall_surfaces=()):
               f"relief (R1.1)", lo - P.BASE_H >= P.NATURE_PLATE_MIN - 1e-6,
               f"{lo - P.BASE_H:.2f} mm under the deepest hollow")
 
-    # -- nature floor tiles (standard 2x2, periodic patterns) --------------
-    for name, min_top in (("floor_gravel", P.BASE_H + 0.5),):
-        m = parts[name]
-        check(f"{name} keeps the 2x2 footprint",
-              np.allclose(m.extents[:2], [P.TILE, P.TILE], atol=0.02),
-              f"{m.extents[:2]}")
-        check(f"{name} has raised pattern relief", m.bounds[1][2] >= min_top,
-              f"top {m.bounds[1][2]:.2f}")
-        check(f"{name} carries the floor base's flex sockets (+X edge)",
-              _socket_stats(m)[0] >= int(round(P.TILE / P.SOCKET_PITCH)),
-              f"{_socket_stats(m)[0]} sockets")
-        check(f"{name} keeps the socket band clear of the texture",
-              not solid_at(m, [-P.TILE / 2 + P.SOCKET_PITCH / 2,
-                               P.TILE / 2 - P.SOCKET_WALL - 1.5, P.BASE_H - 0.15]))
+    # -- nature floor tiles: the SURFACE gates above cover every one of them ---
+    # (footprint, pattern relief, socket band and the connector live in the
+    # floor-surface block; the tiles themselves carry no socket any more)
 
     gt = parts["grass_tuft"]
     check("grass tuft is 6-10 mm tall", 6.0 <= gt.extents[2] <= 10.0,
@@ -1148,13 +1138,8 @@ def run_checks(parts, bases=None, wall_surfaces=()):
     check("spec constants: 25.4 grid / 50.8 tile / 6 base / 12.7 wall",
           abs(P.GRID - 25.4) < 1e-6 and abs(P.TILE - 50.8) < 1e-6
           and abs(P.BASE_H - 6.0) < 1e-6 and abs(P.WALL_T - 12.7) < 1e-6)
-    FLOOR_NAMES = ("floor_gravel",)
-    for name in FLOOR_NAMES:
-        lo, hi = bed_box(parts[name])
-        check(f"{name} bed footprint is 50.8 x 50.8",
-              abs((hi[0] - lo[0]) - P.TILE) <= 0.1
-              and abs((hi[1] - lo[1]) - P.TILE) <= 0.1
-              and abs(lo[2]) < 1e-3, f"{hi[0]-lo[0]:.1f}x{hi[1]-lo[1]:.1f}")
+    # (the nature floors are surfaces now: their 50.5 rim, skirt and declared
+    # height are gated in the floor-surface block; nothing of theirs beds at z=0)
     WALL_SPEC = {
         "wall_straight": (P.TILE, P.WALL_T),
         "wall_long": (3 * P.GRID, P.WALL_T),

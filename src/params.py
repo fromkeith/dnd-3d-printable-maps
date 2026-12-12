@@ -122,9 +122,12 @@ GRID_CHANNEL_D = 1.6      # major joint depth below the walkable plane
 GRID_BORDER_INSET = 1.6   # template floors: flat lip at the rim, then the border joint
 FLOOR_CRACK_SLAB_D = 0.75  # sunken broken slab: under GRID_CHANNEL_D - GRID_RELIEF_MIN
                            # so the grid joint still reads over the broken pane
-FLOOR_ROCK_JOINT_W = 2.4  # rock: the grid joint is cut through the plates at a common
-FLOOR_ROCK_JOINT_BEVEL_W = 3.0  # floor, wider than the Voronoi gaps so the grid
-                                # outranks them
+FLOOR_ROCK_JOINT_W = 2.4  # rock: the grid joint is cut straight through the plates at a
+                          # common floor, wider than the Voronoi gaps so the grid outranks
+                          # them; straight walls (no shoulder) so crossing joints cannot
+                          # leave thin spikes between their chamfers (R1.1)
+FLOOR_ROCK_JOINT_BEVEL_W = 2.4
+FLOOR_ROCK_JOINT_BEVEL_D = 0.0
 FLOOR_ROCK_JOINT_DROP = 0.35  # joint floor sits this far under the LOWEST rock plate
 FLOOR_MOSAIC_MED_R = 15.0  # medallion recess radius (named: the checks probe it)
 FLOOR_MOSAIC_MED_D = 0.8   # medallion recess depth below the walkable plane
@@ -306,6 +309,7 @@ NATURE_GRID_SINK = 0.65   # ground-cover channel: deeper than the gate (R7.15) s
 NATURE_DIRT_H = 2.8       # loose soil: clods/crumbs/stones on a solid plate
 NATURE_MOSS_H = 4.9       # flagstone plate + the fused moss carpet mounding over it
 NATURE_MAPLE_H = 2.7      # leaf mat + the overlapping leaves/veins on a solid plate
+NATURE_GRAVEL_H = 3.1     # shallow soil bed + faceted pebbles on a solid plate
 
 # ---- periodic floor-tile patterns (all repeat on the 50.8 mm tile) ------
 DIRT_GRID = 96            # heightfield samples per tile edge

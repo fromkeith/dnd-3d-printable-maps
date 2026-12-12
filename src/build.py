@@ -136,6 +136,7 @@ STYLED_FLOORS = (
     "floor_dirt",
     "floor_moss",
     "floor_maple",
+    "floor_gravel",
 )
 assert all(n in PARTS for n in STYLED_FLOORS)
 

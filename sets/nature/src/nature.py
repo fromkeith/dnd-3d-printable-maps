@@ -20,7 +20,6 @@ from shapely.geometry import Point, Polygon
 from shapely.ops import unary_union
 from trimesh.boolean import difference, intersection, union
 
-import bases
 import geo
 import params as P
 
@@ -669,21 +668,6 @@ def _dirt_relief(seed, relief_scale=1.0):
 
 
 # ------------------------------------------------------------------ dirt tile
-def _clear_sockets(body, size=(P.TILE, P.TILE)):
-    """Re-open the flex sockets after a texture pass.
-
-    Retired with the one-piece nature tiles: the connector lives in
-    `base_floor` now and a floor SURFACE has no socket to flood
-    (docs/OPENFORGE-SPEC.md). Kept only while a part still unions its own bed;
-    delete when the last floor is converted.
-    """
-    cuts = geo.flex_sockets(size, height=40.0)
-    body = trimesh.boolean.difference(
-        [body, trimesh.boolean.union(cuts, engine="manifold")], engine="manifold")
-    # the texture that bridged the pocket becomes a floating lid: drop it
-    return _largest_body(body)
-
-
 def floor_dirt(seed: int = 1) -> trimesh.Trimesh:
     """2x2 loose-soil floor SURFACE on `base_floor`: heightfield, clods, crumbs.
 
@@ -981,14 +965,18 @@ def floor_maple(seed: int = 1) -> trimesh.Trimesh:
 
 # ---------------------------------------------------------------- gravel tile
 def floor_gravel(seed: int = 1) -> trimesh.Trimesh:
-    """Standard soil tile with a periodic dirt surface and embedded pebbles."""
-    T = P.TILE
-    body = bases.floor_base()
+    """2x2 gravel-bed floor SURFACE on `base_floor`: soil packed with pebbles.
 
-    xs, ys, rel = _dirt_relief(seed + 5, relief_scale=0.30)
-    top = P.BASE_H + rel                         # shallow soil between the stones
-    body = union([body, _heightfield_solid(xs, ys, top, P.BASE_H - 0.6)],
-                 engine="manifold")
+    The connector is in the base (docs/OPENFORGE-SPEC.md). A shallow soil
+    heightfield (30% of the dirt relief) carries dense, faceted, randomly turned
+    pebbles, on a solid plate with a flat margin. Authored in the surface frame
+    (z = 0 = plate top).
+    """
+    T = P.TILE
+    rim = T - 2 * P.LOCATE_CLEAR
+
+    xs, ys, relief = _dirt_relief(seed + 5, relief_scale=0.30)
+    body = _heightfield_solid(xs, ys, relief, -0.5)
 
     rng = np.random.default_rng(seed + 17)
     parts = [body]
@@ -1006,10 +994,11 @@ def floor_gravel(seed: int = 1) -> trimesh.Trimesh:
             s.apply_scale([1.0, sy, 0.55])
             s.apply_transform(trimesh.transformations.rotation_matrix(
                 rng.uniform(0, 2 * np.pi), rng.normal(size=3)))
-            s.apply_translation([wx, wy, P.BASE_H + 0.10])
+            s.apply_translation([wx, wy, P.NATURE_GRID_SINK + 0.10])
             parts.append(s)
 
     body = union(parts, engine="manifold")
-    body = intersection([body, geo.box(-T / 2, T / 2, -T / 2, T / 2, 0, 20)],
-                        engine="manifold")
-    return _clear_sockets(_tile_border(body, P.BASE_H + 0.06, 1.5))
+    body = intersection([body, geo.box(-rim / 2, rim / 2, -rim / 2, rim / 2,
+                                       -20, 20)], engine="manifold")
+    return _mount_surface(_tile_border(body, 0.06, 1.5, size=rim),
+                          P.NATURE_GRAVEL_H)

@@ -896,7 +896,7 @@
     {
      "name": "floor_gravel",
      "kind": "nature floor surface",
-     "size": "50.8 x 50.8 x 7.8",
+     "size": "50.5 x 50.5 x 5.1",
      "needs": "base_floor",
      "imported": false,
      "reference": null,
