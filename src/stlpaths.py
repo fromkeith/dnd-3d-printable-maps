@@ -26,6 +26,7 @@ SUBSYSTEMS = [
     ("log", "nature"),
     ("tree", "nature"),
     ("floor", "floor"),
+    ("bridge", "floor"),          # a bridge deck is a floor tile with kerbs
     ("platform", "floor"),        # raised-floor surfaces live with the floors
     ("wall", "wall"),
     ("door", "door"),

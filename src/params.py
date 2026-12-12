@@ -213,17 +213,18 @@ DAIS_RECESS_D = 0.8
 PLATFORM_H = 12.7         # rise above the finished floor (top at TILE_TOTAL + 12.7)
 PLATFORM_ROUND_R = GRID   # outer-corner fillet; keeps four straight magnet edges
 
-# ---- bridge kit (base set) ----------------------------------------------
-# 5 ft per piece; mix one end + N middles + one end for any span. "5 ft" and
-# "10 ft" are the CLEAR DECK widths; the curbs sit outside that so a 25 mm mini
-# base still stands on the deck. Deck top = 6 mm, flush with a floor tile.
-BRIDGE_LEN = GRID         # 5 ft middle span (25.4 mm)
-BRIDGE_END_LEN = GRID / 2  # 2.5 ft abutment end; two ends = a 5 ft bridge
-BRIDGE_W5 = GRID          # 5 ft clear deck (25.4 mm)
-BRIDGE_W10 = TILE         # 10 ft clear deck (50.8 mm)
-BRIDGE_CURB_W = 1.6       # side-wall thickness, outside the clear deck
-BRIDGE_CURB_H = 2.6       # side-wall height above the deck
-BRIDGE_CHAMFER = 0.4      # 45 deg wall/pier top chamfer
+# ---- bridge kit (surfaces on standard floor bases) -----------------------
+# A bridge deck is a FLOOR TILE with kerbs: the span joins are the standard
+# floor base's own flex sockets, so no connector is modelled here. "5 ft" and
+# "10 ft" are the CLEAR DECK widths; the kerbs sit outside that so a 25 mm mini
+# base still stands on the deck. Deck top = TILE_TOTAL (11.0), flush with a
+# floor tile; a piece is one 5 ft grid cell, so two ends alone = 10 ft.
+BRIDGE_LEN = GRID         # one 5 ft grid cell (25.4 mm) per piece
+BRIDGE_W5 = GRID          # 5 ft clear deck (25.4 mm) -> base_floor_small
+BRIDGE_W10 = TILE         # 10 ft clear deck (50.8 mm) -> base_floor_half
+BRIDGE_CURB_W = 1.6       # kerb thickness outside the clear deck (overhangs base)
+BRIDGE_CURB_H = 2.6       # kerb height above the deck
+BRIDGE_CHAMFER = 0.4      # 45 deg kerb/pier top chamfer
 BRIDGE_PIER_LEN = 3.0     # raised end pier length along the span
 BRIDGE_PIER_H = 6.0       # end pier height above the deck
 BRIDGE_WING = 4.0         # splayed abutment wing, outward at the shore

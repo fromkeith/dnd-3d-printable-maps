@@ -24,10 +24,7 @@ Source of truth:
 | `base_floor` | 50.8 × 50.8 | 6.0 | 4 edge magnets (one per edge, z=3) |
 | `base_floor_half` | 50.8 × 25.4 | 6.0 | 10 × 5 ft floor: 4 edges; long edges also get ±12.7 pockets to mate with two 5 × 5 ft tiles |
 | `base_floor_small` | 25.4 × 25.4 | 6.0 | 5 × 5 ft floor: one magnet per edge |
-| `base_bridge_mid_5` | 25.4 × 28.6 | 8.6 | 5 ft wide × 5 ft span, one centre magnet per span end; 25.4 clear deck, 1.6 walls outside |
-| `base_bridge_end_5` | 12.7 × 33.4 | 12.0 | 2.5 ft abutment end: span magnet, two shore piers, splayed wings; two ends = 5 ft |
-| `base_bridge_mid_10` | 25.4 × 54.0 | 8.6 | 10 ft wide × 5 ft span, 3 span magnets (0, ±12.7); 50.8 clear deck |
-| `base_bridge_end_10` | 12.7 × 58.8 | 12.0 | 2.5 ft abutment end: 3 span magnets, two piers, splayed wings |
+| `base_floor_4x1` | 101.6 × 25.4 | 6.0 | 20 × 5 ft floor: 10 flex sockets at the inch pitch (catalog size, not the bridge's base) |
 | `base_dais` | 50.8 × 50.8 | 6.0 | raised-floor connector: 8 flex sockets at z=3, 13.7 hollow band |
 | `base_stair` | 50.8 × 50.8 | 31.4 | no magnets (rests on a floor tile) |
 | `base_platform` | 50.8 × 50.8 | 6.0 | raised-floor connector: 8 flex sockets at z=3, 13.7 hollow band |
@@ -54,28 +51,44 @@ old `base_door_double` / `base_door_single` / `base_window_square` /
 `base_fireplace` were one-piece walls with the legacy horizontal bore and are
 gone.
 
-### Bridge kit (2.5 ft ends, 5 ft middles)
+### Bridge kit (decks on standard floor bases)
 
-Any span is **one end + N middles + one end**: **two ends alone = 5 ft**, and each
-middle adds 5 ft (end + middle + end = 10 ft, and so on). Widths are the **clear
-deck**: `_5` = 5 ft (25.4 mm), `_10` = 10 ft (50.8 mm). A 1.6 mm side wall sits
-*outside* the clear deck, so a 25 mm mini base still stands on the deck; the
-overall bed is 28.6 / 54.0 mm wide and the curb lip rises 2.6 mm above the deck.
+**A bridge deck is a floor tile with kerbs.** It carries no connector of its own:
+the deck is a **SURFACE** glued to a standard floor base, so the span joins are
+that base's own flex sockets (one per inch of edge) and the old hand-rolled rows
+of Ø5 × 3 bores at 0 / ±12.7 are gone with `bases._bridge`.
 
-- **Deck top = 6 mm**, the same plane as `base_floor`, so a bridge butt-joins a
-  floor tile at either shore with no step.
-- **Span magnets:** one centre pocket per 25.4 mm span end. The 10 ft pieces get a
-  row of **three** pockets (0, ±12.7 mm), and `base_floor_half` gets the same row
-  on its long edges, so a 10 ft bridge mates with one 10 × 5 tile, one 2 × 2 tile,
-  or an adjacent pair of 5 × 5 tiles.
-- **End pieces** add a raised pier and a splayed abutment wing on each side at the
-  shore; middles are plain repeatable spans.
-- **Side walls run full height (z=0)**, so the deck and walls are one solid with
-  no overhang. The end wings are vertical plan triangles on the bed, also no
-  overhang.
+- **One 5 ft grid cell per piece** (`BRIDGE_LEN`), width the **clear deck**:
+  `_5` = 5 ft (25.4 mm) on `base_floor_small` (25.4 × 25.4); `_10` = 10 ft
+  (50.8 mm) on `base_floor_half` (50.8 × 25.4, turned so the long side runs
+  across the deck). The base is derived from the as-built clear width
+  (`bases.bridge_base_name`, R8.1) — 1 inch of deck = 1 inch of base, never a
+  hand-kept table. The next base size up would leave a bare connector-frame
+  apron outside the kerbs, so the deck's width is the base's width.
+- **Deck top = `TILE_TOTAL` (11.0)**, the finished floor plane, so a bridge
+  butt-joins a floor tile at either shore with no step. The kerbs rise
+  `BRIDGE_CURB_H` (2.6 mm) above the deck; the end piers rise 6 mm.
+- **Kerbs sit 1.6 mm outside the clear deck**, exactly as authored, so a 25 mm
+  mini base still stands on the walkway. The deck plate itself is exactly the
+  base's width (the sockets stay trapped under it) and the **kerbs overhang the
+  base edge by 1.6 mm** on each long side — the one place a deck surface is
+  wider than its base.
+- **Ends** add a raised pier and a splayed abutment wing on each side at the
+  shore; middles are plain repeatable cells. The wings reach `BRIDGE_WING`
+  (4.0 mm) outside the clear deck, i.e. **4 mm past the base edge**: the wing
+  overhang is the widest part of the piece (bed footprint 33.4 / 58.8 mm, versus
+  28.6 / 54.0 for a middle).
+- **Span arithmetic is the floor grid:** two ends alone = 2 cells (10 ft), each
+  middle adds one cell (5 ft). 25 ft × 5 ft = 2 ends + 3 middles;
+  15 ft × 10 ft = 2 ends + 1 middle.
+- **Print:** the deck surface prints flat on its walkway face (foot at
+  `BASE_H`; the slicer drops it), with the kerbs/pier/wings standing beside it
+  on the plate — vertical walls, no overhang (R1.2). The base prints as any
+  floor base. Magnets go in before the deck is glued on.
 
-`web/bridge.glb` shows a 25 ft × 5 ft bridge and a 15 ft × 10 ft bridge, each with
-the matching shore floor tiles.
+`web/bridge.glb` shows the 25 ft × 5 ft and the 15 ft × 10 ft bridge, each
+landing on a 2 × 2 plain floor tile (base + surface) at both shores, so the deck
+can be read flush with the finished floor plane.
 
 ### Raised platform + dais set
 
@@ -187,6 +200,8 @@ def wall_arrow_slit():
 | `dais` | `base_dais` (raised floor: top 23.7) |
 | `platform` / `platform_corner_round` | `base_platform` / `base_platform_corner_round` (top 23.7) |
 | `stair` | `base_stair` |
+| `bridge_mid_5` / `bridge_end_5` | `base_floor_small` (5 ft clear deck, kerbs outside it) |
+| `bridge_mid_10` / `bridge_end_10` | `base_floor_half` (10 ft clear deck, kerbs outside it) |
 
 ### Two-part styled walls (migrated)
 

@@ -171,54 +171,94 @@ def stair_base():
 
 
 # -------------------------------------------------------------------- bridge
-def _bridge_curb(length, cy):
-    """A full-height 1.6 mm side wall with a raised lip, running along X.
+# A bridge deck is a FLOOR TILE with kerbs, not a connector piece: it is glued
+# to a standard floor base, so the span joins are that base's own flex sockets
+# (one per inch of edge, docs/OPENFORGE-SPEC.md) and nothing below the deck
+# needs a bore of its own (docs/BASES.md).
+def bridge_base_name(width):
+    """The standard floor base under a bridge deck of `width` clear walkway.
 
-    It runs from the bed (z=0) so it unions solidly with the deck; its top sits
-    2.6 mm above the 6 mm deck. `cy` is the wall centreline.
+    One inch of clear deck is one inch of floor base, derived from the as-built
+    width (R8.1), never a hand-kept table. The kerbs sit outside the clear deck
+    and overhang the base edge by BRIDGE_CURB_W; the next base size up would
+    leave a bare connector-frame apron outside the kerbs instead.
+    """
+    n = int(round(width / P.GRID))
+    base = {1: "base_floor_small", 2: "base_floor_half"}.get(n)
+    if base is None or abs(width - n * P.GRID) > 0.2:
+        raise ValueError(f"no standard floor base for a {width:.2f} mm deck")
+    return base
+
+
+def bridge_deck_width(surface):
+    """The clear deck width of a built bridge surface (measured, R8.1/R7.9).
+
+    A section just above the deck holds only the kerbs, piers and wings, so the
+    nearest inner face IS the walkway edge: no caller re-types 25.4 or 50.8.
+    """
+    sec = surface.section(plane_origin=[0.0, 0.0, P.TILE_TOTAL + 0.6],
+                          plane_normal=[0.0, 0.0, 1.0])
+    return 2 * min(abs(p[1]) for path in sec.discrete for p in path)
+
+
+def _bridge_curb(length, cy):
+    """A 1.6 mm kerb on the deck edge, rising BRIDGE_CURB_H above the deck.
+
+    It stands on the base top (z=BASE_H) so it unions solidly with the deck
+    plate; its top sits 2.6 mm above the finished floor plane. `cy` is the
+    kerb centreline, outside the clear deck.
     """
     z0 = P.BASE_H
-    zc = z0 + P.BRIDGE_CURB_H - P.BRIDGE_CHAMFER
+    top = P.TILE_TOTAL + P.BRIDGE_CURB_H
+    zc = top - P.BRIDGE_CHAMFER
     cw, ch = P.BRIDGE_CURB_W, P.BRIDGE_CHAMFER
-    lower = geo.box(-length / 2, length / 2, cy - cw / 2, cy + cw / 2, 0, zc)
-    upper = geo.frustum(length, cw, zc, length, cw - 2 * ch,
-                        z0 + P.BRIDGE_CURB_H, cy=cy)
+    lower = geo.box(-length / 2, length / 2, cy - cw / 2, cy + cw / 2, z0, zc)
+    upper = geo.frustum(length, cw, zc, length, cw - 2 * ch, top, cy=cy)
     return union([lower, upper], engine="manifold")
 
 
 def _bridge_pier(px, cy):
-    """Raised shore pier: a 3 mm-long, full-height block on the side wall."""
+    """Raised shore pier: a 3 mm-long block on the kerb, 6 mm above the deck."""
     s, h, ch = P.BRIDGE_PIER_LEN, P.BRIDGE_PIER_H, P.BRIDGE_CHAMFER
     cw = P.BRIDGE_CURB_W
-    z0 = P.BASE_H
+    top = P.TILE_TOTAL + h
     lower = geo.box(px - s / 2, px + s / 2, cy - cw / 2, cy + cw / 2,
-                    0, z0 + h - ch)
-    cap = geo.frustum(s, cw, z0 + h - ch, s - 2 * ch, cw - 2 * ch, z0 + h,
+                    P.BASE_H, top - ch)
+    cap = geo.frustum(s, cw, top - ch, s - 2 * ch, cw - 2 * ch, top,
                       cx=px, cy=cy)
     return union([lower, cap], engine="manifold")
 
 
 def _bridge_wing(length, width, side):
-    """Splayed abutment wing at the shore end: a full-height plan triangle."""
+    """Splayed abutment wing at the shore end: a plan triangle off the deck.
+
+    It reaches BRIDGE_WING outside the clear deck, i.e. past the base edge too:
+    a bridge deck has nothing below it but the chasm, so the wing is the one
+    feature that prints (and hangs) outside the base footprint.
+    """
     w, wl = P.BRIDGE_WING, P.BRIDGE_WING_LEN
     y0 = side * width / 2
     poly = Polygon([(-length / 2, y0), (-length / 2, y0 + side * w),
                     (-length / 2 + wl, y0)])
-    return trimesh.creation.extrude_polygon(
-        poly, height=P.BASE_H + P.BRIDGE_CURB_H)
+    m = trimesh.creation.extrude_polygon(
+        poly, height=P.TILE_TOTAL + P.BRIDGE_CURB_H - P.BASE_H)
+    m.apply_translation([0, 0, P.BASE_H])
+    return m
 
 
 def _bridge(width, end=False):
-    """One bridge piece: flat 6 mm deck between full-height side walls.
+    """One bridge deck SURFACE: a floor plate with kerbs, on a floor base.
 
-    A **middle** is a 5 ft span; an **end** is a 2.5 ft abutment (two ends make a
-    5 ft bridge, and each middle adds 5 ft). The deck is the CLEAR width (25.4 or
-    50.8 mm); the walls sit outside it, so the footprint is wider than the
-    nominal width. Deck top is 6 mm, flush with a floor tile.
+    A **middle** is one 5 ft grid cell; an **end** is the same cell with a
+    raised pier and a splayed abutment wing at the shore, so two ends alone
+    span 2 cells and each middle adds 5 ft. The deck is the CLEAR width (25.4
+    or 50.8 mm) and its top is the finished floor plane (TILE_TOTAL), so it is
+    flush with a neighbouring floor tile; the kerbs sit outside the clear deck
+    and rise BRIDGE_CURB_H above it.
     """
-    L = P.BRIDGE_END_LEN if end else P.BRIDGE_LEN
+    L = P.BRIDGE_LEN
     cw = P.BRIDGE_CURB_W
-    body = geo.box(-L / 2, L / 2, -width / 2, width / 2, 0, P.BASE_H)
+    body = geo.box(-L / 2, L / 2, -width / 2, width / 2, P.BASE_H, P.TILE_TOTAL)
     parts = [body]
     cy = width / 2 + cw / 2
     for s in (1, -1):
@@ -228,30 +268,24 @@ def _bridge(width, end=False):
         for s in (1, -1):
             parts.append(_bridge_pier(px, s * cy))
             parts.append(_bridge_wing(L, width, s))
-    body = union(parts, engine="manifold")
-
-    # 50.8 mm span ends get a row of three pockets, so they mate with a 10 ft
-    # tile, a 2x1 tile, or two 5 ft tiles. 25.4 mm ends keep one centre pocket.
-    spacing = P.GRID / 2 if width > P.GRID + 1e-9 else None
-    return _clean(body, geo.magnet_cutters(
-        L, width, edges=("+x", "-x"), spacing=spacing))
+    return union(parts, engine="manifold")
 
 
-def bridge_mid_5_base():
-    """5 ft wide x 5 ft long bridge middle (one magnet per span end)."""
+def bridge_mid_5():
+    """5 ft wide x 5 ft long bridge deck (one grid span, plain repeat)."""
     return _bridge(P.BRIDGE_W5, end=False)
 
 
-def bridge_mid_10_base():
-    """10 ft wide x 5 ft long bridge middle (three magnets per span end)."""
+def bridge_mid_10():
+    """10 ft wide x 5 ft long bridge deck (one grid span, plain repeat)."""
     return _bridge(P.BRIDGE_W10, end=False)
 
 
-def bridge_end_5_base():
-    """5 ft wide bridge end: one span magnet join + two shore posts."""
+def bridge_end_5():
+    """5 ft wide bridge end: one grid cell with the shore pier + wings."""
     return _bridge(P.BRIDGE_W5, end=True)
 
 
-def bridge_end_10_base():
-    """10 ft wide bridge end: three span magnets + two shore posts."""
+def bridge_end_10():
+    """10 ft wide bridge end: one grid cell with the shore pier + wings."""
     return _bridge(P.BRIDGE_W10, end=True)

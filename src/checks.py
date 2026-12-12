@@ -149,6 +149,7 @@ def _check_bases(bases, parts=None):
         "base_floor": (P.TILE, P.TILE, P.BASE_H),
         "base_floor_half": (P.TILE, P.GRID, P.BASE_H),
         "base_floor_small": (P.GRID, P.GRID, P.BASE_H),
+        "base_floor_4x1": (4 * P.GRID, P.GRID, P.BASE_H),
         # the straight wall base is now the separate frame (the retired
         # one-piece base_wall* envelope moved here): bed + height, as built
         "base_swall_1x1": (P.GRID, P.WALL_BASE_D, P.BASE_H + P.DT_DEPTH),
@@ -159,18 +160,6 @@ def _check_bases(bases, parts=None):
         "base_stair": (P.TILE, P.TILE, P.BASE_H + P.STAIR_H),
         "base_platform": (P.TILE, P.TILE, P.BASE_H),
         "base_platform_corner_round": (P.TILE, P.TILE, P.BASE_H),
-        "base_bridge_mid_5": (P.BRIDGE_LEN,
-                              P.BRIDGE_W5 + 2 * P.BRIDGE_CURB_W,
-                              P.BASE_H + P.BRIDGE_CURB_H),
-        "base_bridge_mid_10": (P.BRIDGE_LEN,
-                               P.BRIDGE_W10 + 2 * P.BRIDGE_CURB_W,
-                               P.BASE_H + P.BRIDGE_CURB_H),
-        "base_bridge_end_5": (P.BRIDGE_END_LEN,
-                              P.BRIDGE_W5 + 2 * P.BRIDGE_WING,
-                              P.BASE_H + P.BRIDGE_PIER_H),
-        "base_bridge_end_10": (P.BRIDGE_END_LEN,
-                               P.BRIDGE_W10 + 2 * P.BRIDGE_WING,
-                               P.BASE_H + P.BRIDGE_PIER_H),
     }
     for name, (ex, ey, ez) in spec.items():
         m = bases[name]
@@ -188,7 +177,8 @@ def _check_bases(bases, parts=None):
     # tile will not attract.
     for name, sx, sy in (("base_floor", P.TILE, P.TILE),
                          ("base_floor_half", P.TILE, P.GRID),
-                         ("base_floor_small", P.GRID, P.GRID)):
+                         ("base_floor_small", P.GRID, P.GRID),
+                         ("base_floor_4x1", 4 * P.GRID, P.GRID)):
         m = bases[name]
         want = int(round(2 * (sx + sy) / P.SOCKET_PITCH))
         got, area = _socket_stats(m)
@@ -254,39 +244,85 @@ def _check_bases(bases, parts=None):
           P.DT_CLEAR >= P.CLEAR_MIN and P.DT_MOUTH - P.DT_BOTTOM < 0,
           f"clear {P.DT_CLEAR} mm/side, undercut {P.DT_BOTTOM - P.DT_MOUTH:.1f} mm")
 
-    # -- bridge kit: deck flush, clear width, span magnets, shore posts ------
-    bridges = (("base_bridge_mid_5", P.BRIDGE_W5, P.BRIDGE_LEN),
-               ("base_bridge_mid_10", P.BRIDGE_W10, P.BRIDGE_LEN),
-               ("base_bridge_end_5", P.BRIDGE_W5, P.BRIDGE_END_LEN),
-               ("base_bridge_end_10", P.BRIDGE_W10, P.BRIDGE_END_LEN))
-    for name, width, length in bridges:
-        m = bases[name]
-        us = (0.0,) if width <= P.GRID + 1e-9 else (0.0, P.GRID / 2,
-                                                     -P.GRID / 2)
-        for u in us:
-            for s, d in ((1, [-1, 0, 0]), (-1, [1, 0, 0])):
-                check(f"{name} {s:+d}X span magnet at y={u:+.1f} is open",
-                      pocket_open(m, [s * (length / 2 - 0.05), u,
-                                      P.MAG_Z], d, P.MAG_DEPTH - 0.4))
-        check(f"{name} deck top is flush with the floor at 6 mm",
-              solid_at(m, [0, 0, P.BASE_H - 0.2])
-              and not solid_at(m, [0, 0, P.BASE_H + 0.2]))
-        check(f"{name} clear walkway is {width:.1f} mm",
-              not solid_at(m, [0, width / 2 - 0.15, P.BASE_H + 0.6])
-              and solid_at(m, [0, width / 2 + 0.15, P.BASE_H + 0.6]))
-    for name, width in (("base_bridge_end_5", P.BRIDGE_W5),
-                        ("base_bridge_end_10", P.BRIDGE_W10)):
-        m = bases[name]
-        px = -P.BRIDGE_END_LEN / 2 + P.BRIDGE_PIER_LEN / 2
+    # -- bridge kit: deck at the floor plane, kerbs, sockets, shore posts ----
+    # A deck is a floor tile with kerbs (docs/BASES.md), so the span joins are
+    # the standard floor base's flex sockets (one per inch of edge) and the
+    # gates read the SURFACE + the derived base, not a retired bridge base.
+    bridges = (("bridge_mid_5", P.BRIDGE_W5), ("bridge_mid_10", P.BRIDGE_W10),
+               ("bridge_end_5", P.BRIDGE_W5), ("bridge_end_10", P.BRIDGE_W10))
+    for name, width in bridges:
+        m = parts[name]
+        top = top_z(m, 0.0, 0.0)
+        check(f"{name} deck surface tops at the finished floor plane "
+              f"({P.TILE_TOTAL:.1f})", abs(top - P.TILE_TOTAL) <= 0.05,
+              f"top {top:.2f}")
+        # the walkway is measured off the as-built kerbs (R7.9): a section just
+        # above the deck holds only the kerbs (and the end piers/wings), so the
+        # nearest inner face IS the clear width.
+        walk = baselib.bridge_deck_width(m)
+        check(f"{name} clear walkway is {width:.1f} mm between the kerbs",
+              abs(walk - width) <= 0.02
+              and not solid_at(m, [0.0, width / 2 - 0.15,
+                                   P.TILE_TOTAL + 0.6]),
+              f"{walk:.2f} mm, walkway void")
+        check(f"{name} kerb rises {P.BRIDGE_CURB_H:.1f} mm above the deck",
+              solid_at(m, [0.0, width / 2 + P.BRIDGE_CURB_W / 2,
+                           P.TILE_TOTAL + P.BRIDGE_CURB_H - 0.15])
+              and not solid_at(m, [0.0, width / 2 - 0.15,
+                                  P.TILE_TOTAL + P.BRIDGE_CURB_H - 0.15]),
+              "kerb top is solid over the deck edge, not over the walkway")
+        if bases is None:
+            continue
+        b = bases[baselib.bridge_base_name(width)].copy()
+        if b.extents[0] > b.extents[1] + 0.01:   # turn 50.8 across the deck
+            b.apply_transform(np.array([[0, -1, 0, 0], [1, 0, 0, 0],
+                                        [0, 0, 1, 0], [0, 0, 0, 1]], float))
+        # R2.2: the deck sits ON its base (coplanar seat adds no volume) and the
+        # kerbs are outside the base outline; any dig is a real regression.
+        clash = geo.intersection([b, m], engine="manifold")
+        vol = 0.0 if clash is None else float(clash.volume)
+        check(f"{name} surface and base do not interpenetrate (R2.2)",
+              vol <= 1e-6, f"{vol:.3f} mm3")
+        check(f"{name} deck is exactly its base's width (sockets stay trapped)",
+              abs(m.extents[0] - b.extents[0]) <= 0.02
+              and abs(walk - b.extents[1]) <= 0.02,
+              f"deck {m.extents[0]:.1f} x {walk:.1f}, base "
+              f"{b.extents[0]:.1f} x {b.extents[1]:.1f}")
+        # span ends carry the flex sockets at the inch pitch: 1 on a 5 ft deck,
+        # 2 at +/-12.7 on a 10 ft deck -- the retired hand-rolled rows.
+        us = (0.0,) if width <= P.GRID + 1e-9 else (P.GRID / 2, -P.GRID / 2)
+        hx = b.extents[0] / 2 - P.SOCKET_WALL - P.SOCKET_DEPTH / 2
+        hx_floor = b.extents[0] / 2 - P.SOCKET_WALL - (P.SOCKET_DEPTH - 1.0)
+        for s in (1, -1):
+            got = [u for u in us if not solid_at(
+                b, [s * hx, u, P.BASE_H - 0.15])]
+            check(f"{name} {'+' if s > 0 else '-'}X span end carries "
+                  f"{len(us)} socket(s) at the inch pitch",
+                  len(got) == len(us)
+                  and all(solid_at(b, [s * hx_floor, u, P.SOCKET_FLOOR / 2])
+                          for u in us),
+                  f"{len(got)} open pocket(s), {P.SOCKET_FLOOR:.1f} mm floor")
+    for name, width in (("bridge_end_5", P.BRIDGE_W5),
+                        ("bridge_end_10", P.BRIDGE_W10)):
+        m = parts[name]
+        px = -P.BRIDGE_LEN / 2 + P.BRIDGE_PIER_LEN / 2
         py = width / 2 + P.BRIDGE_CURB_W / 2
         check(f"{name} has two shore piers",
-              solid_at(m, [px, py, P.BASE_H + 2.0])
-              and solid_at(m, [px, -py, P.BASE_H + 2.0]))
+              solid_at(m, [px, py, P.TILE_TOTAL + P.BRIDGE_CURB_H + 0.5])
+              and solid_at(m, [px, -py, P.TILE_TOTAL + P.BRIDGE_CURB_H + 0.5])
+              and not solid_at(m, [0.0, py, P.TILE_TOTAL + P.BRIDGE_CURB_H + 0.5]),
+              "piers rise above the kerb at the shore, not mid-span")
         check(f"{name} has splayed abutment wings",
-              solid_at(m, [-P.BRIDGE_END_LEN / 2 + 1.0,
-                           width / 2 + P.BRIDGE_WING * 0.6, 2.0])
-              and solid_at(m, [-P.BRIDGE_END_LEN / 2 + 1.0,
-                               -width / 2 - P.BRIDGE_WING * 0.6, 2.0]))
+              solid_at(m, [-P.BRIDGE_LEN / 2 + 1.0,
+                           width / 2 + P.BRIDGE_WING * 0.5,
+                           P.TILE_TOTAL + 0.6])
+              and solid_at(m, [-P.BRIDGE_LEN / 2 + 1.0,
+                               -width / 2 - P.BRIDGE_WING * 0.5,
+                               P.TILE_TOTAL + 0.6])
+              and not solid_at(m, [P.BRIDGE_LEN / 2 - 1.0,
+                                   width / 2 + P.BRIDGE_WING * 0.5,
+                                   P.TILE_TOTAL + 0.6]),
+              "wings at the shore end only, overhanging the base (R1.2)")
     # a doorway/window is a wall surface on base_swall_2x1 (no full-height
     # door or window base); their opening/slot gates live in run_checks().
     # The one-piece base_wall* frames (legacy horizontal bore) are retired:

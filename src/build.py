@@ -84,6 +84,11 @@ PARTS = {
     "swall_2x1": lambda: bases.separate_wall(P.TILE),
     "swall_3x1": lambda: bases.separate_wall(3 * P.GRID),
     "swall_4x1": lambda: bases.separate_wall(4 * P.GRID),
+    # bridge decks: FLOOR TILE + kerbs, glued to a standard floor base
+    "bridge_mid_5": bases.bridge_mid_5,
+    "bridge_mid_10": bases.bridge_mid_10,
+    "bridge_end_5": bases.bridge_end_5,
+    "bridge_end_10": bases.bridge_end_10,
 }
 
 # unstyled functional primitives (envelope + connectors + openings only)
@@ -91,16 +96,14 @@ BASES = {
     "base_floor": bases.floor_base,
     "base_floor_half": bases.floor_half_base,
     "base_floor_small": bases.floor_small_base,
+    "base_floor_4x1": lambda: geo.base_frame((4 * P.GRID, P.GRID)),
     "base_dais": bases.dais_base,
     "base_stair": bases.stair_base,
     # modular raised platform: one square tile (all square positions) + one round corner
     "base_platform": bases.platform_base,
     "base_platform_corner_round": bases.platform_corner_round_base,
-    # bridge kit: 5 ft per piece; ends + middles = any span, 5 or 10 ft wide
-    "base_bridge_mid_5": bases.bridge_mid_5_base,
-    "base_bridge_mid_10": bases.bridge_mid_10_base,
-    "base_bridge_end_5": bases.bridge_end_5_base,
-    "base_bridge_end_10": bases.bridge_end_10_base,
+    # bridge decks are surfaces on base_floor_small / base_floor_half (a deck is
+    # a floor tile with kerbs), so there is no bridge base any more.
     # separate walls: half-inch base + slide-on wall (two parts, dovetail)
     "base_swall_1x1": lambda: bases.separate_wall_base(P.GRID),
     "base_swall_2x1": lambda: bases.separate_wall_base(P.TILE),
@@ -479,40 +482,57 @@ def tree_demo(parts):
     return scene
 
 
-def bridge_demo(base_parts):
-    """Two assembled bridges with 5x5 / 10x5 floor tiles at both shores.
+def place_bridge(scene, key, parts, base_parts, name, x, y, flip=False):
+    """Stamp a bridge deck SURFACE on the standard floor base it rides.
 
-    5 ft wide: 2 ends + 4 middles = 25 ft. 10 ft wide: 2 ends + 1 middle = 10 ft.
-    Two ends alone make a 5 ft bridge; each middle adds 5 ft.
+    `x, y` is the deck's footprint MIN CORNER and the span runs along X. The
+    base is derived from the as-built clear deck and turned so its long side
+    runs across the deck: that puts the flex sockets at the inch pitch on the
+    span ends (R7.12) instead of the old hand-rolled bore rows. The kerbs and
+    the abutment wings hang outside the base footprint, so the pair is placed
+    by the deck centre, never by a union bbox.
+    """
+    s = parts[name].copy()
+    width = bases.bridge_deck_width(s)
+    if flip:                       # far shore: the abutment faces the other way
+        s.apply_transform(trimesh.transformations.rotation_matrix(np.pi,
+                                                                 [0, 0, 1]))
+    b = base_parts[bases.bridge_base_name(width)].copy()
+    if b.extents[0] > b.extents[1] + 0.01:      # 50.8 across, 25.4 along the span
+        b.apply_transform(trimesh.transformations.rotation_matrix(np.pi / 2,
+                                                                 [0, 0, 1]))
+    cx, cy = x + s.extents[0] / 2, y + s.extents[1] / 2
+    scene[key] = geo.stamp_pose_center(s, cx, cy, 0.0)
+    scene[f"base_{key}"] = geo.stamp_center(b, cx, cy, 0.0)
+
+
+def bridge_demo(parts, base_parts):
+    """Two assembled bridges landing on plain floor tiles at both shores.
+
+    A deck is a floor tile with kerbs, so a piece is one 5 ft grid cell: two
+    ends alone = 2 cells (10 ft) and each middle adds 5 ft. 5 ft wide:
+    2 ends + 3 middles = 25 ft. 10 ft wide: 2 ends + 1 middle = 15 ft. The
+    shores are 2x2 floor tiles (base_floor + floor_plain), so the deck can be
+    seen landing flush on the finished floor plane (TILE_TOTAL).
     """
     gap = P.TILE_GAP
     scene = {}
-    rows = [
-        ("base_bridge_end_5", "base_bridge_mid_5", "base_floor_small", 0.0, 4),
-        ("base_bridge_end_10", "base_bridge_mid_10", "base_floor_half",
-         -(P.BRIDGE_W10 + 2 * P.BRIDGE_CURB_W + 26.0), 1),
-    ]
-    for end, mid, shore, y, nmid in rows:
+    runs = (
+        ("bridge_end_5", "bridge_mid_5", 3, 0.0),
+        ("bridge_end_10", "bridge_mid_10", 1,
+         -(P.BRIDGE_W10 + 2 * P.BRIDGE_CURB_W + 18.0)),
+    )
+    for row, (end, mid, nmid, y) in enumerate(runs):
         seq = [end] + [mid] * nmid + [end]
-        x = 0.0
-        centers = []
-        for name in seq:
-            length = P.BRIDGE_END_LEN if "_end_" in name else P.BRIDGE_LEN
-            centers.append(x + length / 2)
-            x += length + gap
-        for i, (name, cx) in enumerate(zip(seq, centers)):
-            m = base_parts[name].copy()
-            if i == len(seq) - 1:
-                m.apply_transform(trimesh.transformations.rotation_matrix(
-                    np.pi, [0, 0, 1]))
-            scene[f"{name}_{i}_{y:.0f}"] = geo.stamp_center(m, cx, y)
-        shore_len = P.TILE if shore == "base_floor_half" else P.GRID
-        scene[f"shore_l_{y:.0f}"] = geo.stamp_center(
-            base_parts[shore],
-            centers[0] - P.BRIDGE_END_LEN / 2 - gap - shore_len / 2, y)
-        scene[f"shore_r_{y:.0f}"] = geo.stamp_center(
-            base_parts[shore],
-            centers[-1] + P.BRIDGE_END_LEN / 2 + gap + shore_len / 2, y)
+        for i, name in enumerate(seq):
+            place_bridge(scene, f"bridge_{row}_{i}", parts, base_parts, name,
+                         i * (P.BRIDGE_LEN + gap), y, flip=(i == len(seq) - 1))
+        span = len(seq) * P.BRIDGE_LEN + (len(seq) - 1) * gap
+        yc = y + parts[end].extents[1] / 2
+        place_floor(scene, f"shore_l_{row}", parts, base_parts, "floor_plain",
+                    -gap - P.TILE, yc - P.TILE / 2)
+        place_floor(scene, f"shore_r_{row}", parts, base_parts, "floor_plain",
+                    span + gap, yc - P.TILE / 2)
     return scene
 
 
@@ -553,13 +573,15 @@ def vault_bay(parts, base_parts):
         place_corner(scene, f"corner_{k}", parts, base_parts, "wall_straight",
                      x, y, ang)
 
-    # front middle: centred round vault door
+    # front middle: centred round vault door (a wall surface + its base)
     vbx = step
-    scene["vault_frame"] = geo.stamp(parts["vault_frame"], vbx, -P.WALL_T)
-    scene["vault_wheel"] = _place_wheel(parts["vault_wheel"], vbx, -P.WALL_T)
+    place_wall(scene, "vault_frame", parts, base_parts, "vault_frame",
+               vbx, -P.WALL_T)
+    scene["vault_wheel"] = geo.place_wheel_in_bore(parts["vault_wheel"],
+                                                   vbx, -P.WALL_T)
     pivot = [vbx + T / 2, -P.WALL_T + P.WALL_T / 2, 0]
     flip = trimesh.transformations.rotation_matrix(np.pi, [0, 0, 1], pivot)
-    for key in ("vault_frame", "vault_wheel"):
+    for key in ("vault_frame", "vault_wheel", "base_vault_frame"):
         scene[key].apply_transform(flip)
 
     # back middle: centred drop-in door (doorway is a wall surface + its base)
@@ -593,13 +615,9 @@ def vault_bay(parts, base_parts):
 
 
 def _place_wheel(wheel, frame_x, frame_y):
-    """Rotate the flat-printed wheel to face +Y and seat it against the back lip."""
-    m = wheel.copy()
-    m.apply_transform(trimesh.transformations.rotation_matrix(-np.pi / 2, [1, 0, 0]))
-    fx = frame_x + P.TILE / 2
-    fy = frame_y + P.WALL_T / 2
-    m.apply_translation([fx, fy - P.WALL_T / 2 + P.VAULT_LIP_D, P.VAULT_Z])
-    return m
+    """Removed: the wheel seat now lives in `geo.place_wheel_in_bore`."""
+    raise NotImplementedError
+
 
 
 def export_stls(parts):
@@ -651,7 +669,7 @@ def main():
     export_glb(floors_demo(parts, base_parts), "floors.glb")
     export_glb(walls_demo(parts, base_parts), "walls.glb")
     export_glb(platform_demo(parts, base_parts), "platform.glb")
-    export_glb(bridge_demo(base_parts), "bridge.glb")
+    export_glb(bridge_demo(parts, base_parts), "bridge.glb")
     export_glb(vault_bay(parts, base_parts), "assembly.glb")
     export_glb(crypt(parts, base_parts), "crypt.glb")
     export_glb(wrap_demo(parts, base_parts), "wrap.glb")
