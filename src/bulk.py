@@ -100,18 +100,6 @@ PRESETS = {
     "wall-plain-set": {
         "base_swall_2x1": 18,
     },
-    # one-piece nature floors (base is built in) + scatter
-    "nature-set": {
-        "floor_dirt": 2,
-        "floor_moss": 2,
-        "floor_maple": 2,
-        "floor_gravel": 2,
-        "grass_tuft": 8,
-        "bush": 1,
-        "log": 1,
-        "tree_trunk": 1,
-        "tree_canopy": 1,
-    },
     # room dressing
     "prop-set": {
         "column": 2,

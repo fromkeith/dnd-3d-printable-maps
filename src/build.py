@@ -22,7 +22,6 @@ import bases                # noqa: E402
 import build_templates      # noqa: E402
 import checks               # noqa: E402
 import materials            # noqa: E402
-import nature               # noqa: E402
 import nature2              # noqa: E402
 import sets                 # noqa: E402
 from stlpaths import ROOT, stlp, webpath  # noqa: E402
@@ -73,22 +72,15 @@ PARTS = {
     "statue": geo.statue,
     "gold_pile": geo.gold_pile,
     "frieze": geo.frieze,
-    # ---- nature floor tiles + props (Phase 2/3/6) ----
-    "floor_dirt": nature.floor_dirt,
-    "floor_moss": nature.floor_moss,
-    "floor_maple": nature.floor_maple,
-    "floor_gravel": nature.floor_gravel,
-    "grass_tuft": nature.grass_tuft,
-    "bush": nature.bush,
-    "log": nature.log,
-    "tree_trunk": nature.tree_trunk,
-    "tree_canopy": nature.tree_canopy,
     # ---- nature2 floors (art-first woodland set) ----
     "floor_litter": nature2.floor_litter,
     "floor_bedrock": nature2.floor_bedrock,
     "floor_grass": nature2.floor_grass,
     "floor_earth": nature2.floor_earth,
     "floor_meadow": nature2.floor_meadow,
+    "floor_water": nature2.floor_water,
+    "floor_pond": nature2.floor_pond,
+    "floor_riverbank": nature2.floor_riverbank,
     # ---- nature2 walls (natural barrier SURFACES on base_swall_2x1) ----
     "wall_boulder": nature2.wall_boulder,
     "wall_log": nature2.wall_log,
@@ -143,18 +135,15 @@ STYLED_FLOORS = (
     "floor_grate",
     "floor_rock",
     "floor_carpet",
-    # nature ground cover: the same pairing (a surface on base_floor), authored
-    # in sets/nature/src/nature.py (docs/NATURE-KIT.md)
-    "floor_dirt",
-    "floor_moss",
-    "floor_maple",
-    "floor_gravel",
     # nature2 ground cover: the same pairing, authored in sets/nature2/src/nature2.py
     "floor_litter",
     "floor_bedrock",
     "floor_grass",
     "floor_earth",
     "floor_meadow",
+    "floor_water",
+    "floor_pond",
+    "floor_riverbank",
 )
 assert all(n in PARTS for n in STYLED_FLOORS)
 
@@ -270,8 +259,7 @@ def diorama(parts):
     COLS = 7
     order = [
         "floor_plain", "floor_cracked", "floor_large", "floor_rock", "floor_carpet",
-        "floor_mosaic", "floor_grate", "floor_dirt", "floor_moss", "floor_maple",
-        "floor_gravel",
+        "floor_mosaic", "floor_grate",
         "wall_straight", "wall_long", "wall_tiny", "wall_arch",
         "wall_niche", "wall_crypt", "wall_pilaster", "wall_art", "wall_window",
         "wall_rubble", "wall_wood", "wall_steel", "wall_mossy", "window_square",
@@ -475,53 +463,6 @@ def crypt(parts, base_parts):
     return scene
 
 
-def nature_demo(parts, base_parts):
-    """3x3 repeat field: the nature floor SURFACES on their base_floor, rotated.
-
-    The pattern test is the repeated field, not a prop vignette. Every floor is
-    the two-part pairing (`place_floor`), so the field shows the assembled
-    tile: surface rim on the base, skirt in the well. The 3D tufts, bush, log
-    and tree stay in `parts.glb`; this scene is the floor kit.
-    """
-    g = P.TILE_GAP
-    step = P.TILE + g
-    layout = [
-        ("floor_dirt", 0), ("floor_moss", 90), ("floor_maple", 180),
-        ("floor_gravel", 270), ("floor_dirt", 90), ("floor_moss", 180),
-        ("floor_maple", 270), ("floor_gravel", 0), ("floor_dirt", 180),
-    ]
-    scene = {}
-    for k, (name, deg) in enumerate(layout):
-        r, c = divmod(k, 3)
-        place_floor(scene, f"{name}_{r}{c}", parts, base_parts, name,
-                    c * step, r * step, deg=deg)
-    return scene
-
-
-def nature_repeat(parts, base_parts):
-    """Same-tile 2x2 blocks: the definitive seam/repeat test for each pattern."""
-    step = P.TILE + P.TILE_GAP
-    blocks = [("floor_dirt", 0.0, 0.0), ("floor_moss", 2 * step, 0.0),
-              ("floor_maple", 0.0, 2 * step), ("floor_gravel", 2 * step, 2 * step)]
-    scene = {}
-    for name, ox, oy in blocks:
-        for r in range(2):
-            for c in range(2):
-                place_floor(scene, f"{name}_{r}{c}", parts, base_parts, name,
-                            ox + c * step, oy + r * step)
-    return scene
-
-
-def tree_demo(parts):
-    """Assembled two-piece tree: the canopy seats on the trunk peg."""
-    scene = {}
-    scene["tree_trunk"] = parts["tree_trunk"].copy()
-    canopy = parts["tree_canopy"].copy()
-    canopy.apply_translation([0.0, 0.0, P.TREE_TRUNK_H])
-    scene["tree_canopy"] = canopy
-    return scene
-
-
 def place_bridge(scene, key, parts, base_parts, name, x, y, flip=False):
     """Stamp a bridge deck SURFACE on the standard floor base it rides.
 
@@ -715,9 +656,6 @@ def main():
     export_glb(vault_bay(parts, base_parts), "assembly.glb")
     export_glb(crypt(parts, base_parts), "crypt.glb")
     export_glb(wrap_demo(parts, base_parts), "wrap.glb")
-    export_glb(nature_demo(parts, base_parts), "nature_field.glb")
-    export_glb(nature_repeat(parts, base_parts), "nature_repeat.glb")
-    export_glb(tree_demo(parts), "tree.glb")
     export_glb(single_door_demo(parts, base_parts), "single_door.glb")
     export_glb(tiny_demo(parts, base_parts), "tiny_wall.glb")
     print("done.")

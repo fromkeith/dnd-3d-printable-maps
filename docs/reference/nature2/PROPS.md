@@ -22,12 +22,15 @@ No part is registered until it exists in `sets/nature2/src/nature2.py` and passe
 |---|---|---|---|---|---|---|
 | `floor_litter` (= concept `floor_litter` v1) | walkable forest floor under deciduous trees | brown and green pointed leaf blades with a raised midrib, crisp faceted tan/green ground patches, twigs, small filler leaves | 50.5², 2.4 above base | `base_floor` | face up | "seeds" if leaves lose their pointed blade + midrib and become blobs |
 | `floor_bedrock` (= concept `floor_moss` v2) | damp grey bedrock slab in deep shade | flat light-grey slab, dotted dark pebble-chip arcs along lump outlines, bright moss cushions — **no hummocks, no straight joints** | 50.5², 2.4 above base | `base_floor` | face up | reads as flagstones/bricks if straight joints appear or the moss spread turns into a green wash |
+| `floor_water` (round-4 water family) | open water / lake cell | tileable sculpted rolling 3D waves (3 warped wave trains 6.7–8.4 mm wavelength, ~1.1–1.4 mm crest-to-trough) + smooth concentric ripple wavelets around a half-sunk pebble; **no lily pads** | 50.5², water plane 2.3 above base (3.11 declared) | `base_floor` | face up | reads as ripples/dunes if the wave crests are too soft or pale |
+| `floor_pond` (round-4 water family) | **corner pond** tile (water in one corner; rotate 2–4 tiles to build dynamic ponds) | water fills the −X/−Y corner (shore arc R 29 mm ≈ 57% of two edges) with sculpted waves, 2 flat lily pads + blossom; land wraps the other 3 quadrants; crisp 0.86 mm bank step, mud shore arc, 5 stones + chips, 3 flat reed fans, 8 sprigs, 20 moss mounds | 50.5², water plane 2.3 above base (3.89 declared) | `base_floor` | face up | bank reads as rubble/parquet or the corner basin as a pit if the step/pads are faint |
+| `floor_riverbank` (round-4 water family) | land/water edge between grass/earth and open water | land on +Y, tileable open water on −Y with the same sculpted waves, periodic wavy shoreline in X with a crisp 0.84 mm bank step; mud strip, 7 shore stones, 4 reed fans, 3 lily pads, 8 sprigs, 20 mounds | 50.5², water plane 2.3 above base (3.63 declared) | `base_floor` | face up | reads as two unrelated floor types if the shore step/reeds do not join |
 The first-round `floor_path` and `floor_roots` were **dropped** after print
 review and went back to the drawing board. Their replacements are three round-2
 candidates, now converted to print geometry and registered (`floor_grass`,
 `floor_earth`, `floor_meadow`; see *Built print parts* below). `floor_earth` is
-the built name for concept `floor_dirt` — the `nature` kit already owns a
-`floor_dirt`.
+the built name for concept `floor_dirt` (the removed first `nature` kit owned
+a `floor_dirt`, so this set uses `floor_earth`).
 
 | round-2 candidate (built name) | purpose | affordance | variants (5 each) | built pick |
 |---|---|---|---|---|
@@ -123,7 +126,8 @@ nothing extra prints.
 | `mushroom2` | fungus cluster | three caps at different heights, one dominant | ~18 × 14 × 14 | base down | "umbrella" if the caps are flat discs |
 | `fern2` | fern clump | arching rachis with staggered tapered pinnae | ~22 × 16 × 16 | root down | "Christmas tree" if pinnae are even |
 
-`tree2` is verified **assembled** (trunk + canopy), same rule as `nature`
+`tree2` is verified **assembled** (trunk + canopy), same rule as the removed
+first `nature` kit's tree
 (`docs/NATURE-KIT.md`): the components alone do not read as a tree.
 
 ## What the art decided
@@ -177,59 +181,160 @@ STLs and screenshots were removed).
 
 | part | source treatment | declared height above base | relief built |
 |---|---|---|---|
-| `floor_litter` | `floor_litter` v1 | 2.4 mm | 20 hero pointed leaf blades (10 brown, 10 green; chamfered, fine raised midrib, slight random curl, min-spaced) + 24 curled filler leaves varied in size/colour (wood/leaf/moss), 6 twigs, 8 small pale stones, multi-lobed tan + green ground patches (2–3 lobe clover blobs, not plain 9-gons) |
-| `floor_bedrock` | `floor_moss` v2 | 2.4 mm | softly cloudy grey slab (extra fine grain); ~90 fine dark pebble marks along 22 lump outlines — about half low bumps (0.07–0.11 mm), half small shallow pits cut into the slab (0.13–0.18 mm deep); 15 ragged multi-lobed moss cushion clusters (~30 cushions, 0.32–0.58 mm). Broad raised stone "plates" were tried and dropped (they read as broken ice sheets); no hummocks/crevices |
-| `floor_grass` | iso concept grass A | 2.4 mm | **low-relief textured turf** at 200² (0.25 mm cells): base turf carved with a staggered **herringbone stitch/weave** of short diagonal grooves (~2.0 mm spacing, 0.18–0.21 mm deep) that is **phase-warped and patchily worn by three bands of tileable noise** (broad 24 / medium 40 / fine 72 cycles) so the stitch rows wander, fade and strengthen naturally; raised leaf patches (+0.42 mm) carry a noise-warped quilted clump-cell pillow/groove texture; moss cushions (+0.30 mm) carry a noise-warped diamond crosshatch + dimple pits; hollow soil peeks (−0.36 mm) carry a noise-warped stipple grit field; natural medium/fine undulation + grain (±0.11 mm) breaks the flat plane; 8 clusters of flat embossed leaf sprigs (3–5 blades, 1.8–2.35 mm long × 0.70–0.90 wide × 0.26–0.36 high, fused flat — not standing). No standing tufts |
-| `floor_earth` | iso concept dirt A | 2.4 mm | **low-relief textured cracked earth** at 200²: three-direction crisscross crackle grooves (0.16 mm deep on base, 0.28 mm on packed patches; ~0.85 mm wide, 2.5 mm mesh) **phase-warped and patchily worn by tileable noise** (broad 24 / medium 42 / fine 76 cycles), noise-warped dimple stipple on dirt, noise-warped/worn parallel mini-wave ripple grooves in damp hollows (1.95 mm spacing, 0.20 mm deep), natural medium/fine undulation + grain (±0.11 mm), 3 long crossing + 5 short cut crack networks (groove −0.56 mm, raised lips +0.12, dark pebble floor), raised packed patches (+0.40 mm) with crust rim, 8 low faceted stones (relief 0.32–0.52 mm), 6 low grit pebbles, 8 low lobed clods (relief 0.28–0.44 mm) — no tall props |
-| `floor_meadow` | iso concept meadow A | 2.6 mm | same **low-relief textured turf** as grass + **11 flat embossed daisy medallions** (R 2.0–2.4 mm, max relief 0.75 mm, baked into the heightfield): raised disc rim, 8 carved petal grooves (0.36 mm deep), centre ring groove, raised centre boss + nub; 6 clusters of flat leaf sprigs; pale petal discs + gold centres painted over the relief |
+| `floor_litter` | `floor_litter` v1 | 2.7 mm | 20 hero lobed leaves (10 brown, 10 green; **0.66–0.68 mm thick** with a **0.60 mm raised midrib** groove/ridge, slight random curl, min-spaced) + 24 curled filler leaves varied in size/colour (wood/leaf/moss), 6 twigs (**0.84 mm wide × 0.42–0.46 mm proud**), 8 pale faceted stones (**0.34–0.46 mm relief**), multi-lobed tan + green ground patches (**0.42 mm pads**, 2–3 lobe clover blobs) |
+| `floor_bedrock` | `floor_moss` v2 | 2.9 mm | softly cloudy grey slab (`bedrock` token; extra fine grain); ~90 **chunky** dark pebble marks (`cliff` token) along 22 lump outlines — about half proud chips (**0.52–0.82 × 0.32–0.45 mm**, 0.34–0.46 mm relief, taper 0.72), half deeper pebble-shaped pits cut into the slab (**0.34–0.46 mm deep**, 1.14× wider); 15 ragged multi-lobed moss cushion clusters (~30 cushions, `moss_wall`, **0.48–0.84 mm**). Broad raised stone "plates" were tried and dropped; no hummocks/crevices |
+| `floor_grass` | iso concept grass A | 2.8 mm | **printer-pass woven turf** at 240² (0.21 mm cells): base turf carved with flat-floored **basket-weave / herringbone stitch** (rows **6.2 mm** apart, 1.0 mm seam grooves; **3.6 mm** stitch pitch flipping each row, 0.9 mm wide, **0.46 mm deep**), **phase-warped and patchily worn** by tileable noise (24 / 40 / 72 cycles); leaf patches (+0.55 mm, abruptly shouldered) carry staggered **4.4 × 4.0 mm quilted clump pillows** (flat tops, 0.52 mm relief); moss cushions (+0.40 mm) carry a **4.4 mm diamond crosshatch** (0.96 mm wide, 0.42 mm deep) + flat-bottomed **2.0–2.6 mm dimples** (0.44 mm); soil peeks (−0.42 mm) carry **2.0 mm flat-bottomed stipple pits** (0.42 mm deep, 4.0 × 3.8 mm pitch); natural undulation ±~0.07 mm; 8 clusters of **flat embossed leaf sprigs** (3–5 blades, 2.05–2.55 mm long × 0.98–1.18 wide × 0.52–0.70 high, fused flat — not standing). No standing tufts |
+| `floor_earth` | iso concept dirt A | 3.5 mm | **printer-pass cracked earth** at 240²: three-direction **incised flat-floored crisscross crackle** (0.96–1.04 mm wide, **0.50–0.58 mm deep**, 5.2–5.9 mm pitch) warped/worn by noise (24 / 42 / 76 cycles), **2.0 mm flat-bottomed dimple stipple** on base earth (0.40 mm deep, 4.2 × 4.0 mm pitch), **3.8 mm-pitch parallel mini-wave grooves** in damp hollows (1.24 mm wide, 0.44 mm deep, warped crests), 3 long crossing + 5 short cut crack networks (**0.76 mm flat floor, 0.72 mm deep**, raised lip +0.16), raised packed patches (+0.54 mm) with crust rim, 8 faceted stones (relief 0.55–0.85 mm), 6 grit pebbles (0.28–0.42 mm), 6 low lobed clods (r 1.25–1.85 mm, relief 0.42–0.58 mm) — no tall props |
+| `floor_meadow` | iso concept meadow A | 3.4 mm | same **printer-pass woven turf** as grass + **9 placed flat daisy medallions** (spec 10, R **2.45–2.85 mm**, baked into the heightfield): raised disc **+0.62 mm**, 8 carved petal grooves **0.60 mm deep / >0.7 mm wide**, raised centre **boss +0.34 mm**; 8 clusters of flat leaf sprigs; pale petal discs + gold centres painted over the relief |
 
-**Colour removed — 3D texture replacing the colour cues.** The painted tiles
-were re-rendered in a single neutral clay material (`_clay_nature2.glb` made
-from `web/nature2.glb`, shot with `shoot.py`; board
-`concept/round2_built_clay.png`). The first two conversion passes used sculpted
-humps and then standing grass tufts / tall daisies; those read as brittle mini
-props and the humps still looked like flat paint blobs. The final pass makes
-the round-2 trio **low-relief texture floors**: every zone is a surface pattern
-cut into or embossed on the heightfield at 200² (0.25 mm cells), with no
-standing stems, blades or legs.
+**Colour removed — 3D texture replacing the colour cues.** Every floor was
+re-rendered in a single neutral clay material (`_clay_nature2.glb` made from
+`web/nature2.glb`, shot with `shoot.py`; board
+`concept/round2_built_clay.png`). The first conversion passes used sculpted
+humps and then standing grass tufts / tall daisies (brittle mini props). The
+**printer pass** then re-authored every floor for the Bambu A1 mini's 0.4 mm
+nozzle / 0.20 mm layers (the cause of the "missing detail" complaint): anything
+< 0.2 mm deep or < 0.6 mm wide is averaged away by the slicer. Floors are now
+flat, fused low-relief **texture** floors at 240² (0.21 mm cells) with
+flat-floored, sharp-walled grooves **≥ 0.8 mm wide and ≥ 0.36–0.6 mm deep**
+(2–3 layers), and chunky fused leaf/twig/stone/moss forms that survive
+slicing. No standing stems, blades or legs.
 
-| colour zone | colour it carried | 3D texture now |
+| colour zone | colour it carried | 3D texture now (printer pass) |
 |---|---|---|
-| base turf (olive) | lawn between patches | herringbone stitch/weave of short diagonal groove dashes |
-| leaf / turf patch (bright green) | fresh growth patch | raised crisp-edged patch with quilted clump-cell pillow/groove texture |
-| moss cushion (lighter olive) | moss vs turf | raised pillow with diamond crosshatch grooves + dimple pits |
-| soil peek (dark brown) | bare exposed soil | shallow hollow with stipple grit dots |
-| grass / meadow motif | blades / flowers | flat embossed leaf sprigs (0.26–0.36 mm) and flat daisy medallions (0.75 mm max relief) fused to the surface — no stems or standing props |
-| packed clay patch (tan) | compacted dry earth | raised crisp patch + crust rim + deeper crisscross crackle + cut cracks |
-| damp hollow (dark) | damp/dark earth | shallow bowl with parallel mini-wave ripple grooves |
-| earth base | loose soil | crisscross crackle net + dimple stipple, low faceted stones/clods/grit |
-| petal / centre (white / gold) | daisy parts | medallion disc rim with 8 carved petal grooves + ring groove + raised centre boss/nub |
+| base turf (olive) | lawn between patches | basket-weave / herringbone stitch rows 6.2 mm apart, stitch pitch 3.6 mm flipping each row, 0.46 mm deep flat grooves |
+| leaf / turf patch (bright green) | fresh growth patch | raised crisp-edged patch + staggered 4.4 × 4.0 mm quilted clump pillows, 0.52 mm relief |
+| moss cushion (lighter olive) | moss vs turf | raised pillow + 4.4 mm diamond crosshatch (0.42 mm grooves) + flat-bottomed 2.0–2.6 mm dimples (0.44 mm) |
+| soil peek (dark brown) | bare exposed soil | shallow hollow + staggered 2.0 mm flat-bottomed stipple pits (0.42 mm) |
+| grass / meadow motif | blades / flowers | flat fused leaf sprigs (0.52–0.70 mm high, 0.98–1.18 wide) and flat daisy medallions (R 2.45–2.85 mm, 0.62 mm disc, 0.60 mm carved petal grooves, 0.34 mm boss) — no stems or standing props |
+| packed clay patch (tan) | compacted dry earth | raised crisp patch + crust rim + incised crisscross crackle (0.96–1.04 mm wide, 0.50–0.58 mm deep, 5.2–5.9 mm pitch) |
+| damp hollow (dark) | damp/dark earth | shallow bowl + 3.8 mm pitch parallel mini-wave grooves (1.24 mm wide, 0.44 mm deep) |
+| earth base | loose soil | crisscross crackle net + 2.0 mm flat-bottomed dimple stipple (0.40 mm) + cut cracks (0.76 mm floor, 0.72 mm deep) + stones/clods |
+| petal / centre (white / gold) | daisy parts | medallion disc (0.62 mm) with 8 carved petal grooves (0.60 mm) + raised centre boss (0.34 mm) |
+| leaf litter | fallen leaves/twigs | 0.66–0.68 mm thick lobed leaves with 0.60 mm raised midribs, 0.42 mm patch pads, 0.84 mm twigs, 0.34–0.46 mm stones |
+| bedrock | slab + pebble marks + moss | `bedrock` grey slab, 0.34–0.46 mm proud `cliff` pebble chips / 0.34–0.46 mm deep cut pits, 0.48–0.84 mm `moss_wall` cushions |
 
-Blind clay read of the **final textured geometry** (fresh sub-agent, neutral
-iso renders, no colour): `tmp/verify/nature2_r2_clay5/blind/verdict.md`.
-Earlier clay reads are kept in `tmp/verify/nature2_r2_clay*/blind/` (the wave-
-groove version was called "water" / "rippled sand"; the herringbone/crackle
-version is the response). See `verdict.md` for the final guesses and scores.
+Blind reads of the printer-pass geometry: painted
+`tmp/verify/nature2_p4_floors_painted/blind/blind_verdict.md` (two independent
+agents; bedrock re-read `nature2_p5_bedrock_painted`), clay
+`tmp/verify/nature2_p4_floors_clay/blind/blind_verdict.md`,
+`tmp/verify/nature2_p4_under_painted/blind/blind_verdict.md` and
+`tmp/verify/nature2_p4_under_clay/blind/blind_verdict.md`. Earlier clay reads
+are kept in `tmp/verify/nature2_r2_clay*/blind/` (the herringbone/crackle
+version was called "water" / "rippled sand" / "rocky ground" 2/5 because its
+grooves were shallow; the printer pass deepened and sharpened them into real
+top-hat relief, and the first printer pass `p3` was enlarged and calmed because
+two agents called the dense 4–5 mm patterns busy).
 
-**Print-friendly relief (R1 / tabletop use).** The round-1 floors stay nearly
-flat (ground patches 0.22 mm; leaves 0.52–0.60 mm; bedrock bumps/pits 0.07–0.18
-mm, moss 0.32–0.58 mm). The round-2 floors are now similarly low: grass and
-earth declare **2.4 mm** above base, meadow **2.6 mm** (deepest hollow to
-highest peak 1.3–1.6 mm). Everything is fused embossed relief: grooves are
-0.18–0.56 mm deep and >= 0.6–0.8 mm wide at the 0.25 mm grid; leaf sprigs are
->= 0.7 mm wide and 0.26–0.36 mm high; daisy medallions are 4–4.8 mm across
-with 0.75 mm max relief; stones/clods are low faceted lumps (0.28–0.52 mm).
-There are no thin free walls, no overhangs and no standing stems — everything
-is attached over its whole footprint, so it prints robustly and miniatures
-stand on it (R1.1, R1.2, R7.13).
+**Printer-pass blind reads (recorded).** Painted, two independent agents on
+the trio (`p4_floors_painted`): grass **4 / 4** ("mossy / grassy forest floor"),
+meadow **5 / 4.5** ("flowering meadow with daisies"), earth **3.5 / 3.5**
+("natural brown dirt/earth ground" — recognised, generic; pale grit pebbles
+read slightly out of place). Litter painted **3/5** ("earthy ground with moss
+and stones" — the saturated `leaf` green reads slightly lime and the ochre
+lumps stay ambiguous at arm's length). Bedrock painted first read **2–3/5**
+("pale snow / frost / ash" — failed), re-read after the darker `bedrock` slab
+and dark `cliff` chips (`p5_bedrock_painted`): **4/5 iso, 4/5 macro, 3/5 top**
+("mossy rocky / stony ground" — passes, still "mossy stony soil" rather than
+specifically hard bedrock; pebble arcs read slightly like trails). Clay
+(`p4_floors_clay`): grass 3 ("forest-floor twig litter"), earth 4 ("bramble /
+branch floor"), meadow 3.5 ("flowering ground cover") — family pass; clay
+(`p4_under_clay`): litter 4 ("rocky rubble"), bedrock 3 iso / 4 macro
+("pebbly / boulder-strewn ground") — family pass. Remaining recorded gaps:
+litter/earth painted detail is softer than grass/meadow, and clay never names
+grass vs litter exactly — colour plus the larger 5–6 mm flat grooves carry the
+species distinction.
+
+**Round-4 water family (human-directed v2: sculpted waves, corner pond).**
+Three new floor surfaces on `base_floor` (same two-part contract, 50.5 rim,
+modelled grid channel R7.15, one watertight body R7.13). All three share the
+**same water plane 2.3 mm above the base** and the **same periodic wave field**
+(`_WATER_WAVE_SEED`, three integer-cycle wave trains 8.35 / 6.67 / 8.03 mm
+wavelength, amplitude-modulated and phase-warped) so water edges line up in
+height when `floor_water`, `floor_riverbank` and `floor_pond` are placed in
+the same orientation. Waves are sculpted 3D swells (~1.1-1.4 mm
+crest-to-trough, 5-7 layers) - not grooves/lines.
+
+- **`floor_water`** (declared 3.11 mm; plate 1.5 mm): tileable open water at
+  240²; rolling waves + **smooth concentric ripple wavelets** (0.30 mm, 3.3 mm
+  spacing) around a half-sunk pebble; **no lily pads or blossom** (removed per
+  direction so the tile simply reads as water and tiles on every edge).
+  Painted `water` (#083E58), `water_deep` (#052F44), `water_light` (#135A76),
+  `foam` (#2E7C97) by wave height (trough < -0.07, crest > 0.24, foam tips
+  > 0.52); `lily` (#3E7A2E) only on pond/riverbank pads.
+- **`floor_pond`** (declared 3.89 mm): **corner pond** - water fills the
+  -X/-Y corner (normalised radius from the tile corner, shore arc R ~ 29 mm,
+  ~57% of the two corner edges), land wraps the other three quadrants. Rotate
+  2-4 tiles to form a half/full pond of any size or attach a water corner to
+  `floor_water`/`floor_riverbank`. Water recessed 0.86 mm with a crisp bank
+  step (r 0.995 -> 1.08); shared waves + smooth ripples around a pebble; 2 flat
+  fused **lily pads** (R 3.3 / 2.5 mm, 0.55 mm + 0.08 boss, V notch) + one
+  flat lily blossom; mud shore arc (r 1.0-1.23, `clay`/`earth`/`soil`); 5
+  faceted shore stones + ~5 chips; 3 flat fused reed fans (4-5 blades, 1.1 mm
+  wide x 0.34 mm high, 5.0-5.8 mm long); 8 flat leaf sprigs; 20 organic moss
+  mounds (0.34 mm, no grid/chevron/stipple).
+- **`floor_riverbank`** (declared 3.63 mm): land on +Y, tileable water on -Y
+  with the **same sculpted waves** as `floor_water`, periodic wavy shore in X
+  (`y0 -1, a1 3, a2 1 mm`) so banks repeat in X and butt `floor_water` on the
+  water edge / grass-earth on the land edge; crisp 0.84 mm bank step; mud
+  strip d 0-1.9; shared waves + ripple wavelets around a pebble; 3 flat lily
+  pads (R 3.2/2.6/2.2 mm); 7 faceted shore stones + chips; 4 reed fans (2 at
+  the waterline, 2 grass clumps); 8 leaf sprigs; 20 moss mounds.
+
+**Round-4 concept plates + human revision.** Initial concepts were drawn in
+`canvas/iso_water.html` + `render_iso_water.py` (`concept/round4_water_board.png`,
+`round4_water_clay.png`, `round4_water_macro.png`, `round4_water_variants.png`)
+and blind-read (painted 4-5/5, clay 2-3/5). Direction was then revised by the
+human: open water **without lily pads**, **waves instead of groove lines** on
+water + riverbank, and `floor_pond` moved from a central pond to a **corner
+pond** for composable water bodies. The built geometry (v2) implements that
+direction; the concept plates document the earlier direction, and the built
+boards below are the evidence for the shipped tiles.
+
+**Round-4 built evidence (final v2, G3-G5).** Boards:
+`concept/round4_water_built_board.png` (canonical 3-up),
+`round4_water_built_angles.png` (iso/macro/top), `round4_water_built_clay.png`
+(paint iso / clay iso / clay macro). Blind reads (fresh agents, neutral images):
+- painted final (`tmp/verify/nature2_r11_waves_painted`): open water **4 / 4**
+  ("water / ocean-wave surface tiles"), pond **4 / 4** ("pond / stream-bank
+  tiles"), riverbank **3.5-4 / 4.5** ("pond-edge / waterside tiles"). Recorded
+  nits: pale crests can drift toward foam/snow in one glance, the tiny pebble
+  inside the ripple rings is subtle, mauve earth patches read slightly purple,
+  riverbank pads are saturated/curled.
+- clay final (`tmp/verify/nature2_r11_waves_clay`): open water **3 / 3**
+  ("rolling water / ocean-wave floor tiles", also could be sand dunes),
+  riverbank **2 / 3** ("ocean surf / marsh-crossing"), pond **2 / 2** ("bumpy
+  terrain with clutter / seabed"). **Clay gap recorded:** waves lifted open
+  water clay from 2/5 (groove version) to 3/5, but in monochrome the family
+  only reads as rolling-relief natural ground/water tiles - corner pond
+  details do not name a pond without colour; a further clay-only push would
+  need exaggerated crests/rim or a sculpted pad cluster (human trade-off call).
+- Iteration history: `tmp/verify/nature2_r4_concept_*`, `nature2_r4_built_*`,
+  `nature2_r5_*` ... `nature2_r10_final_painted`, `nature2_r11_waves_*`.
+
+**Print-friendly relief (R1 / tabletop use).** Declared heights above base are
+**2.7 mm** (litter), **2.9 mm** (bedrock), **2.8 mm** (grass), **3.5 mm**
+(earth) and **3.4 mm** (meadow). Everything is fused embossed relief:
+flat-floored grooves 0.36–0.60 mm deep and 0.8–1.2 mm wide at the 0.21 mm grid;
+leaf sprigs ≥ 0.98 mm wide and 0.52–0.70 mm high; daisy medallions 4.9–5.7 mm
+across with 0.62 mm disc / 0.60 mm petal grooves / 0.34 mm boss; stones/clods
+are low faceted lumps (0.34–0.85 mm). There are no thin free walls, no
+overhangs and no standing stems — everything is attached over its whole
+footprint, so it prints robustly and miniatures stand on it (R1.1, R1.2,
+R7.13). As-built plates under the deepest hollow are 0.86–1.04 mm.
 
 **Colour.** These floors are **region-painted**: each builder labels every
 placed vertex with a semantic material token and `src/materials.py` owns the
 palette (`REGION_TOKENS` / `REGION_PALETTE`, hexes copied from the concept MAT
-in `canvas/facet.html` / measured `palette.json`). Round-1 tokens: `soil`,
+in `canvas/facet.html` / measured `palette.json`). Round-4 water-family tokens
+appended last: `water` (#0A4763), `water_deep` (#06344A), `water_light`
+(#186A8A), `foam` (#4E97AE), `lily` (#3E7A2E). Round-1 tokens: `soil`,
 `wood`, `leaf`, `moss`, `stone`, `pebble`, `pale`, `vein`. Round-2 additions:
 `moss_dark` (olive turf base), `gold` (daisy centres), `damp`
-(earth hollows), `earth` (packed-earth ground), `clay` (clay clods). Region
+(earth hollows), `earth` (packed-earth ground), `clay` (clay clods). Printer
+pass: `bedrock` (darker grey slab, appended last so existing token ids do not
+move), with `cliff` (dark granite chips/pits) and `moss_wall` (bedrock
+cushions) reused from the wall palette. Region
 paint only covers the decorated top (local z >= 0; turf/earth use a per-vertex
 `base_field` for the heightfield top), so the plate rim and locating skirt keep
 the base colour; raised features paint only above their local z (`zmin`), and
@@ -267,25 +372,28 @@ Boards — round-1 kept floors:
 - `.claude/renders/small/built_floor_<name>_{front,side,bottom,sec_iso,sec_mid,silhouette}.png`
   — remaining angles, plus `tmp/nature2/variants/*.png` for the round-1 source.
 
-Boards — round-2 built floors (`floor_grass`, `floor_earth`, `floor_meadow`):
+Boards — printer-pass built floors (all five: `floor_litter`, `floor_bedrock`,
+`floor_grass`, `floor_earth`, `floor_meadow`):
 
-- `concept/round2_built_board.png` — canonical renders of the three built tiles
-  (grass A, dirt A as `floor_earth`, meadow A) with treatments/counts.
+- `concept/round2_built_board.png` — canonical renders of the five built tiles
+  (litter v1, moss v2 as `floor_bedrock`, grass A, dirt A as `floor_earth`,
+  meadow A) with treatments/heights/counts.
 - `concept/round2_built_angles.png` — iso / macro / top per built floor.
 - `concept/round2_built_clay.png` — **colour removed**: region-paint iso | clay
-  iso | clay macro for each floor (the 3D-texture evidence board; generator
-  `tmp/nature2/built_r2_clay_board.py`; the material-grey source GLB is made by
-  `tmp/nature2/make_clay_glb.py` and is temporary, not committed).
-- `sets/nature2/img/floor_{grass,earth,meadow}.png` — canonical screenshots;
-  `.claude/renders/small/n2_floor_<name>_{front,side,bottom,iso,top,rake,macro,...}.png`
-  and `clay2_floor_<name>_*.png` — full `shoot.py` angle sets. Regenerate the
-  colour boards with `tmp/nature2/built_r2_board.py`.
-- Blind read of the built iso renders (`tmp/verify/nature2_r2_floors/blind/`):
-  grass -> "grassy meadow" (4/5), earth -> "dirt/muddy ground" (3/5),
-  meadow -> "flowering meadow" (5/5); verdict in `blind/verdict.md`. Flagged:
-  bright-green turf patches can read as moss/puddles at distance and earth's
-  tan patches can read as stains; ragged patch edges + knobbly grain were added
-  after the read.
+  iso | clay macro for each of the five floors (the 3D-texture evidence board;
+  generator `tmp/nature2/built_r2_clay_board.py`; the material-grey source GLB
+  is made by `python src/art_flow.py clay-glb web/nature2.glb` and is
+  temporary/gitignored — delete it afterwards).
+- `sets/nature2/img/floor_{litter,bedrock,grass,earth,meadow}.png` — canonical
+  screenshots; `.claude/renders/small/n2_floor_<name>_{front,side,bottom,iso,top,rake,macro,...}.png`
+  (painted) and `clay2_floor_<name>_*.png` (clay) — full `shoot.py` angle sets.
+  Regenerate the colour boards with `tmp/nature2/built_r2_board.py`.
+- Blind read history: pre-printer-pass painted read
+  (`tmp/verify/nature2_r2_floors/`): grass 4, earth 3, meadow 5; pre-printer-
+  pass clay (`nature2_r2_clay5`): 2/2/2. First printer pass `p3` (4–5 mm mesh):
+  painted 3/3/4, clay 3/3.5/3 — superseded. Final printer pass `p4`/`p5`:
+  see the printer-pass blind-read summary above and
+  `tmp/verify/nature2_p4_*` + `nature2_p5_bedrock_painted`.
 
 Round-2 concept art (grass / dirt / meadow — now built as above):
 

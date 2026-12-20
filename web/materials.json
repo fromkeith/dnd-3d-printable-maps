@@ -66,53 +66,6 @@
       "up_moss": 0.0
     },
     {
-      "name": "tree_trunk",
-      "match": [
-        "tree_trunk"
-      ],
-      "color": "#6B4A32",
-      "roughness": 0.78,
-      "metalness": 0.0,
-      "variation": 0.22,
-      "dirt": 0.14,
-      "up_moss": 0.1,
-      "moss_color": "#688040",
-      "tint_color": "#8A6546",
-      "tint": 0.12
-    },
-    {
-      "name": "floor_moss",
-      "match": [
-        "floor_moss"
-      ],
-      "color": "#8A8780",
-      "roughness": 0.82,
-      "metalness": 0.0,
-      "variation": 0.2,
-      "dirt": 0.08,
-      "up_moss": 0.0,
-      "raise_color": "#688040",
-      "raise_below_top": 2.39,
-      "raise": 0.95
-    },
-    {
-      "name": "floor_maple",
-      "match": [
-        "floor_maple"
-      ],
-      "color": "#4A2E1A",
-      "roughness": 0.9,
-      "metalness": 0.0,
-      "variation": 0.42,
-      "dirt": 0.1,
-      "up_moss": 0.0,
-      "raise_color": "#D08A30",
-      "raise_below_top": 1.4,
-      "raise": 0.75,
-      "tint_color": "#A04020",
-      "tint": 0.35
-    },
-    {
       "name": "floor_litter",
       "match": [
         "floor_litter"
@@ -170,6 +123,42 @@
       "metalness": 0.0,
       "variation": 0.24,
       "dirt": 0.08,
+      "up_moss": 0.0
+    },
+    {
+      "name": "floor_water",
+      "match": [
+        "floor_water"
+      ],
+      "color": "#083E58",
+      "roughness": 0.46,
+      "metalness": 0.0,
+      "variation": 0.18,
+      "dirt": 0.04,
+      "up_moss": 0.0
+    },
+    {
+      "name": "floor_pond",
+      "match": [
+        "floor_pond"
+      ],
+      "color": "#083E58",
+      "roughness": 0.55,
+      "metalness": 0.0,
+      "variation": 0.18,
+      "dirt": 0.05,
+      "up_moss": 0.0
+    },
+    {
+      "name": "floor_riverbank",
+      "match": [
+        "floor_riverbank"
+      ],
+      "color": "#5E6D2C",
+      "roughness": 0.7,
+      "metalness": 0.0,
+      "variation": 0.2,
+      "dirt": 0.06,
       "up_moss": 0.0
     },
     {
@@ -289,23 +278,6 @@
       "up_moss": 0.0
     },
     {
-      "name": "floor_gravel",
-      "match": [
-        "floor_gravel"
-      ],
-      "color": "#5A4632",
-      "roughness": 0.92,
-      "metalness": 0.0,
-      "variation": 0.26,
-      "dirt": 0.05,
-      "up_moss": 0.02,
-      "raise_color": "#8A8780",
-      "raise_below_top": 1.77,
-      "raise": 0.9,
-      "tint_color": "#7A6248",
-      "tint": 0.15
-    },
-    {
       "name": "dirt",
       "match": [
         "dirt",
@@ -388,7 +360,13 @@
       "cliff",
       "moss_wall",
       "bush",
-      "bush_dark"
+      "bush_dark",
+      "bedrock",
+      "water",
+      "water_deep",
+      "water_light",
+      "foam",
+      "lily"
     ],
     "palette": {
       "soil": "#473E32",
@@ -407,7 +385,13 @@
       "cliff": "#3E403A",
       "moss_wall": "#2F3D19",
       "bush": "#2E5128",
-      "bush_dark": "#1D341B"
+      "bush_dark": "#1D341B",
+      "bedrock": "#45433E",
+      "water": "#083E58",
+      "water_deep": "#052F44",
+      "water_light": "#135A76",
+      "foam": "#2E7C97",
+      "lily": "#3E7A2E"
     }
   }
 }

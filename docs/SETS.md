@@ -39,7 +39,7 @@ A theme is only *done* when all of these exist:
    its set GLB, its README table, its image directory or its `stl/` folder, if an
    STL exists anywhere but its canonical set folder, or if the landing page does
    not link every set GLB.
-7. **The floor grid (R7.15)** — every floor member (styled, template or nature)
+7. **The floor grid (R7.15)** — every floor member (styled, template or nature2)
    must show the 5-ft grid: a visible division at every 25.4 mm grid line that
    crosses it, gated on the as-built mesh in `src/checks.py`. A new floor set is
    not done until its tiles pass, so build the division into the texture (a joint
@@ -65,10 +65,10 @@ A theme is only *done* when all of these exist:
   A name that is not a set member (a demo, a one-off probe) falls back to
   `stl/misc/`, which is explicitly non-canonical and reported by the gate.
 - **A module lives in `sets/<set>/src/` only if it exists for that set alone.**
-  Today that is `sets/nature/src/nature.py` and
+  Today that is `sets/nature2/src/nature2.py` and
   `sets/template/src/build_templates.py`. Shared code (`geo.py`, `bases.py`,
   `params.py`, `checks.py`, `build.py`) stays in `src/` because several sets use
-  it. `src/` keeps a two-line shim for each moved module so `import nature` /
+  it. `src/` keeps a two-line shim for each moved module so `import nature2` /
   `import build_templates` still work from the repo root and the module name
   (`sets.MODULE_RULES` reads it) does not change.
 
@@ -100,7 +100,7 @@ these rules **in order**:
 | 3. `template_*` | `template` | plain surfaces: the starting point for a style |
 | 4. `bridge_*` | `dwarven` | a bridge deck is a styled floor surface (authored next to the base kit) |
 | 5. `base_*` | `generic` | connector frames, including the wall-side `base_swall_*` |
-| 6. builder module is `nature` | `nature` | nature kit |
+| 6. builder module is `nature2` | `nature2` | art-first woodland kit |
 | 7. builder module is `geo` | `dwarven` | styled dwarven parts |
 | — anything else | **build fails** | stops a new part silently landing in the wrong set |
 
@@ -143,7 +143,7 @@ do **not** add the name to a list. Either
 
 - name it by an existing convention (`floor_*`, `wall_*`, `template_*`,
   `base_*`, `bridge_*`), or author it in `src/geo.py` (dwarven) or
-  `sets/nature/src/nature.py` (nature), or
+  `sets/nature2/src/nature2.py` (nature2), or
 - add a **prefix rule** in `src/sets.py` if it is a genuine new family, or
 - add one entry to `THEME_OVERRIDES` **with a comment saying why**.
 

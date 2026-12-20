@@ -1,0 +1,929 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<title>nature2 - water floor concepts (round 4: water / pond / riverbank)</title>
+<style>
+  html, body { margin: 0; background: #e9e3d5; }
+  #stage { display: flex; align-items: center; justify-content: center; }
+  canvas { display: block; }
+</style>
+</head><body>
+<div id="stage"><canvas id="c" width="980" height="740"></canvas></div>
+<script>
+"use strict";
+/* ================================================================== *
+ * Round-4 water family concepts in isometric:
+ *   floor_water     - open tileable water (wave troughs, ripple rings, lily pads)
+ *   floor_pond      - enclosed pond in a grassy/earthy bank (stones, reeds, pads)
+ *   floor_riverbank - half land / half water, periodic shore across the tile
+ *
+ * Same axonometric projection / faceted heightfield shading as iso.html.
+ * ?clay=1 swaps every palette for neutral clay tones (form-only read);
+ * opts.macro draws a top-down print-scale surface swatch instead of the slab.
+ * ================================================================== */
+const QS = new URLSearchParams(location.search);
+const CLAY = QS.get("clay") === "1";
+const cv = document.getElementById("c");
+const ctx = cv.getContext("2d");
+const W = 980, H = 740;
+
+/* isometric projection: tile coords (x right, y up-right, z up) in mm */
+const K = 11.0;
+const OX = 490, OY = 348;
+const CA = Math.SQRT1_2, SA = Math.SQRT1_2;
+const SE = 0.5, CE = 0.8660254;
+const B = SE * SA;
+function P(x, y, z) {
+  return [OX + (x + y) * CA * K, OY + (x - y) * B * K - (z || 0) * CE * K];
+}
+function setScreen() { ctx.setTransform(1, 0, 0, 1, 0, 0); }
+function dep(x, y, z) { return (x - y) * 0.6124 + (z || 0) * 0.5; }
+
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function hash2(ix, iy, seed) {
+  let h = Math.sin(ix * 127.1 + iy * 311.7 + seed * 74.7) * 43758.5453;
+  return h - Math.floor(h);
+}
+function vnoise(x, y, seed) {
+  const ix = Math.floor(x), iy = Math.floor(y);
+  const fx = x - ix, fy = y - iy;
+  const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+  const a = hash2(ix, iy, seed), b = hash2(ix + 1, iy, seed);
+  const c = hash2(ix, iy + 1, seed), d = hash2(ix + 1, iy + 1, seed);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+function fbm01(x, y, seed) {
+  let v = 0, amp = 1, tot = 0, f = 1;
+  for (let o = 0; o < 3; o++) {
+    v += amp * vnoise(x * f, y * f, seed + o * 17);
+    tot += amp; amp *= 0.5; f *= 2;
+  }
+  return v / tot;
+}
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function smoothstep(a, b, x) {
+  const t = clamp((x - a) / (b - a), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+function flatGroove(d, hw, wall) {
+  return 1 - smoothstep(hw - wall, hw, Math.abs(d));
+}
+function lineDist(v, period, offset) {
+  const p = ((v - offset + period * 0.5) % period + period) % period;
+  return p - period * 0.5;
+}
+function angDiff(a, b) { return Math.atan2(Math.sin(a - b), Math.cos(a - b)); }
+function hexRgb(h) {
+  return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+}
+function mixHex(a, b, t) {
+  const A = hexRgb(a), Bc = hexRgb(b);
+  t = clamp(t, 0, 1);
+  return `rgb(${Math.round(A[0] + (Bc[0] - A[0]) * t)},${Math.round(A[1] + (Bc[1] - A[1]) * t)},${Math.round(A[2] + (Bc[2] - A[2]) * t)})`;
+}
+function rgba(hex, a) {
+  const c = hexRgb(hex);
+  return `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+}
+function poly2(pts, fill, stroke, lw) {
+  if (!pts.length) return;
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+  ctx.closePath();
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 1.2; ctx.lineJoin = "round"; ctx.stroke(); }
+}
+function hull2(points) {
+  const p = points.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo = [];
+  for (const q of p) {
+    while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop();
+    lo.push(q);
+  }
+  const up = [];
+  for (let i = p.length - 1; i >= 0; i--) {
+    const q = p[i];
+    while (up.length >= 2 && cross(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop();
+    up.push(q);
+  }
+  lo.pop(); up.pop();
+  return lo.concat(up);
+}
+
+/* ---------------- palettes (colour / neutral clay) ---------------- */
+const C = CLAY ? {
+  leaf: "#b4b2a8", leafHi: "#c2c0b6", leafLo: "#a09e94", leafDk: "#86847b",
+  moss: "#b0aea4", mossHi: "#bebcb2", mossLo: "#9c9a90",
+  soil: "#aaa89e", soilLo: "#9b998f", soilDk: "#8a887f", soilHi: "#b8b6ac",
+  water: "#aeaca2", waterDeep: "#a2a096", waterHi: "#bcbab0",
+  foam: "#c8c6bc", lily: "#b2b0a6", lilyHi: "#c2c0b6", lilyLo: "#9e9c92",
+  reed: "#b0aea4", reedHi: "#c0beb4",
+  pale: "#cfcdc3", paleLo: "#bab8ae", gold: "#b6b4aa", goldLo: "#a4a298",
+  stone: "#b4b2a8", stoneHi: "#c6c4ba", stoneLo: "#9d9b91", stoneDk: "#86847b",
+  dark: "#3a3830"
+} : {
+  leaf: "#6FA24A", leafHi: "#8CBF63", leafLo: "#4C7B37", leafDk: "#33552A",
+  moss: "#86984A", mossHi: "#A2B45F", mossLo: "#6A7A39",
+  soil: "#6C5A47", soilLo: "#574736", soilDk: "#3F3428", soilHi: "#8B7357",
+  water: "#3D7F8A", waterDeep: "#275560", waterHi: "#6BA5AA",
+  foam: "#C9E0DC", lily: "#5B9442", lilyHi: "#7DB45A", lilyLo: "#3F6E32",
+  reed: "#78984A", reedHi: "#9BC06A",
+  pale: "#F4EEDC", paleLo: "#D8CEB6", gold: "#E2B15F", goldLo: "#B7873F",
+  stone: "#A9A599", stoneHi: "#CBC6B8", stoneLo: "#807C71", stoneDk: "#5B584F",
+  dark: "#2E2820"
+};
+const COLS_HEX = CLAY ? {
+  waterDeep: ["#a2a096", "#aba99f"], water: ["#aeaca2", "#b8b6ac"],
+  waterLight: ["#b8b6ac", "#c2c0b6"], foam: ["#c6c4ba", "#d2d0c6"],
+  lily: ["#b2b0a6", "#bcbab0"], moss_dark: ["#aba99f", "#b5b3a9"],
+  leaf: ["#b2b0a6", "#bcbab0"], moss: ["#aeaca2", "#b8b6ac"],
+  soil: ["#a8a69c", "#b2b0a4"], earth: ["#aaa89e", "#b4b2a8"],
+  clay: ["#a6a49a", "#b0aea4"]
+} : {
+  waterDeep: ["#24525E", "#2F6471"], water: ["#367986", "#438C97"],
+  waterLight: ["#5C9BA2", "#77B1B5"], foam: ["#B4D4D0", "#D6EAE6"],
+  lily: ["#4F8B3A", "#63A047"], moss_dark: ["#5E6D2C", "#6C7C35"],
+  leaf: ["#5A9738", "#6AAA44"], moss: ["#708631", "#82993C"],
+  soil: ["#473E32", "#55493B"], earth: ["#514133", "#5E4B3B"],
+  clay: ["#7A5F3F", "#8A6D49"]
+};
+const COLS = {};
+for (const k in COLS_HEX) COLS[k] = [hexRgb(COLS_HEX[k][0]), hexRgb(COLS_HEX[k][1])];
+function pairRgb(pair, t) {
+  t = clamp(t, 0, 1);
+  return [pair[0][0] + (pair[1][0] - pair[0][0]) * t,
+          pair[0][1] + (pair[1][1] - pair[0][1]) * t,
+          pair[0][2] + (pair[1][2] - pair[0][2]) * t];
+}
+function blendRgb(a, b, t) {
+  t = clamp(t, 0, 1);
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+}
+
+/* ---------------- water / land pattern fields ---------------- */
+const TILE = 50.8;
+const WL = 0.82;            // water plane in the concept surface frame (max top ~1.3)
+
+function waterInfo(x, y, cfg, seed) {
+  const n1 = vnoise(x * 0.11 + 1.7, y * 0.11 + 5.3, seed + 51) * 2 - 1;
+  const n2 = vnoise(x * 0.19 + 3.1, y * 0.19 + 0.7, seed + 52) * 2 - 1;
+  const n3 = vnoise(x * 0.34 + 0.4, y * 0.34 + 2.8, seed + 53) * 2 - 1;
+  const Xw = x + 0.55 * n1 + 0.16 * n3, Yw = y + 0.55 * n2 + 0.16 * n3;
+  const ca = Math.cos(cfg.wAngle), sa = Math.sin(cfg.wAngle);
+  const u1 = Xw * ca + Yw * sa, v1 = -Xw * sa + Yw * ca;
+  const ph1 = u1 + 1.4 * Math.sin(v1 * (2 * Math.PI / 25) + 0.6) + 0.5 * n3;
+  const d1 = lineDist(ph1, cfg.wP, 0.4);
+  const g1 = flatGroove(d1, cfg.wW, 0.16) * clamp(0.74 + 0.22 * n1, 0.45, 1);
+  const ca2 = Math.cos(cfg.w2Angle), sa2 = Math.sin(cfg.w2Angle);
+  const u2 = Xw * ca2 + Yw * sa2, v2 = -Xw * sa2 + Yw * ca2;
+  const d2 = lineDist(u2 + 0.8 * Math.sin(v2 * 0.27 + 1.1), cfg.w2P, 0.9);
+  const pm = smoothstep(-0.10, 0.22, n3 * 0.7 + n2 * 0.55);
+  const g2 = flatGroove(d2, cfg.w2W, 0.16) * pm * clamp(0.78 + 0.22 * n2, 0.5, 1);
+  let ring = 0;
+  const rings = cfg.rings || [];
+  for (let i = 0; i < rings.length; i++) {
+    const rg = rings[i];
+    const r = Math.hypot(x - rg.x, y - rg.y);
+    for (let k = 0; k < rg.rs.length; k++) ring += flatGroove(r - rg.rs[k], cfg.ringW, 0.16);
+  }
+  ring = Math.min(ring, 1.2);
+  let padM = 0, padIdx = -1, padRR = 0;
+  const pads = cfg.pads || [];
+  for (let k = 0; k < pads.length; k++) {
+    const p = pads[k];
+    const dx = x - p.x, dy = y - p.y, r = Math.hypot(dx, dy), rr = r / p.r;
+    if (rr < 1.2) {
+      const da = angDiff(Math.atan2(dy, dx), p.rot);
+      const edge = 1 - smoothstep(0.90, 1.0, rr);
+      const notch = rr < 0.14 ? 1 : smoothstep(0.20, 0.36, Math.abs(da));
+      const m = edge * notch;
+      if (m > padM) { padM = m; padIdx = k; padRR = rr; }
+    }
+  }
+  const swell = 0.10 * (0.6 * n1 + 0.4 * n2) * (1 - padM);
+  const dz = swell - cfg.wD * g1 - cfg.w2D * g2 - cfg.ringD * ring
+           + 0.42 * padM + 0.05 * padM * Math.max(0, 1 - padRR * padRR);
+  return { dz, g1, g2, ring, padM, padIdx, padRR, n1, n2, n3 };
+}
+
+function landInfo(x, y, seed) {
+  const n1 = vnoise(x * 0.11 + 4.1, y * 0.11 + 1.5, seed + 41) * 2 - 1;
+  const n2 = vnoise(x * 0.19 + 0.8, y * 0.19 + 3.2, seed + 42) * 2 - 1;
+  const n3 = vnoise(x * 0.34 + 2.5, y * 0.34 + 0.4, seed + 43) * 2 - 1;
+  const Xw = x + 0.55 * n1 + 0.16 * n3, Yw = y + 0.55 * n2 + 0.16 * n3;
+  const rowH = 6.2, row = Math.floor(Yw / rowH + 0.5), vloc = Yw - row * rowH;
+  const sdir = (Math.abs(Math.round(row)) % 2 === 0) ? 1 : -1;
+  const seam = flatGroove(lineDist(Yw, rowH, 0), 0.50, 0.16);
+  const stitch = flatGroove(lineDist(Xw + sdir * 0.72 * vloc, 3.6, 0.37 * row), 0.44, 0.16);
+  const weave = Math.min(1.15, 0.70 * seam + stitch) * clamp(0.72 + 0.24 * n1, 0.42, 1);
+  return { weave, n1, n2, n3 };
+}
+
+function pondRadius(x, y, cfg, seed) {
+  const dx = x - cfg.cx, dy = y - cfg.cy;
+  const ang = Math.atan2(dy, dx);
+  const wob = 1 + cfg.wob * (0.55 * Math.sin(3 * ang + cfg.ph)
+          + 0.30 * Math.sin(5 * ang + cfg.ph * 2.1))
+          + 0.055 * (vnoise(x * 0.22 + 1.3, y * 0.22 + 2.2, seed + 31) * 2 - 1);
+  return Math.hypot(dx / (cfg.rx * wob), dy / (cfg.ry * wob));
+}
+function shoreY(x, cfg) {
+  return cfg.y0 + cfg.a1 * Math.sin(2 * Math.PI * 2 * x / TILE + cfg.ph1)
+       + cfg.a2 * Math.sin(2 * Math.PI * 3 * x / TILE + cfg.ph2);
+}
+
+function waterRgb(wi, x, y, seed, cfg) {
+  const t1 = fbm01(x * 0.09 + 1.7, y * 0.09 + 5.3, seed + 61);
+  const t2 = fbm01(x * 0.13 + 4.2, y * 0.13 + 0.4, seed + 62);
+  let rgb = pairRgb(COLS.water, 0.5 + 0.8 * (t1 - 0.5));
+  const deep = smoothstep(0.50, 0.66, t2);
+  rgb = blendRgb(rgb, pairRgb(COLS.waterDeep, 0.45 + 0.6 * (t1 - 0.5)), 0.75 * deep);
+  const shallow = smoothstep(0.62, 0.80, t1);
+  rgb = blendRgb(rgb, pairRgb(COLS.waterLight, 0.4 + 0.6 * (t2 - 0.5)), 0.55 * shallow);
+  const trough = clamp(wi.g1 + 0.8 * wi.g2, 0, 1);
+  rgb = blendRgb(rgb, pairRgb(COLS.waterDeep, 0.25 + 0.5 * deep), 0.55 * trough);
+  rgb = blendRgb(rgb, pairRgb(COLS.waterLight, 0.5), 0.75 * clamp(wi.ring * 1.1, 0, 1));
+  if (wi.padM > 0.5) {
+    const p = (cfg.pads || [])[wi.padIdx] || { rot: 0 };
+    let lr = pairRgb(COLS.lily, 0.45 + 0.5 * (1 - wi.padRR));
+    lr = blendRgb(lr, pairRgb(COLS.waterDeep, 0.5), 0.20 * smoothstep(0.0, 0.28, Math.abs(angDiff(
+      Math.atan2(y - (p.y || 0), x - (p.x || 0)), p.rot))));
+    rgb = lr;
+  }
+  return rgb;
+}
+function pondWaterRgb(r, wi, x, y, seed, cfg) {
+  const t1 = fbm01(x * 0.11 + 2.1, y * 0.11 + 0.8, seed + 65);
+  let rgb = pairRgb(COLS.water, 0.5 + 0.8 * (t1 - 0.5));
+  const deep = 1 - smoothstep(0.34, 0.72, r);
+  rgb = blendRgb(rgb, pairRgb(COLS.waterDeep, 0.45 + 0.5 * (t1 - 0.5)), 0.85 * deep);
+  const shallow = smoothstep(0.80, 0.99, r);
+  rgb = blendRgb(rgb, pairRgb(COLS.waterLight, 0.55), 0.80 * shallow);
+  const trough = clamp(wi.g1 + 0.8 * wi.g2, 0, 1);
+  rgb = blendRgb(rgb, pairRgb(COLS.waterDeep, 0.3), 0.45 * trough * (1 - 0.4 * shallow));
+  rgb = blendRgb(rgb, pairRgb(COLS.waterLight, 0.5), 0.75 * clamp(wi.ring * 1.1, 0, 1));
+  if (wi.padM > 0.5) {
+    const p = (cfg.pads || [])[wi.padIdx] || { x: 0, y: 0, rot: 0 };
+    let lr = pairRgb(COLS.lily, 0.45 + 0.5 * (1 - wi.padRR));
+    lr = blendRgb(lr, pairRgb(COLS.waterDeep, 0.5), 0.20 * smoothstep(0.0, 0.28, Math.abs(angDiff(
+      Math.atan2(y - p.y, x - p.x), p.rot))));
+    rgb = lr;
+  }
+  return rgb;
+}
+function shoreWaterRgb(d, wi, x, y, seed, cfg) {
+  const t1 = fbm01(x * 0.11 + 2.1, y * 0.11 + 0.8, seed + 65);
+  let rgb = pairRgb(COLS.water, 0.5 + 0.8 * (t1 - 0.5));
+  const deep = smoothstep(0.50, 0.66, fbm01(x * 0.13 + 4.2, y * 0.13 + 0.4, seed + 62));
+  rgb = blendRgb(rgb, pairRgb(COLS.waterDeep, 0.45 + 0.5 * (t1 - 0.5)), 0.7 * deep);
+  const shallow = 1 - smoothstep(-3.6, -0.4, d);
+  rgb = blendRgb(rgb, pairRgb(COLS.waterLight, 0.55), 0.75 * shallow);
+  const trough = clamp(wi.g1 + 0.8 * wi.g2, 0, 1);
+  rgb = blendRgb(rgb, pairRgb(COLS.waterDeep, 0.3), 0.45 * trough * (1 - 0.4 * shallow));
+  rgb = blendRgb(rgb, pairRgb(COLS.waterLight, 0.5), 0.75 * clamp(wi.ring * 1.1, 0, 1));
+  if (wi.padM > 0.5) {
+    const p = (cfg.pads || [])[wi.padIdx] || { x: 0, y: 0, rot: 0 };
+    let lr = pairRgb(COLS.lily, 0.45 + 0.5 * (1 - wi.padRR));
+    lr = blendRgb(lr, pairRgb(COLS.waterDeep, 0.5), 0.20 * smoothstep(0.0, 0.28, Math.abs(angDiff(
+      Math.atan2(y - p.y, x - p.x), p.rot))));
+    rgb = lr;
+  }
+  return rgb;
+}
+function landMat(li, x, y, seed) {
+  const p1 = fbm01(x * 0.11 + 3.1, y * 0.11 + 0.7, seed + 44);
+  const p2 = fbm01(x * 0.17 + 1.4, y * 0.17 + 4.9, seed + 45);
+  if (p1 < 0.27) return "earth";
+  if (p1 > 0.60) return "leaf";
+  if (p2 < 0.38) return "moss";
+  return "moss_dark";
+}
+function landColRgb(mat, li, x, y, seed) {
+  const t = fbm01(x * 0.16 + 2.3, y * 0.16 + 1.1, seed + 47);
+  return pairRgb(COLS[mat] || COLS.moss_dark, 0.5 + 0.85 * (t - 0.5));
+}
+function shoreRgb(d, li, x, y, seed) {
+  const t = fbm01(x * 0.15 + 0.9, y * 0.15 + 3.6, seed + 48);
+  let rgb = blendRgb(pairRgb(COLS.clay, 0.5 + 0.7 * (t - 0.5)),
+                     pairRgb(COLS.earth, 0.5 + 0.6 * (li.n1 - 0.5)),
+                     smoothstep(0.35, 0.8, d / 1.9));
+  const soil = smoothstep(0.55, 0.80, fbm01(x * 0.18 + 4.4, y * 0.18 + 2.2, seed + 49));
+  rgb = blendRgb(rgb, pairRgb(COLS.soil, 0.5), 0.45 * soil);
+  return rgb;
+}
+
+/* ---------------- terrain heightfield + colour relief ---------------- */
+function makeWaterTerrain(name, cfg, rng, seed) {
+  const N = 112, cell = TILE / N, NN = N + 1;
+  function evalAt(x, y) {
+    if (name === "floor_water") {
+      const wi = waterInfo(x, y, cfg, seed);
+      return { z: WL + wi.dz, rgb: waterRgb(wi, x, y, seed, cfg), mat: "water" };
+    }
+    if (name === "floor_pond") {
+      const r = pondRadius(x, y, cfg, seed);
+      const wi = waterInfo(x, y, cfg, seed);
+      const li = landInfo(x, y, seed);
+      const waterMask = 1 - smoothstep(0.985, 1.025, r);
+      const bank = 0.94 * smoothstep(0.995, 1.24, r);
+      const landZ = WL + bank + 0.06 * li.n2
+                  - 0.42 * li.weave * smoothstep(1.04, 1.14, r);
+      const wz = WL + wi.dz;
+      const z = landZ * (1 - waterMask) + wz * waterMask;
+      if (waterMask > 0.5) return { z, rgb: pondWaterRgb(r, wi, x, y, seed, cfg), mat: "water" };
+      if (r < 1.22) return { z, rgb: shoreRgb(r - 1.02, li, x, y, seed), mat: "clay" };
+      const m = landMat(li, x, y, seed);
+      return { z, rgb: landColRgb(m, li, x, y, seed), mat: m };
+    }
+    // riverbank
+    const ys = shoreY(x, cfg);
+    const d = y - ys;
+    const wi = waterInfo(x, y, cfg, seed);
+    const li = landInfo(x, y, seed);
+    const waterMask = 1 - smoothstep(-0.30, 0.30, d);
+    const bank = 0.95 * smoothstep(0.10, 1.45, d);
+    const landZ = WL + bank + 0.07 * li.n2
+                - 0.42 * li.weave * smoothstep(1.15, 1.65, d);
+    const wz = WL + wi.dz;
+    const z = landZ * (1 - waterMask) + wz * waterMask;
+    if (waterMask > 0.5) return { z, rgb: shoreWaterRgb(d, wi, x, y, seed, cfg), mat: "water" };
+    if (d < 1.9) return { z, rgb: shoreRgb(d, li, x, y, seed), mat: "clay" };
+    const m = landMat(li, x, y, seed);
+    return { z, rgb: landColRgb(m, li, x, y, seed), mat: m };
+  }
+  const zArr = new Float32Array(NN * NN);
+  const px = new Float32Array(NN * NN), py = new Float32Array(NN * NN);
+  for (let j = 0; j < NN; j++) {
+    const y = -25.4 + j * cell;
+    for (let i = 0; i < NN; i++) {
+      const x = -25.4 + i * cell;
+      const e = evalAt(x, y);
+      const idx = j * NN + i;
+      zArr[idx] = e.z;
+      const p = P(x, y, e.z);
+      px[idx] = p[0]; py[idx] = p[1];
+    }
+  }
+  function heightAt(x, y) {
+    let u = (x + 25.4) / cell, v = (y + 25.4) / cell;
+    u = Math.max(0, Math.min(N - 1e-5, u));
+    v = Math.max(0, Math.min(N - 1e-5, v));
+    const i = Math.floor(u), j = Math.floor(v);
+    const fu = u - i, fv = v - j;
+    const idx = j * NN + i;
+    const z00 = zArr[idx], z10 = zArr[idx + 1];
+    const z01 = zArr[idx + NN], z11 = zArr[idx + NN + 1];
+    return (z00 * (1 - fu) + z10 * fu) * (1 - fv) + (z01 * (1 - fu) + z11 * fu) * fv;
+  }
+  const Lx = -0.50, Ly = -0.30, Lz = 0.81;
+  const Ln = Math.hypot(Lx, Ly, Lz);
+  const lx = Lx / Ln, ly = Ly / Ln, lz = Lz / Ln;
+  function draw() {
+    setScreen();
+    ctx.lineJoin = "round";
+    for (let j = N - 1; j >= 0; j--) {
+      const yc = -25.4 + (j + 0.5) * cell;
+      for (let i = 0; i < N; i++) {
+        const xc = -25.4 + (i + 0.5) * cell;
+        const idx = j * NN + i;
+        const i00 = idx, i10 = idx + 1, i01 = idx + NN, i11 = idx + NN + 1;
+        const z00 = zArr[i00], z10 = zArr[i10], z01 = zArr[i01], z11 = zArr[i11];
+        const dzdx = ((z10 + z11) - (z00 + z01)) / (2 * cell);
+        const dzdy = ((z01 + z11) - (z00 + z10)) / (2 * cell);
+        const inv = 1 / Math.hypot(dzdx, dzdy, 1);
+        const nx = -dzdx * inv, ny = -dzdy * inv, nz = inv;
+        const dot = nx * lx + ny * ly + nz * lz;
+        const zc = (z00 + z10 + z01 + z11) * 0.25;
+        let sh = (0.55 + 0.68 * Math.max(0, dot)) * (0.90 + 0.12 * (zc + 0.5));
+        sh *= 1 + 0.014 * Math.sin(i * 12.9898 + j * 78.233);
+        const c = evalAt(xc, yc);
+        const r = Math.max(0, Math.min(255, Math.round(c.rgb[0] * sh)));
+        const g = Math.max(0, Math.min(255, Math.round(c.rgb[1] * sh)));
+        const b = Math.max(0, Math.min(255, Math.round(c.rgb[2] * sh)));
+        const fill = `rgb(${r},${g},${b})`;
+        ctx.beginPath();
+        ctx.moveTo(px[i00], py[i00]);
+        ctx.lineTo(px[i10], py[i10]);
+        ctx.lineTo(px[i11], py[i11]);
+        ctx.lineTo(px[i01], py[i01]);
+        ctx.closePath();
+        ctx.fillStyle = fill;
+        ctx.fill();
+        ctx.strokeStyle = fill;
+        ctx.lineWidth = 0.9;
+        ctx.stroke();
+      }
+    }
+  }
+  return { heightAt, draw, evalAt, shoreY: (x) => shoreY(x, cfg) };
+}
+
+/* ---------------- slab / shadows / stones / reeds ---------------- */
+function drawSlab(sideA, sideB) {
+  const T = 8.8, S = 2.4;
+  const l = [-25.4, -25.4], b = [25.4, -25.4], r = [25.4, 25.4], t = [-25.4, 25.4];
+  setScreen();
+  ctx.save();
+  ctx.filter = "blur(13px)";
+  const sh = [P(l[0] + 6, l[1] + 2, -T), P(b[0] + 6, b[1] + 2, -T),
+              P(r[0] + 6, r[1] + 2, -T), P(t[0] + 6, t[1] + 2, -T)];
+  poly2(sh.map(p => [p[0] + 10, p[1] + 20]), "rgba(32,26,18,0.34)", null, 0);
+  ctx.restore();
+  const faceA = [P(l[0], l[1], 0), P(b[0], b[1], 0), P(b[0], b[1], -T), P(l[0], l[1], -T)];
+  const faceB = [P(b[0], b[1], 0), P(r[0], r[1], 0), P(r[0], r[1], -T), P(b[0], b[1], -T)];
+  poly2(faceA, sideA, "#2B241C", 1.6);
+  poly2(faceB, sideB, "#241E17", 1.6);
+  const seamA = [P(l[0], l[1], -S), P(b[0], b[1], -S)];
+  const seamB = [P(b[0], b[1], -S), P(r[0], r[1], -S)];
+  ctx.lineCap = "butt";
+  ctx.strokeStyle = "rgba(27,22,16,0.45)"; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.moveTo(seamA[0][0], seamA[0][1]); ctx.lineTo(seamA[1][0], seamA[1][1]); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(seamB[0][0], seamB[0][1]); ctx.lineTo(seamB[1][0], seamB[1][1]); ctx.stroke();
+  ctx.strokeStyle = "rgba(230,214,184,0.20)"; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(seamA[0][0], seamA[0][1] + 2); ctx.lineTo(seamA[1][0], seamA[1][1] + 2); ctx.stroke();
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(faceA[0][0], faceA[0][1]); ctx.lineTo(faceA[1][0], faceA[1][1]);
+  ctx.lineTo(faceA[2][0], faceA[2][1]); ctx.lineTo(faceA[3][0], faceA[3][1]); ctx.closePath(); ctx.clip();
+  for (const [u0, w0, col] of [[0.08, 0.10, "rgba(255,236,198,0.06)"], [0.36, 0.06, "rgba(20,16,12,0.12)"],
+                                [0.62, 0.14, "rgba(255,236,198,0.05)"], [0.84, 0.08, "rgba(20,16,12,0.10)"]]) {
+    const x0 = (l[0] + (b[0] - l[0]) * u0);
+    const x1 = x0 + (b[0] - l[0]) * w0;
+    poly2([P(x0, l[1], 0), P(x1, l[1], 0), P(x1 + 0.8, l[1], -T), P(x0 + 0.8, l[1], -T)], col, null, 0);
+  }
+  ctx.restore();
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(faceB[0][0], faceB[0][1]); ctx.lineTo(faceB[1][0], faceB[1][1]);
+  ctx.lineTo(faceB[2][0], faceB[2][1]); ctx.lineTo(faceB[3][0], faceB[3][1]); ctx.closePath(); ctx.clip();
+  for (const [u0, w0, col] of [[0.12, 0.12, "rgba(255,236,198,0.05)"], [0.48, 0.10, "rgba(15,12,9,0.14)"],
+                                [0.76, 0.09, "rgba(255,236,198,0.04)"]]) {
+    const y0 = (b[1] + (r[1] - b[1]) * u0);
+    const y1 = y0 + (r[1] - b[1]) * w0;
+    poly2([P(r[0], y0, 0), P(r[0], y1, 0), P(r[0], y1 - 0.8, -T), P(r[0], y0 - 0.8, -T)], col, null, 0);
+  }
+  ctx.restore();
+}
+function drawShadows(shadows) {
+  for (const s of shadows) {
+    setScreen();
+    ctx.save();
+    const p = P(s.x + 0.55, s.y + 0.28, s.z || 0);
+    ctx.translate(p[0], p[1]);
+    ctx.rotate((s.ang || 0) + Math.PI * 0.25);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, s.rx * K * 0.8);
+    g.addColorStop(0, `rgba(26,21,14,${s.a})`);
+    g.addColorStop(0.72, `rgba(26,21,14,${s.a * 0.55})`);
+    g.addColorStop(1, "rgba(26,21,14,0)");
+    ctx.scale(1, 0.5);
+    ctx.beginPath();
+    ctx.arc(0, 0, s.rx * K * 0.8, 0, Math.PI * 2);
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.restore();
+  }
+  setScreen();
+}
+const STONE_COLS = { sideLo: C.stoneLo, sideHi: C.stoneHi, topLo: C.stoneLo, topHi: C.stoneHi, hull: C.stoneDk };
+const STONE_DARK = { sideLo: C.stoneDk, sideHi: C.stoneLo, topLo: C.stoneDk, topHi: C.stoneLo, hull: C.dark };
+function addPebble(rng, x, y, z0, rx, ry, h, cols, opt) {
+  opt = opt || {};
+  const n = opt.n || (7 + ((rng() * 3) | 0));
+  const a0 = rng() * Math.PI * 2;
+  const base = [], top = [];
+  const ts = 0.58 + rng() * 0.14;
+  const tx = x - 0.10 * rx, ty = y - 0.06 * ry;
+  const zb = z0 - 0.16;
+  for (let i = 0; i < n; i++) {
+    const a = a0 + i / n * Math.PI * 2 + (rng() - 0.5) * 0.24;
+    const rr = 0.84 + rng() * 0.26;
+    base.push([x + Math.cos(a) * rx * rr, y + Math.sin(a) * ry * rr, zb]);
+    const tr = ts * (0.86 + rng() * 0.26);
+    top.push([tx + Math.cos(a) * rx * tr, ty + Math.sin(a) * ry * tr,
+              z0 + h * (0.86 + rng() * 0.24)]);
+  }
+  const bp = base.map(p => P(p[0], p[1], p[2]));
+  const tp = top.map(p => P(p[0], p[1], p[2]));
+  const hull = hull2(bp.concat(tp));
+  const sides = [];
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    const mx = (base[i][0] + base[j][0]) * 0.5 - x;
+    const my = (base[i][1] + base[j][1]) * 0.5 - y;
+    const ln = Math.hypot(mx, my) || 1;
+    const nx = mx / ln, ny = my / ln;
+    if (nx - ny < -0.12) continue;
+    const sh = Math.max(0, Math.min(1, 0.48 + 0.42 * (nx * -0.70 + ny * -0.42)));
+    sides.push({
+      d: dep((base[i][0] + base[j][0] + top[i][0] + top[j][0]) * 0.25,
+             (base[i][1] + base[j][1] + top[i][1] + top[j][1]) * 0.25, z0 + h * 0.5),
+      pts: [bp[i], bp[j], tp[j], tp[i]],
+      col: mixHex(cols.sideLo, cols.sideHi, sh)
+    });
+  }
+  sides.sort((p, q) => p.d - q.d);
+  const tc = [tp.reduce((s, p) => s + p[0], 0) / n, tp.reduce((s, p) => s + p[1], 0) / n];
+  return {
+    depth: dep(x, y, z0 + h * 0.45),
+    shadow: { x, y, z: z0, rx: rx * 1.20 + 0.25, ry: ry * 1.16 + 0.2, a: 0.30 },
+    draw() {
+      setScreen();
+      poly2(hull, cols.hull || cols.sideLo, null, 0);
+      for (const f of sides) poly2(f.pts, f.col, "rgba(40,34,26,0.22)", 0.6);
+      poly2(tp, cols.topLo, null, 0);
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n;
+        const shade = 0.38 + 0.55 * (0.5 + 0.5 * Math.sin(i * 1.9 + x));
+        poly2([tc, tp[i], tp[j]], mixHex(cols.topLo, cols.topHi, shade), null, 0);
+      }
+      poly2(tp, null, "rgba(42,36,28,0.85)", 1.45);
+      poly2(hull, null, "rgba(42,36,28,0.7)", 1.3);
+    }
+  };
+}
+
+function reedItem(terrain, rng, x, y, opt) {
+  const n = opt.count || 5, sp = opt.spread || 1.5;
+  const z0 = terrain.heightAt(x, y);
+  const blades = [];
+  for (let i = 0; i < n; i++) {
+    const a = opt.ang + (n > 1 ? (i / (n - 1) - 0.5) : 0) * sp + (rng() - 0.5) * 0.24;
+    const L = (opt.len || 4.6) * (0.72 + rng() * 0.46);
+    const W = (opt.w || 0.85) * (0.85 + rng() * 0.25);
+    const cx = Math.cos(a), sy = Math.sin(a);
+    const off = (i - (n - 1) / 2) * 0.62;
+    const bx = x + (-sy) * off, by = y + cx * off;
+    const ts = [0, 0.35, 0.72, 1];
+    const left = [], right = [], mid = [];
+    for (const t of ts) {
+      const px = bx + cx * L * t, py = by + sy * L * t;
+      const w = W * 0.5 * (1 - 0.68 * t * t) + 0.10;
+      const z = terrain.heightAt(px, py) + 0.08 + 0.42 * Math.sin(Math.PI * Math.min(1, t * 0.92));
+      left.push(P(px - sy * w, py + cx * w, z));
+      right.push(P(px + sy * w, py - cx * w, z));
+      mid.push(P(px, py, z + 0.06));
+    }
+    blades.push({ left, right, mid, fill: i % 2 === 0 ? C.reed : C.leaf });
+  }
+  return {
+    depth: dep(x, y, z0 + 0.02),
+    shadow: { x, y, z: z0, rx: 2.3, ry: 1.5, a: 0.16 },
+    draw() {
+      setScreen();
+      for (const b of blades) {
+        poly2(b.left, b.fill, "#2E3A20", 1.15);
+        ctx.beginPath();
+        ctx.moveTo(b.mid[0][0], b.mid[0][1]);
+        for (let i = 1; i < b.mid.length; i++) ctx.lineTo(b.mid[i][0], b.mid[i][1]);
+        ctx.strokeStyle = CLAY ? "rgba(255,255,255,0.20)" : "rgba(240,245,210,0.34)";
+        ctx.lineWidth = 1.0;
+        ctx.stroke();
+      }
+    }
+  };
+}
+
+function padItem(terrain, p) {
+  const z = terrain.heightAt(p.x, p.y) + 0.025;
+  const n = 30, gap = 0.30;
+  const pts = [];
+  for (let i = 0; i < n; i++) {
+    const a = i / n * Math.PI * 2;
+    if (Math.abs(angDiff(a, p.rot)) < gap) continue;
+    pts.push(P(p.x + Math.cos(a) * p.r, p.y + Math.sin(a) * p.r, z));
+  }
+  return {
+    depth: dep(p.x, p.y, z),
+    draw() {
+      setScreen();
+      poly2(pts, CLAY ? C.lily : (p.tone || C.lily), "#24361C", 1.2);
+      const cp = [];
+      for (let t = 0; t < 8; t++) {
+        const aa = t / 8 * Math.PI * 2;
+        cp.push(P(p.x + Math.cos(aa) * p.r * 0.22, p.y + Math.sin(aa) * p.r * 0.22, z + 0.03));
+      }
+      poly2(cp, C.lilyHi, "rgba(30,40,20,0.5)", 0.8);
+    }
+  };
+}
+function lilyItem(terrain, x, y, R, rot) {
+  const z = terrain.heightAt(x, y) + 0.12;
+  return {
+    depth: dep(x, y, z) - 0.01,
+    draw() {
+      setScreen();
+      for (let i = 0; i < 8; i++) {
+        const a = rot + i * Math.PI * 2 / 8;
+        const ca = Math.cos(a), sa = Math.sin(a);
+        const cx = x + ca * R * 0.58, cy = y + sa * R * 0.58;
+        const pts = [];
+        for (let t = 0; t < 12; t++) {
+          const aa = t / 12 * Math.PI * 2;
+          const dxr = Math.cos(aa) * R * 0.42, dyr = Math.sin(aa) * R * 0.24;
+          pts.push(P(cx + ca * dxr - sa * dyr, cy + sa * dxr + ca * dyr,
+                     z + 0.05 * Math.cos(aa - a)));
+        }
+        poly2(pts, i % 2 ? C.pale : C.paleLo, "#463827", 1.1);
+      }
+      const cp = [];
+      for (let t = 0; t < 12; t++) {
+        const aa = t / 12 * Math.PI * 2;
+        cp.push(P(x + Math.cos(aa) * R * 0.24, y + Math.sin(aa) * R * 0.24, z + 0.12));
+      }
+      poly2(cp, C.gold, "#5B431F", 1.0);
+    }
+  };
+}
+
+/* ---------------- plate specs ---------------- */
+const BASE_WAVE = {
+  wAngle: 0.32, wP: 6.8, wW: 0.62, wD: 0.46,
+  w2Angle: -0.52, w2P: 4.6, w2W: 0.46, w2D: 0.36,
+  ringW: 0.50, ringD: 0.44
+};
+const SPECS = {
+  floor_water: {
+    name: "floor_water",
+    macro: [-1, 0, 26],
+    variants: [
+      { label: "A - calm open water: wave troughs, 2 ripple rings, 3 lily pads",
+        ...BASE_WAVE,
+        rings: [{ x: 8.5, y: 6.0, rs: [2.5, 4.2, 5.8] }, { x: -11.5, y: -8.5, rs: [2.3, 3.9, 5.5] }],
+        pads: [{ x: -8.0, y: 8.0, r: 2.35, rot: 0.6, tone: "#5B9442" },
+               { x: 9.5, y: -8.0, r: 1.8, rot: 3.6, tone: "#4F8B3A" },
+               { x: 14.0, y: 12.5, r: 1.35, rot: 2.3, tone: "#63A047" }],
+        stones: [], reeds: [], lilies: [] },
+      { label: "B - livelier water: tighter wave bands, 3 ripple rings, 2 lily pads",
+        wAngle: 0.20, wP: 6.2, wW: 0.60, wD: 0.48,
+        w2Angle: -0.75, w2P: 4.2, w2W: 0.44, w2D: 0.38,
+        ringW: 0.50, ringD: 0.44,
+        rings: [{ x: -6, y: 7, rs: [2.4, 4.0, 5.6] }, { x: 10, y: -6, rs: [2.2, 3.8] },
+                { x: 12, y: 12, rs: [1.8, 3.2] }],
+        pads: [{ x: 6.5, y: 11.5, r: 2.2, rot: 4.2, tone: "#5B9442" },
+               { x: -11, y: -9, r: 1.7, rot: 1.2, tone: "#4F8B3A" }],
+        stones: [], reeds: [], lilies: [] }
+    ]
+  },
+  floor_pond: {
+    name: "floor_pond",
+    macro: [-2, 0, 26],
+    variants: [
+      { label: "A - round pond: grass/earth bank, 8 stones, 5 pads, lily flower, 2 reed fans",
+        ...BASE_WAVE,
+        cx: -0.5, cy: 0.0, rx: 15.0, ry: 13.5, wob: 0.075, ph: 0.7,
+        rings: [{ x: 3.0, y: -2.5, rs: [2.4, 4.0, 5.6] }, { x: -7.5, y: 5.5, rs: [2.2, 3.8] }],
+        pads: [{ x: -5.5, y: -3.5, r: 2.4, rot: 0.8, tone: "#5B9442" },
+               { x: 5.5, y: 4.5, r: 2.0, rot: 2.6, tone: "#63A047" },
+               { x: 8.0, y: -5.0, r: 1.7, rot: 4.4, tone: "#4F8B3A" },
+               { x: -1.0, y: 6.5, r: 1.55, rot: 5.3, tone: "#5B9442" },
+               { x: -8.5, y: 1.5, r: 1.35, rot: 1.7, tone: "#63A047" }],
+        lilies: [{ x: 5.5, y: 4.5, R: 1.45, rot: 0.4 }],
+        stones: [
+          { x: 15.3, y: 2.2, rx: 1.35, ry: 1.05, h: 0.78 },
+          { x: 8.5, y: 12.0, rx: 1.15, ry: 0.90, h: 0.68, dark: true },
+          { x: -3.5, y: 14.6, rx: 1.50, ry: 1.05, h: 0.85 },
+          { x: -13.0, y: 8.5, rx: 1.05, ry: 0.95, h: 0.62 },
+          { x: -15.5, y: -2.0, rx: 1.30, ry: 1.00, h: 0.75, dark: true },
+          { x: -9.0, y: -11.5, rx: 1.20, ry: 0.90, h: 0.68 },
+          { x: 4.5, y: -13.8, rx: 1.45, ry: 1.10, h: 0.82 },
+          { x: 13.5, y: -6.5, rx: 1.00, ry: 0.85, h: 0.58, dark: true }
+        ],
+        reeds: [
+          { x: -11.5, y: 8.5, ang: 2.3, count: 5, len: 5.0, w: 0.85, spread: 1.3 },
+          { x: 12.0, y: -9.0, ang: 5.6, count: 4, len: 4.4, w: 0.85, spread: 1.2 }
+        ] },
+      { label: "B - oval offset pond: mud shelf, 8 stones, 3 pads, 3 reed fans",
+        ...BASE_WAVE,
+        cx: 1.5, cy: -0.8, rx: 17.0, ry: 12.0, wob: 0.09, ph: 1.9,
+        rings: [{ x: -5, y: 1, rs: [2.4, 4.0, 5.6] }, { x: 8.5, y: 2.0, rs: [2.0, 3.6] }],
+        pads: [{ x: 3.5, y: -2.5, r: 2.3, rot: 1.1, tone: "#5B9442" },
+               { x: -9.5, y: 0.5, r: 1.9, rot: 3.3, tone: "#4F8B3A" },
+               { x: 9.5, y: -2.5, r: 1.6, rot: 5.0, tone: "#63A047" }],
+        lilies: [],
+        stones: [
+          { x: 18.5, y: 0.5, rx: 1.35, ry: 1.05, h: 0.78 },
+          { x: 12.0, y: 10.5, rx: 1.15, ry: 0.90, h: 0.68 },
+          { x: 1.0, y: 12.8, rx: 1.50, ry: 1.05, h: 0.85, dark: true },
+          { x: -11.5, y: 10.0, rx: 1.05, ry: 0.95, h: 0.62 },
+          { x: -17.5, y: 1.0, rx: 1.30, ry: 1.00, h: 0.75 },
+          { x: -13.0, y: -9.5, rx: 1.20, ry: 0.90, h: 0.68, dark: true },
+          { x: -1.5, y: -12.5, rx: 1.45, ry: 1.10, h: 0.82 },
+          { x: 11.5, y: -9.0, rx: 1.00, ry: 0.85, h: 0.58, dark: true }
+        ],
+        reeds: [
+          { x: -10.0, y: 9.5, ang: 2.0, count: 5, len: 5.2, w: 0.85, spread: 1.3 },
+          { x: 13.0, y: 7.0, ang: 0.9, count: 4, len: 4.5, w: 0.85, spread: 1.2 },
+          { x: -19.5, y: -2.5, ang: 3.8, count: 4, len: 4.2, w: 0.85, spread: 1.2 }
+        ] }
+    ]
+  },
+  floor_riverbank: {
+    name: "floor_riverbank",
+    macro: [-5, 0, 26],
+    variants: [
+      { label: "A - gentle shore: mud/pebble strip, 7 stones, 2 reed fans, 2 pads",
+        ...BASE_WAVE,
+        y0: -1.0, a1: 3.0, ph1: 0.7, a2: 1.0, ph2: 2.0,
+        rings: [{ x: -6, y: -9, rs: [2.3, 3.9] }, { x: 12, y: -14, rs: [2.4, 4.0, 5.6] }],
+        pads: [{ x: -15, y: -9.5, r: 2.2, rot: 0.5, tone: "#5B9442" },
+               { x: 6.5, y: -18.0, r: 1.85, rot: 3.1, tone: "#4F8B3A" }],
+        lilies: [],
+        stones: [
+          { x: -19, dc: 0.2, rx: 1.30, ry: 1.00, h: 0.75 },
+          { x: -11, dc: -0.2, rx: 1.05, ry: 0.85, h: 0.62, dark: true },
+          { x: -2, dc: 0.5, rx: 1.45, ry: 1.10, h: 0.82 },
+          { x: 6, dc: 0.1, rx: 1.10, ry: 0.90, h: 0.66 },
+          { x: 14, dc: 0.6, rx: 1.25, ry: 0.95, h: 0.72, dark: true },
+          { x: 21, dc: 0.2, rx: 1.00, ry: 0.82, h: 0.58 }
+        ],
+        reeds: [
+          { x: -7, dc: 1.2, ang: -1.3, count: 5, len: 5.0, w: 0.85, spread: 1.3 },
+          { x: 10, dc: 1.4, ang: -1.9, count: 4, len: 4.5, w: 0.85, spread: 1.2 },
+          { x: 18, dc: 6.5, ang: -1.5, count: 4, len: 3.6, w: 0.80, spread: 1.4 }
+        ] },
+      { label: "B - curving shore: wider mud shelf, 8 stones, 3 reed fans, 3 pads",
+        ...BASE_WAVE,
+        y0: -0.5, a1: 3.6, ph1: 2.2, a2: 1.2, ph2: 0.4,
+        rings: [{ x: -10, y: -10, rs: [2.4, 4.0, 5.6] }, { x: 11, y: -12, rs: [2.2, 3.8] }],
+        pads: [{ x: -18, y: -11, r: 2.15, rot: 1.4, tone: "#5B9442" },
+               { x: -4, y: -13.5, r: 1.8, rot: 4.0, tone: "#63A047" },
+               { x: 15, y: -17, r: 1.6, rot: 2.4, tone: "#4F8B3A" }],
+        lilies: [],
+        stones: [
+          { x: -21, dc: 0.4, rx: 1.20, ry: 0.95, h: 0.70 },
+          { x: -14, dc: -0.1, rx: 1.40, ry: 1.05, h: 0.78, dark: true },
+          { x: -6, dc: 0.6, rx: 1.05, ry: 0.85, h: 0.62 },
+          { x: 1, dc: 0.2, rx: 1.30, ry: 1.00, h: 0.74 },
+          { x: 8, dc: 0.7, rx: 1.10, ry: 0.88, h: 0.64, dark: true },
+          { x: 15, dc: 0.2, rx: 1.45, ry: 1.08, h: 0.82 },
+          { x: 22, dc: 0.6, rx: 1.00, ry: 0.84, h: 0.58, dark: true }
+        ],
+        reeds: [
+          { x: -16, dc: 1.3, ang: -1.5, count: 5, len: 5.2, w: 0.85, spread: 1.3 },
+          { x: 3, dc: 1.4, ang: -1.9, count: 4, len: 4.6, w: 0.85, spread: 1.2 },
+          { x: 14, dc: 1.2, ang: -1.1, count: 5, len: 5.0, w: 0.85, spread: 1.3 }
+        ] }
+    ]
+  }
+};
+
+/* ---------------- plate / macro drawing ---------------- */
+function drawPlate(name, opts) {
+  opts = opts || {};
+  const spec = SPECS[name];
+  const V = (opts.variant | 0) % spec.variants.length;
+  const cfg = spec.variants[V];
+  const seed = (opts.seed || 7) + V * 131;
+  const rng = mulberry32(seed);
+  setScreen();
+  const bg = ctx.createRadialGradient(OX, OY - 20, 60, OX, OY, 620);
+  if (CLAY) {
+    bg.addColorStop(0, "#d9d6cd"); bg.addColorStop(0.72, "#cfccc3"); bg.addColorStop(1, "#c2bfb6");
+  } else {
+    bg.addColorStop(0, "#F2EDE0"); bg.addColorStop(0.72, "#EAE4D5"); bg.addColorStop(1, "#DFD7C4");
+  }
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  drawSlab(CLAY ? "#96938a" : "#5D4A38", CLAY ? "#807d75" : "#473729");
+  const terrain = makeWaterTerrain(name, cfg, rng, seed);
+  terrain.draw();
+
+  const items = [], shadows = [];
+  // lily pads (crisp overlay following the heightfield pad bumps)
+  for (const p of (cfg.pads || [])) items.push(padItem(terrain, p));
+  for (const fl of (cfg.lilies || [])) items.push(lilyItem(terrain, fl.x, fl.y, fl.R, fl.rot || 0));
+  for (const st of (cfg.stones || [])) {
+    const y = st.y != null ? st.y : terrain.shoreY(st.x) + st.dc;
+    const z0 = terrain.heightAt(st.x, y);
+    items.push(addPebble(rng, st.x, y, z0 - 0.04, st.rx, st.ry, st.h,
+              st.dark ? STONE_DARK : STONE_COLS, { n: 7 }));
+  }
+  for (const rd of (cfg.reeds || [])) {
+    const y = rd.y != null ? rd.y : terrain.shoreY(rd.x) + rd.dc;
+    items.push(reedItem(terrain, rng, rd.x, y, rd));
+  }
+  for (const it of items) if (it.shadow) shadows.push(it.shadow);
+  drawShadows(shadows);
+  items.sort((a, b) => a.depth - b.depth);
+  for (const it of items) it.draw();
+
+  // crisp rim
+  setScreen();
+  ctx.lineJoin = "round";
+  const topPts = [P(-25.4, -25.4, 0), P(25.4, -25.4, 0), P(25.4, 25.4, 0), P(-25.4, 25.4, 0)];
+  ctx.beginPath();
+  ctx.moveTo(topPts[0][0], topPts[0][1]);
+  for (let i = 1; i < 4; i++) ctx.lineTo(topPts[i][0], topPts[i][1]);
+  ctx.closePath();
+  ctx.strokeStyle = CLAY ? "rgba(40,38,32,0.82)" : "rgba(40,34,26,0.82)";
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(topPts[3][0], topPts[3][1]);
+  ctx.lineTo(topPts[0][0], topPts[0][1]);
+  ctx.lineTo(topPts[1][0], topPts[1][1]);
+  ctx.strokeStyle = "rgba(255,246,214,0.30)";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  window.__meta = { name, variant: V, label: cfg.label, clay: CLAY };
+  window.__done = true;
+  return window.__meta;
+}
+
+function drawMacro(name, opts) {
+  opts = opts || {};
+  const spec = SPECS[name];
+  const V = (opts.variant | 0) % spec.variants.length;
+  const cfg = spec.variants[V];
+  const seed = (opts.seed || 7) + V * 131;
+  const macro = spec.macro || [0, 0, 26];
+  const cx = macro[0], cy = macro[1], size = macro[2];
+  setScreen();
+  ctx.fillStyle = CLAY ? "#cfccc3" : "#EAE4D5";
+  ctx.fillRect(0, 0, W, H);
+  const px0 = 150, py0 = 50, ps = 640;      // 640 x 640 px swatch
+  const M = 96, cell = size / M;
+  const Lx = -0.50, Ly = -0.30, Lz = 0.81;
+  const Ln = Math.hypot(Lx, Ly, Lz);
+  const lx = Lx / Ln, ly = Ly / Ln, lz = Lz / Ln;
+  for (let j = 0; j < M; j++) {
+    for (let i = 0; i < M; i++) {
+      const x = cx - size / 2 + (i + 0.5) * cell;
+      const y = cy + size / 2 - (j + 0.5) * cell;
+      const e = (name === "floor_water") ? null : null;
+      const c0 = macroEval(name, cfg, seed, x, y);
+      const dzdx = (macroEval(name, cfg, seed, x + 0.15, y).z - macroEval(name, cfg, seed, x - 0.15, y).z) / 0.30;
+      const dzdy = (macroEval(name, cfg, seed, x, y + 0.15).z - macroEval(name, cfg, seed, x, y - 0.15).z) / 0.30;
+      const inv = 1 / Math.hypot(dzdx, dzdy, 1);
+      const dot = (-dzdx * inv) * lx + (-dzdy * inv) * ly + inv * lz;
+      const sh = 0.55 + 0.70 * Math.max(0, dot);
+      const r = clamp(Math.round(c0.rgb[0] * sh), 0, 255);
+      const g = clamp(Math.round(c0.rgb[1] * sh), 0, 255);
+      const b = clamp(Math.round(c0.rgb[2] * sh), 0, 255);
+      ctx.fillStyle = `rgb(${r},${g},${b})`;
+      const sx = px0 + i * (ps / M), sy = py0 + j * (ps / M);
+      ctx.fillRect(sx, sy, ps / M + 0.6, ps / M + 0.6);
+    }
+  }
+  // label strip is external on the board; frame the swatch
+  ctx.strokeStyle = "rgba(35,30,24,0.8)";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(px0, py0, ps, ps);
+  window.__meta = { name, variant: V, macro: true, clay: CLAY, window: macro };
+  window.__done = true;
+  return window.__meta;
+}
+function macroEval(name, cfg, seed, x, y) {
+  if (name === "floor_water") {
+    const wi = waterInfo(x, y, cfg, seed);
+    return { z: WL + wi.dz, rgb: waterRgb(wi, x, y, seed, cfg) };
+  }
+  if (name === "floor_pond") {
+    const r = pondRadius(x, y, cfg, seed);
+    const wi = waterInfo(x, y, cfg, seed);
+    const li = landInfo(x, y, seed);
+    const waterMask = 1 - smoothstep(0.985, 1.025, r);
+    const bank = 0.94 * smoothstep(0.995, 1.24, r);
+    const landZ = WL + bank + 0.06 * li.n2 - 0.42 * li.weave * smoothstep(1.04, 1.14, r);
+    const wz = WL + wi.dz;
+    const z = landZ * (1 - waterMask) + wz * waterMask;
+    if (waterMask > 0.5) return { z, rgb: pondWaterRgb(r, wi, x, y, seed, cfg) };
+    if (r < 1.22) return { z, rgb: shoreRgb(r - 1.02, li, x, y, seed) };
+    const m = landMat(li, x, y, seed);
+    return { z, rgb: landColRgb(m, li, x, y, seed) };
+  }
+  const ys = shoreY(x, cfg);
+  const d = y - ys;
+  const wi = waterInfo(x, y, cfg, seed);
+  const li = landInfo(x, y, seed);
+  const waterMask = 1 - smoothstep(-0.30, 0.30, d);
+  const bank = 0.95 * smoothstep(0.10, 1.45, d);
+  const landZ = WL + bank + 0.07 * li.n2 - 0.42 * li.weave * smoothstep(1.15, 1.65, d);
+  const wz = WL + wi.dz;
+  const z = landZ * (1 - waterMask) + wz * waterMask;
+  if (waterMask > 0.5) return { z, rgb: shoreWaterRgb(d, wi, x, y, seed, cfg) };
+  if (d < 1.9) return { z, rgb: shoreRgb(d, li, x, y, seed) };
+  const m = landMat(li, x, y, seed);
+  return { z, rgb: landColRgb(m, li, x, y, seed) };
+}
+
+window.renderIso = function (name, opts) {
+  window.__done = false;
+  opts = opts || {};
+  if (opts.macro) return drawMacro(name, opts);
+  return drawPlate(name, opts);
+};
+window.__ready = true;
+if (!QS.get("bare")) drawPlate("floor_water", { variant: 0, seed: 7 });
+</script>
+</body></html>

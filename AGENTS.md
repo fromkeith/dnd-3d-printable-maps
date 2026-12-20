@@ -42,6 +42,13 @@
    work, run `src/verify_nature.py` (Phase 4) and read
    `tmp/verify/<tag>/report.md`; the operational loop, rubric and validator prompt
    are in `docs/AGENT-LOOP.md`.
+   **Art-first sets** (new concept-driven themes/sets/parts) also follow
+   **`docs/ART-FLOW.md`**: draw concepts in isometric with a colour-removed clay
+   plate and a texture macro study, build geometry **mono-first**, and run
+   separate fresh blind reads on clay (form) and painted (surface) renders
+   before asking for review. Floors are low-relief fused texture, never standing
+   props; walls hide the foot core under a natural bank. The agent owns this
+   pre-flight; the human is asked only for direction/taste/scope.
 
 5. **Every fit and every spec dimension is a standing gate in `src/checks.py`.**
    `src/build.py` runs `checks.run_checks()` and exits nonzero on any regression.
@@ -112,7 +119,7 @@ plates and writes **one STL + one 3MF per plate** into that part's set folder:
 a per-set manifest, README and `web/bulk_<run>_<set>.glb` preview. There is no
 root `exports/` for bulk. It never rebuilds geometry and gates each plate
 (z=0, inside the bed, no touching parts, expected shell count, R7.13).
-Presets: `floor-set`, `wall-set`, `wall-2x1-set`, `nature-set`, `prop-set`;
+Presets: `floor-set`, `wall-set`, `wall-2x1-set`, `prop-set`;
 custom runs use `--parts name=count,...`.
 
 Stacking is opt-in: `--stack N` puts up to N copies in each X/Y column (9
@@ -157,6 +164,11 @@ conventions) so the tiles mix with existing OpenForge sets. The **first map**
 built with it is the **Dwarven Vault** (the `dwarven` theme set); further maps
 are new theme sets on the same system.
 
+**Printer detail floor:** all tiles and relief are authored for the **Bambu Lab
+A1 mini with a 0.4 mm nozzle** (0.20 mm reference layers): details below 0.6 mm
+(R1.1) do not survive slicing/printing, and steps shallower than ~0.20 mm read
+only as a faint surface change. See `docs/OPENFORGE-SPEC.md`.
+
 ## Layout (see the skill's "Project layout")
 
 - `src/` — all Python builders (source of truth: `src/build.py` + PARAMETERS);
@@ -164,7 +176,7 @@ are new theme sets on the same system.
   `src/sets.py` derives the theme sets, their GLBs/READMEs and the landing page;
   `src/shoot_sets.py` renders the per-part set screenshots. Python that exists
   for one set alone lives in that set's folder (`sets/<set>/src/`) behind a
-  two-line `src/` shim (`nature.py`, `build_templates.py`); shared code stays here.
+  two-line `src/` shim (`nature2.py`, `build_templates.py`); shared code stays here.
 - `sets/<set>/bulk/<run>/` - generated plate STL/3MF print runs, named after the
   item on the plate (gitignored)
 - `sets/<set>/` — the set's **home**: generated `README.md` part table, `img/`
@@ -174,8 +186,8 @@ are new theme sets on the same system.
 - `web/` — set GLBs (`<set>.glb`), demo GLBs, viewers, generated landing page
 - `docs/` — INDEX.md, SETS.md, DESIGN-RULES.md, OPENFORGE-SPEC.md, BASES.md,
   BULK-PRINT.md, SHAPE-GUIDE.md, SHAPE-TECHNIQUES.md, ASSEMBLY.md,
-  NATURE-RENDERING.md, NATURE-KIT.md, AGENT-LOOP.md, VERIFY-NATURE.md,
-  `reference/nature/` (palette + photo slots)
+  NATURE-RENDERING.md, ART-FLOW.md, AGENT-LOOP.md, VERIFY-NATURE.md,
+  `reference/nature/` (verifier palette + photo slots)
 - `tmp/` — **all** scratch/temp work (gitignored)
 - `.opencode/skills/3d-print-modeling/` — installed skill
 

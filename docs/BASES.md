@@ -247,7 +247,7 @@ normal `base_swall_2x1` glued locating-boss joint. `geo.corner_arms()` owns that
 the demos (`web/wrap.glb`, `web/assembly.glb`) and `checks.py` cannot drift
 apart. The former one-piece `wall_corner` + `base_corner` are retired.
 
-`vault_wheel` (the round door's moving part), props and nature do **not** have
+`vault_wheel` (the round door's moving part) and props do **not** have
 bases. If you need themes for them, add `base_shelf`, `base_brazier`,
 `base_tree`, etc. following the same rules. The vault frame itself is a wall
 surface: it prints lying on its **back** (`build.PRINT_ROT`) so the round bore is
@@ -256,6 +256,9 @@ base like every other wall.
 
 ## Rules that always apply
 
+- **Printer detail floor:** Bambu Lab A1 mini, **0.4 mm nozzle** (0.20 mm reference
+  layers): detail below 0.6 mm (R1.1) does not survive printing, and shallow
+  relief below ~0.20 mm reads only as a step. Author all tile relief to that floor.
 - **Read `docs/DESIGN-RULES.md`** before geometry, cite numbers (R1–R8).
 - **Named clearances only** (`params.py`): no magic 0.25s.
 - **Magnets:** hole = nominal magnet + clearance (R1.12); verify radial, depth and

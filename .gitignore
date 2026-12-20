@@ -14,3 +14,4 @@ sets/*/bulk/
 web/lab_*.glb
 web/bulk_*.glb
 result.json
+web/_clay_*.glb

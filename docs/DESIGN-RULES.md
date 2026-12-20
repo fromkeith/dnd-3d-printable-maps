@@ -1,7 +1,7 @@
 # 3D DESIGN RULES (mandatory, all agents: Claude / Grok / Codex / Kimi)
 
 Hard rules for every parametric-CAD project in this workspace (Python + trimesh/manifold3d,
-FDM printing on a Bambu A1, 0.4 mm nozzle, PLA/PETG). Every one of these was paid for with
+FDM printing on a Bambu Lab A1 mini, 0.4 mm nozzle, PLA/PETG). Every one of these was paid for with
 a failed print or a physically un-assemblable part that passed all renders. Read this
 BEFORE touching geometry. Cite rules by number in reviews and fix ledgers (e.g. "violates
 R3.1"). R1 printability, R2 clearances, R3 assembly, R4 fasteners, R5 load paths, R6
@@ -13,7 +13,11 @@ cross-project floor.
 
 - **R1.1 Minimum feature 0.6 mm; structural walls >= 0.8 mm.** Anything thinner is
   silently smoothed away by the slicer (Arachne), it will not exist in the print. Walls in
-  multiples of 0.4 slice cleanest. Load-bearing: >= 0.8.
+  multiples of 0.4 slice cleanest. Load-bearing: >= 0.8. **Texture relief** (0.4 mm
+  nozzle, 0.20 mm layers) is only legible at >= 0.6 mm width and must be a real step:
+  flat-floored grooves >= 0.8 mm wide, >= 0.4 mm deep (2 layers), on a >= 0.20 mm grid;
+  shallower smooth humps print as colour-only noise (`docs/OPENFORGE-SPEC.md` printer
+  floor, `docs/ART-FLOW.md`).
 - **R1.2 Overhangs <= 45 deg self-support; flat internal ceilings do not print.** Close a
   cavity with a 45 deg gable/taper, or open it upward. Support inside internal features is
   unremovable, design it out, don't "let support handle it".

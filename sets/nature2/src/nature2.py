@@ -431,7 +431,7 @@ def _add_chip(parts, paint, pane, xs, rng, cx, cy, rx, ry, relief,
 
 
 def _patch_clusters(parts, paint, pane, xs, rng, T, kind, n_clusters, r_range,
-                    pick=None, pad_h=0.22):
+                    pick=None, pad_h=0.42):
     """Crisp lobed ground patches: clusters of 1-3 low irregular pads."""
     placed, tries = 0, 0
     while placed < n_clusters and tries < 80 * n_clusters:
@@ -479,7 +479,7 @@ def _leaf_outline(L, W):
     return Polygon(pts)
 
 
-def _vein_local(L, w=0.26):
+def _vein_local(L, w=0.60):
     return Polygon([(-w / 2, -0.42 * L), (w / 2, -0.42 * L),
                     (w / 2, 0.40 * L), (-w / 2, 0.40 * L)])
 
@@ -504,7 +504,7 @@ def _xf_poly(poly, cx, cy, ang):
     return Polygon(pts)
 
 
-def _ridge_local(L, w=0.28, h=0.11, z0=0.54, y0=0.42, y1=0.40):
+def _ridge_local(L, w=0.60, h=0.20, z0=0.62, y0=0.42, y1=0.40):
     """Fine triangular midrib prism in the leaf's local frame."""
     tri = [(-w / 2, z0), (w / 2, z0), (0.0, z0 + h)]
     verts = []
@@ -521,7 +521,7 @@ def _ridge_local(L, w=0.28, h=0.11, z0=0.54, y0=0.42, y1=0.40):
     return m
 
 
-def _leaf_mesh(cx, cy, z0, L, W, ang, t1, t2, thick=0.60, bend=0.0):
+def _leaf_mesh(cx, cy, z0, L, W, ang, t1, t2, thick=0.68, bend=0.0):
     blade = trimesh.creation.extrude_polygon(_leaf_outline(L, W), height=thick)
     # chamfer the blade edge: inset the top face so the leaf reads as a thin
     # blade with a soft bevel instead of a slab with vertical walls
@@ -545,12 +545,12 @@ def _leaf_mesh(cx, cy, z0, L, W, ang, t1, t2, thick=0.60, bend=0.0):
 
 
 def _place_leaf(parts, paint, pane, xs, cx, cy, L, W, ang, kind, rng,
-                thick=0.60):
+                thick=0.68):
     """Add a leaf (+ wrapped copies) and its paint footprints. False if on grid."""
     T = P.TILE
     bend = rng.uniform(-1.0, 1.0)
     outline = _bend_poly(_leaf_outline(L, W), L, bend)
-    vein = _bend_poly(_vein_local(L, 0.26), L, bend)
+    vein = _bend_poly(_vein_local(L, 0.60), L, bend)
     world = _xf_poly(outline, cx, cy, ang)
     if not _clears_grid(world, 0.10):
         return False
@@ -596,8 +596,8 @@ def floor_litter(seed: int = 1) -> trimesh.Trimesh:
             continue
         lo = _sample(pane, xs, cx, cy)
         for wx, wy in _wrap_copies(cx, cy, L / 2 + 0.3, T):
-            m = trimesh.creation.box(extents=[L, 0.72, 0.72])
-            m.apply_transform(translation_matrix([wx, wy, lo + 0.16])
+            m = trimesh.creation.box(extents=[L, 0.84, 0.84])
+            m.apply_transform(translation_matrix([wx, wy, lo + 0.22])
                               @ rotation_matrix(ang, [0, 0, 1]))
             parts.append(m)
             paint.add("wood", affinity.translate(fp, xoff=wx - cx, yoff=wy - cy),
@@ -612,8 +612,8 @@ def floor_litter(seed: int = 1) -> trimesh.Trimesh:
         cx = rng.uniform(-T / 2 + 1.6, T / 2 - 1.6)
         cy = rng.uniform(-T / 2 + 1.6, T / 2 - 1.6)
         if _add_chip(parts, paint, pane, xs, rng, cx, cy,
-                     rng.uniform(0.34, 0.62), rng.uniform(0.28, 0.48),
-                     rng.uniform(0.12, 0.20), kind="stone", sides=5,
+                     rng.uniform(0.42, 0.72), rng.uniform(0.34, 0.56),
+                     rng.uniform(0.34, 0.46), kind="stone", sides=5,
                      taper=0.70, jitter=(0.80, 1.06)):
             n_stone += 1
 
@@ -630,7 +630,7 @@ def floor_litter(seed: int = 1) -> trimesh.Trimesh:
         r = rng.random()
         kind = "wood" if r < 0.38 else ("leaf" if r < 0.82 else "moss")
         if _place_leaf(parts, paint, pane, xs, cx, cy, L, Wd, ang, kind, rng,
-                       thick=0.52):
+                       thick=0.66):
             n_small += 1
 
     # 20 hero leaves on a jittered 5 x 4 grid so they spread over the tile:
@@ -672,9 +672,9 @@ def floor_bedrock(seed: int = 2) -> trimesh.Trimesh:
     joints.
     """
     T, rim = P.TILE, P.TILE - 2 * P.LOCATE_CLEAR
-    xs, base = _soil_base(seed + 200, level=0.36, amp=0.10, grain=0.07)
+    xs, base = _soil_base(seed + 200, level=0.36, amp=0.14, grain=0.12)
     pane = _pane(base)
-    paint = _Paint(base="stone")
+    paint = _Paint(base="bedrock")
     body = _heightfield_solid(xs, xs, pane, -0.5)
     rng = np.random.default_rng(seed + 2)
 
@@ -710,24 +710,24 @@ def floor_bedrock(seed: int = 2) -> trimesh.Trimesh:
         ring.append(ring[0])
         line = LineString(ring)
         perim = line.length
-        n_chip = max(4, int(round(perim / 1.55)))
+        n_chip = max(3, int(round(perim / 2.15)))
         for k in range(n_chip):
-            if rng.random() < 0.42:
+            if rng.random() < 0.30:
                 continue
             s = (k + rng.uniform(0.2, 0.8)) / n_chip
             pt = line.interpolate(s * perim)
             p0 = line.interpolate(max(0.0, s * perim - 0.4))
             p1 = line.interpolate(min(perim, s * perim + 0.4))
             ang = math.atan2(p1.y - p0.y, p1.x - p0.x)
-            rl = rng.uniform(0.36, 0.64)
-            rw = rng.uniform(0.17, 0.26)
+            rl = rng.uniform(0.52, 0.82)
+            rw = rng.uniform(0.32, 0.45)
             poly = _poly_from_polar(pt.x, pt.y, rl, rw, rng, n=6,
                                     jitter=(0.80, 1.04), ang=ang)
-            if poly.area < 0.10 or not _clears_grid(poly, 0.16):
+            if poly.area < 0.22 or not _clears_grid(poly, 0.16):
                 continue
             if rng.random() < 0.45:
-                # small shallow pebble-shaped pit cut into the slab (reads
-                # dark in any light, no raised studs on a floor minis stand on)
+                # pebble-shaped pit cut into the slab; printer-readable depth
+                # (>= 0.34 mm, about two 0.2 mm layers; R1.1 width >= 0.64 mm)
                 top_poly = affinity.scale(poly, xfact=1.14, yfact=1.14,
                                           origin="centroid")
                 if not _clears_grid(top_poly, 0.14):
@@ -735,20 +735,20 @@ def floor_bedrock(seed: int = 2) -> trimesh.Trimesh:
                 for wx, wy in _wrap_copies(pt.x, pt.y, rl * 1.4 + 0.25, T):
                     pp = affinity.translate(top_poly, xoff=wx - pt.x, yoff=wy - pt.y)
                     lo, hi = _poly_span(pane, xs, pp)
-                    depth = rng.uniform(0.13, 0.18)
+                    depth = rng.uniform(0.34, 0.46)
                     zf = hi - depth
                     cut = trimesh.creation.extrude_polygon(pp, height=hi + 0.5 - zf)
                     cut.apply_translation([0.0, 0.0, zf])
                     pit_cutters.append(cut)
-                    paint.add("pebble", pp, zmin=zf - 0.05)
+                    paint.add("cliff", pp, zmin=zf - 0.05)
             else:
                 for wx, wy in _wrap_copies(pt.x, pt.y, rl * 1.15 + 0.25, T):
                     pp = affinity.translate(poly, xoff=wx - pt.x, yoff=wy - pt.y)
                     lo, hi = _poly_span(pane, xs, pp)
-                    relief = rng.uniform(0.07, 0.11)
+                    relief = rng.uniform(0.34, 0.46)
                     raised.append(_faceted(pp, lo - 0.12, hi + relief, taper=0.72,
-                                           top_jitter=0.015, rng=rng))
-                    paint.add("pebble", pp, zmin=hi + 0.03)
+                                           top_jitter=0.02, rng=rng))
+                    paint.add("cliff", pp, zmin=hi + 0.03)
 
     if pit_cutters:
         slab = difference([slab, union(pit_cutters, engine="manifold")],
@@ -782,14 +782,14 @@ def floor_bedrock(seed: int = 2) -> trimesh.Trimesh:
         if not ok:
             continue
         for bx, by, poly in polys:
-            hgt = (rng.uniform(0.44, 0.58) if poly.area > 2.5
-                   else rng.uniform(0.32, 0.44))
+            hgt = (rng.uniform(0.62, 0.84) if poly.area > 2.5
+                   else rng.uniform(0.48, 0.62))
             for wx, wy in _wrap_copies(bx, by, _reach(poly, bx, by), T):
                 pp = affinity.translate(poly, xoff=wx - bx, yoff=wy - by)
                 lo, hi = _poly_span(pane, xs, pp)
                 raised.append(_faceted(pp, lo - 0.12, hi + hgt, taper=0.82,
                                        top_jitter=0.07, rng=rng))
-                paint.add("moss", pp, zmin=hi + 0.03)
+                paint.add("moss_wall", pp, zmin=hi + 0.03)
         placed += 1
 
     body = union([slab] + raised, engine="manifold")
@@ -860,8 +860,32 @@ def _field_mask(X, Y):
 
 
 def _relief(v):
-    """Steep blob shoulder: 0 below 0.10, full above 0.46 (crisp patch edges)."""
-    return _smoothstep(0.10, 0.46, np.clip(v, 0.0, 1.0))
+    """Steep blob shoulder: 0 below 0.12, full above 0.40 (crisp patch edges)."""
+    return _smoothstep(0.12, 0.40, np.clip(v, 0.0, 1.0))
+
+
+def _line_dist(coord, period, offset=0.0):
+    """Signed distance (mm) to the nearest line of a periodic family."""
+    half = 0.5 * period
+    return (coord - offset + half) % period - half
+
+
+def _groove(dist, hw, wall=0.16):
+    """Flat-floored groove mask: 1 for |dist| < hw-wall, 0 beyond hw.
+
+    Authored for the 0.4 mm nozzle: the caller picks hw so the groove is
+    >= 0.4 mm per side (>= 0.8 mm full width) and >= 0.36 mm deep.
+    """
+    return 1.0 - _smoothstep(hw - wall, hw, np.abs(dist))
+
+
+def _cell_xy(X, Y, ax, ay, stagger=0.5):
+    """Local (dx, dy) from the nearest centre of a staggered/brick grid."""
+    row = np.round(Y / ay)
+    xoff = np.mod(row, 2.0) * stagger * ax
+    col = np.round((X - xoff) / ax)
+    cx = col * ax + xoff
+    return X - cx, Y - row * ay
 
 
 def _low_blade(parts, paint, rng, zfield, xs, cx, cy, L, W, ang, h,
@@ -909,12 +933,12 @@ def _place_low_sprigs(parts, paint, rng, zfield, xs, base_field, soil_idx,
     for cx, cy in pts:
         mean = rng.uniform(0.0, 2.0 * math.pi)
         nb = int(rng.integers(3, 6))
-        L0 = rng.uniform(1.8, 2.35)
+        L0 = rng.uniform(2.05, 2.55)
         for i in range(nb):
             ang = mean + ((i + 0.5) / nb - 0.5) * 2.5 + rng.uniform(-0.18, 0.18)
             L = L0 * rng.uniform(0.82, 1.08)
-            W = rng.uniform(0.70, 0.90)
-            h = rng.uniform(0.26, 0.36)
+            W = rng.uniform(0.98, 1.18)
+            h = rng.uniform(0.52, 0.70)
             bx = cx + math.cos(ang) * L * 0.34
             by = cy + math.sin(ang) * L * 0.34
             if _low_blade(parts, paint, rng, zfield, xs, bx, by, L, W, ang, h):
@@ -962,26 +986,30 @@ def _rosette_cover(X, Y, rosettes):
         a = np.arctan2(dy, dx)
         inside = _smoothstep(1.06, 0.94, rn)
         pet = 0.5 - 0.5 * np.cos(8.0 * a + ph)
-        gmask = _smoothstep(0.35, 0.62, pet)
-        rmask = _smoothstep(0.30, 0.42, rn) * _smoothstep(1.00, 0.86, rn)
-        ring = np.exp(-((rn - 0.34) / 0.055) ** 2)
-        boss = _smoothstep(0.40, 0.24, rn)
-        nub = _smoothstep(0.15, 0.06, rn)
-        rose = (0.42 * inside - 0.36 * gmask * rmask - 0.24 * ring
-                + 0.26 * boss + 0.07 * nub)
+        # >0.7 mm wide flat-bottomed petal grooves clear of the disc rim
+        gmask = _smoothstep(0.30, 0.68, pet)
+        rmask = _smoothstep(0.40, 0.52, rn) * _smoothstep(0.99, 0.86, rn)
+        boss = _smoothstep(0.46, 0.30, rn)
+        # printer-depth relief: 0.62 mm disc, 0.60 mm petal grooves, boss 0.34
+        rose = (0.62 * inside - 0.60 * gmask * rmask + 0.34 * boss)
         dz += rose
         cover = np.maximum(cover, inside)
     return dz, cover
 
 
-def _turf_terrain(seed, rng, leaf_n, moss_n, soil_n, shoulder=0.62,
+def _turf_terrain(seed, rng, leaf_n, moss_n, soil_n, shoulder=0.78,
                   rosettes=None):
-    """Low relief turf with real 3D micro-texture (no standing props).
+    """Turf texture authored for the 0.4 mm nozzle / 0.2 mm layers.
 
-    Leaf patches get a quilted clump-cell texture, moss cushions a diamond
-    crosshatch + dimple pits, the base turf wavy stitched comb grooves, and
-    soil peeks a stippled grit texture. Optional `rosettes` emboss flat daisy
-    medallions (carved petal grooves + centre boss) straight into the surface.
+    Every pattern is a flat-floored, sharp-walled groove (>= 0.8 mm wide,
+    >= 0.40 mm deep = 2+ layers) on a 0.21 mm grid, noise-warped and worn:
+    base turf = basket-weave/herringbone stitch (rows 6.2 mm apart, 3.6 mm
+    stitch pitch flipping direction each row, 0.46 mm deep grooves); leaf
+    patches = staggered 4.4 x 4.0 mm quilted clump pillows (0.52 mm relief);
+    moss cushions = 4.4 mm diamond crosshatch (0.42 mm) + flat-bottomed
+    2.0-2.6 mm dimples (0.44 mm); soil peeks = 2.0 mm stipple pits (0.42 mm).
+    Optional `rosettes` emboss flat daisy medallions (R 2.45-2.85 mm, 0.62 mm
+    disc, 0.60 mm carved petal grooves, 0.34 mm centre boss).
     """
     T, n = P.TILE, P.NATURE2_TEX_GRID
     xs = np.linspace(-T / 2, T / 2, n + 1)
@@ -989,15 +1017,16 @@ def _turf_terrain(seed, rng, leaf_n, moss_n, soil_n, shoulder=0.62,
     cl_leaf = _blob_clusters(rng, leaf_n, 3.0, 4.8, 2, 3)
     cl_moss = _blob_clusters(rng, moss_n, 2.8, 4.4, 2, 2)
     cl_soil = _blob_clusters(rng, soil_n, 1.0, 1.8, 1, 2)
+    # widen pits to printer-readable flat-bottomed 1.7-2.3 mm dimples
     moss_pits = []
     for subs in cl_moss:
         for (cx, cy, rx, ry, ang) in subs:
-            for _ in range(3):
-                rr = math.sqrt(rng.random()) * 0.58
+            for _ in range(2):
+                rr = math.sqrt(rng.random()) * 0.55
                 aa = rng.uniform(0.0, 2.0 * math.pi)
                 moss_pits.append((cx + math.cos(aa) * rr * rx,
                                   cy + math.sin(aa) * rr * ry,
-                                  rng.uniform(0.44, 0.72)))
+                                  rng.uniform(1.00, 1.28)))
 
     def fields(x, y):
         l0 = _ellipse_field(x, y, cl_leaf)
@@ -1020,59 +1049,53 @@ def _turf_terrain(seed, rng, leaf_n, moss_n, soil_n, shoulder=0.62,
     nat1 = (_value_noise_xy(X, Y, T, 24, seed + 51) - 0.5) * 2.0
     nat2 = (_value_noise_xy(X, Y, T, 40, seed + 53) - 0.5) * 2.0
     nat3 = (_value_noise_xy(X, Y, T, 72, seed + 55) - 0.5) * 2.0
-    # base turf: staggered herringbone stitch/weave of short diagonal grooves,
-    # phase-warped and patchily worn by noise
-    u1 = 0.55 * X + Y + 0.42 * nat2 + 0.18 * nat3
-    u2 = -0.55 * X + Y - 0.36 * nat2 + 0.18 * nat3
-    w1 = X - 0.55 * Y + 0.40 * nat1 + 0.15 * nat3
-    w2 = X + 0.55 * Y - 0.35 * nat1 + 0.15 * nat3
-    a1 = 0.5 + 0.5 * np.cos(k * 22.0 * u1)
-    a2 = 0.5 + 0.5 * np.cos(k * 22.0 * u2)
-    d1 = 0.5 + 0.5 * np.cos(k * 22.0 * w1)
-    d2 = 0.5 + 0.5 * np.cos(k * 22.0 * w2)
-    sel = 0.5 + 0.5 * np.cos(k * 7.0 * X + 0.9 * nat1 + 0.4 * nat2)
-    g1 = _smoothstep(0.70, 0.94, a1) \
-        * (0.30 + 0.70 * _smoothstep(0.25, 0.55, d1)) \
-        * np.clip(0.80 + 0.25 * nat2, 0.50, 1.0)
-    g2 = _smoothstep(0.70, 0.94, a2) \
-        * (0.30 + 0.70 * _smoothstep(0.25, 0.55, d2)) \
-        * np.clip(0.80 - 0.25 * nat2, 0.50, 1.0)
-    wear = np.clip(0.80 + 0.30 * nat1 + 0.16 * nat2, 0.35, 1.05)
-    tex_base = -0.21 * wear * (sel * g1 + (1.0 - sel) * g2) \
-        + 0.025 * nat3 \
-        + 0.020 * (_value_noise_xy(X, Y, T, 110, seed + 57) - 0.5) * 2.0
-    # leaf patches: offset quilted turf-clump pillows with grooves between,
-    # gently warped and depth-modulated by the noise
-    q1 = 0.5 + 0.5 * np.cos(k * 22.0 * (X + 0.30 * nat1)
-                           + 0.55 * np.sin(k * 5.0 * Y) + 0.9 + 0.35 * nat2)
-    q2 = 0.5 + 0.5 * np.cos(k * 26.0 * (Y + 0.30 * nat2)
-                           + 0.55 * np.sin(k * 4.0 * X) + 0.3 + 0.35 * nat1)
-    tex_leaf = 0.30 * (_smoothstep(0.20, 0.58, q1 * q2) - 0.50) \
-        * np.clip(0.86 + 0.20 * nat1, 0.60, 1.05)
-    # moss cushions: diamond crosshatch (noise-warped) + dimple pits
-    mwob = 0.32 * nat1 + 0.12 * nat3
-    m1 = 0.5 + 0.5 * np.cos(
-        k * 20.0 * (X + 0.5 * Y + mwob) + 0.7 * np.sin(k * 4.0 * Y)
-        + 0.35 * nat2)
-    m2 = 0.5 + 0.5 * np.cos(
-        k * 20.0 * (X - 0.5 * Y - mwob) + 0.7 * np.sin(k * 4.0 * X)
-        + 1.4 + 0.35 * nat1)
-    mcross = np.clip(_smoothstep(0.66, 0.95, m1)
-                     + _smoothstep(0.66, 0.95, m2), 0.0, 1.35)
+    # warp shared by all pattern families (max ~0.8 mm, slowly varying)
+    Xw = X + 0.55 * nat1 + 0.18 * nat3
+    Yw = Y + 0.55 * nat2 + 0.18 * nat3
+    wear = np.clip(0.72 + 0.22 * nat1 + 0.14 * nat2, 0.45, 1.0)
+
+    # base turf: basket-weave / herringbone stitch. Flat-topped rows 6.2 mm
+    # apart split by 1.0 mm seam grooves; inside each row 3.6 mm stitch pitch
+    # flips direction every row. Grooves are flat-floored, 0.46 mm deep.
+    row_h = 6.2
+    row = np.floor(Yw / row_h + 0.5)
+    vloc = Yw - row * row_h
+    sdir = np.where(np.mod(row, 2.0) == 0, 1.0, -1.0)
+    seam = _groove(_line_dist(Yw, row_h), 0.50)
+    stitch = _groove(_line_dist(Xw + sdir * 0.72 * vloc, 3.6,
+                                offset=0.37 * row), 0.44)
+    weave = np.clip(0.70 * seam + stitch, 0.0, 1.15)
+    tex_base = -0.46 * wear * weave + 0.015 * nat3
+
+    # leaf patches: staggered 4.4 x 4.0 mm quilted clump pillows with a flat
+    # top and a ~1.0 mm x 0.52 mm groove between clumps
+    ldx, ldy = _cell_xy(Xw, Yw, 4.4, 4.0)
+    lq = ((np.abs(ldx) / 2.2) ** 4 + (np.abs(ldy) / 2.0) ** 4) ** 0.25
+    pillow = 1.0 - _smoothstep(0.74, 1.0, lq)
+    tex_leaf = 0.52 * (pillow - 1.0) \
+        * np.clip(0.86 + 0.16 * nat1, 0.68, 1.0)
+
+    # moss cushions: 4.4 mm diamond crosshatch (0.96 mm wide, 0.42 mm deep
+    # flat grooves) + flat-bottomed 2.0-2.6 mm dimples
+    m1 = _groove(_line_dist(Xw * math.cos(0.60) + Yw * math.sin(0.60),
+                            4.4, offset=0.4), 0.48)
+    m2 = _groove(_line_dist(Xw * math.cos(-0.75) + Yw * math.sin(-0.75),
+                            4.4, offset=1.3), 0.48)
+    mcross = np.clip(m1 + m2, 0.0, 1.25)
     pit = np.zeros_like(X)
     for (px, py, pr) in moss_pits:
-        pit += np.exp(-2.6 * ((X - px) ** 2 + (Y - py) ** 2) / (pr * pr))
-    pit = np.clip(pit, 0.0, 1.30)
-    tex_moss = (-0.19 * mcross - 0.16 * pit) \
-        * np.clip(0.82 + 0.22 * nat1, 0.50, 1.05)
-    # soil peeks: stipple of small raised grit dots (warped/worn) + fine grit
-    soil_cells = (0.5 + 0.5 * np.cos(k * 22.0 * (X + 0.35 * nat2))) \
-        * (0.5 + 0.5 * np.cos(k * 22.0 * (Y + 0.35 * nat1)
-                             + 0.6 * np.sin(k * 3.0 * X)))
-    tex_soil = 0.15 * (_smoothstep(0.45, 0.85, soil_cells) - 0.35) \
-        * np.clip(0.78 + 0.35 * nat1, 0.25, 1.0) \
-        + 0.06 * (_value_noise_xy(X, Y, T, 100, seed + 41) - 0.5) * 2.0 \
-        + 0.025 * nat3
+        pit += 1.0 - _smoothstep(pr - 0.16, pr,
+                                 np.hypot(X - px, Y - py))
+    pit = np.clip(pit, 0.0, 1.0)
+    tex_moss = (-0.42 * mcross - 0.44 * pit) \
+        * np.clip(0.84 + 0.18 * nat1, 0.60, 1.0)
+
+    # soil peeks: staggered 2.0 mm flat-bottomed stipple pits (0.42 mm deep)
+    # in 4.0 x 3.8 mm pitch
+    sdx, sdy = _cell_xy(X + 0.35 * nat2, Y + 0.35 * nat1, 4.0, 3.8)
+    soil_pits = (1.0 - _smoothstep(0.82, 1.02, np.hypot(sdx, sdy))) \
+        * np.clip(0.72 + 0.36 * nat1, 0.30, 1.0)
+    tex_soil = -0.42 * soil_pits + 0.015 * nat3
     # zone weights
     sLc, sMc, sSc = np.clip(sL, 0, 1), np.clip(sM, 0, 1), np.clip(sS, 0, 1)
     tot = sLc + sMc + sSc
@@ -1080,9 +1103,9 @@ def _turf_terrain(seed, rng, leaf_n, moss_n, soil_n, shoulder=0.62,
     wB = 1.0 - np.clip(tot, 0.0, 1.0)
     wL, wM, wS = sLc / den, sMc / den, sSc / den
     tex = wB * tex_base + wL * tex_leaf + wM * tex_moss + wS * tex_soil
-    rough = (0.055 * _fbm_xy(X, Y, T, seed + 3, 4)
-             + 0.045 * nat2 + 0.030 * nat3 + 0.020 * nat1)
-    h = shoulder + 0.42 * sL + 0.30 * sM - 0.36 * sS + rough + tex
+    rough = (0.028 * _fbm_xy(X, Y, T, seed + 3, 4)
+             + 0.026 * nat2 + 0.012 * nat3 + 0.010 * nat1)
+    h = shoulder + 0.55 * sL + 0.40 * sM - 0.42 * sS + rough + tex
     I_MOSS = materials.region_index("moss")
     I_LEAF = materials.region_index("leaf")
     I_MD = materials.region_index("moss_dark")
@@ -1096,7 +1119,7 @@ def _turf_terrain(seed, rng, leaf_n, moss_n, soil_n, shoulder=0.62,
         h = h + dz - cover * (tex - 0.35 * tex_base)
     mask = _field_mask(X, Y)
     z = shoulder + (h - shoulder) * mask
-    z = np.clip(z, 0.22, None)
+    z = np.clip(z, 0.20, None)
 
     def base_field(x, y):
         fl, fm, fs = fields(x, y)
@@ -1116,14 +1139,21 @@ def _turf_terrain(seed, rng, leaf_n, moss_n, soil_n, shoulder=0.62,
             for (cx, cy, R, _ph) in rosettes:
                 rn = np.hypot(xx - cx, yy - cy) / R
                 idx[rn < 0.97] = I_PALE
-                idx[rn < 0.30] = I_GOLD
+                idx[rn < 0.34] = I_GOLD
         return idx
 
     return xs, z, base_field
 
 
-def _earth_terrain(seed, rng, patch_n, damp_n, n_cracks, shoulder=0.62):
-    """Low packed-earth relief with crisscross crackle, mini waves, cracks."""
+def _earth_terrain(seed, rng, patch_n, damp_n, n_cracks, shoulder=1.10):
+    """Packed-earth relief authored for the 0.4 mm nozzle / 0.2 mm layers.
+
+    Three-direction crisscross crackle (flat-floored incised cracks 0.96-1.04
+    mm wide, 0.50-0.58 mm deep, 5.2-5.9 mm pitch), flat-bottomed 2.0 mm
+    dimple stipple (0.40 mm), 3.8 mm pitch parallel mini-wave grooves in damp
+    hollows (1.24 mm wide, 0.44 mm deep) and deep cut cracks (0.76 mm flat
+    floor, 0.72 mm deep) with raised lips; all noise-warped/worn.
+    """
     T, n = P.TILE, P.NATURE2_TEX_GRID
     xs = np.linspace(-T / 2, T / 2, n + 1)
     X, Y = np.meshgrid(xs, xs, indexing="ij")
@@ -1201,57 +1231,56 @@ def _earth_terrain(seed, rng, patch_n, damp_n, n_cracks, shoulder=0.62):
     en1 = (_value_noise_xy(X, Y, T, 24, seed + 51) - 0.5) * 2.0
     en2 = (_value_noise_xy(X, Y, T, 42, seed + 53) - 0.5) * 2.0
     en3 = (_value_noise_xy(X, Y, T, 76, seed + 55) - 0.5) * 2.0
-    # crisscross crackle: three slightly wandering groove directions
+    # shared warp (max ~0.7 mm, slowly varying)
+    Xw = X + 0.48 * en2 + 0.18 * en3
+    Yw = Y + 0.48 * en1 + 0.18 * en3
+    ewear = np.clip(0.72 + 0.24 * en1 + 0.12 * en2, 0.45, 1.0)
+
+    # crisscross crackle: three flat-floored incised crack families, 0.96-1.04
+    # mm wide and 0.50-0.58 mm deep (2-3 layers on the 0.4 nozzle), 5.2-5.9
+    # mm pitch so the crust plates read as big deliberate plates.
     crackle = np.zeros_like(X)
-    for ci, (ang, ph) in enumerate(((0.35, 0.4), (1.42, 1.7), (2.45, 2.9))):
+    for ci, (ang, pitch, hw, ph) in enumerate(((0.35, 5.6, 0.50, 0.4),
+                                               (1.42, 5.2, 0.48, 1.9),
+                                               (2.45, 5.9, 0.52, 3.1))):
         ca, sa = math.cos(ang), math.sin(ang)
-        u = X * ca + Y * sa
-        v = -X * sa + Y * ca
-        wob = (0.48 + 0.10 * ci) * en2 + 0.26 * en1
-        uw = k * 20.0 * (u + wob) + 0.14 * np.sin(k * 3.0 * v + ph) \
-            + 0.50 * en3
-        line = 0.5 + 0.5 * np.cos(uw + ph)
-        crackle += _smoothstep(0.78, 0.96, line) \
-            * np.clip(0.78 + 0.28 * en1 + 0.16 * en3, 0.35, 1.10)
-    crackle = np.clip(crackle, 0.0, 1.5)
-    cwear = np.clip(0.72 + 0.38 * en1 + 0.16 * en2, 0.25, 1.0)
-    # dimple stipple on the base earth (~2.5 mm cells), warped and patchy
-    sx = X + 0.55 * en2 + 0.20 * en3
-    sy = Y + 0.55 * en1 + 0.20 * en3
-    sc = (0.5 + 0.5 * np.cos(k * 20.0 * sx + 0.5 * en2)) \
-        * (0.5 + 0.5 * np.cos(k * 20.0 * sy + 0.6 * en1
-                             + 0.5 * np.sin(k * 3.0 * X)))
-    dimple = _smoothstep(0.45, 0.85, sc) \
-        * np.clip(0.75 + 0.35 * en1, 0.25, 1.0)
-    tex_earth = -cwear * (0.16 + 0.12 * sW) * crackle \
-        - 0.08 * dimple * (1.0 - sW) + 0.025 * en3
-    # damp hollows: parallel wavy ripple grooves (~1.8 mm spacing), warped
+        dist = _line_dist(Xw * ca + Yw * sa, pitch, offset=ph)
+        crackle += _groove(dist, hw) \
+            * np.clip(0.86 + 0.20 * en3, 0.55, 1.0)
+    crackle = np.clip(crackle, 0.0, 1.25)
+    # flat-bottomed 2.0 mm dimple stipple on the base earth (0.40 mm deep)
+    ddx, ddy = _cell_xy(X + 0.35 * en2, Y + 0.35 * en1, 4.2, 4.0)
+    dimple = (1.0 - _smoothstep(0.80, 0.98, np.hypot(ddx, ddy))) \
+        * np.clip(0.76 + 0.28 * en1, 0.30, 1.0)
+    tex_earth = -ewear * (0.50 + 0.10 * sW) * crackle \
+        - 0.40 * dimple * (1.0 - sW) + 0.015 * en3
+    # damp hollows: 3.8 mm-pitch parallel wavy ripple grooves, 1.24 mm wide
+    # flat floors 0.44 mm deep, warped along the crests
     da = 0.45
     dca, dsa = math.cos(da), math.sin(da)
-    du = X * dca + Y * dsa
-    dv = -X * dsa + Y * dca
-    dwob = 0.42 * en2 + 0.20 * en1
-    wline = 0.5 + 0.5 * np.cos(k * 26.0 * (du + dwob)
-                               + 0.45 * np.sin(k * 4.0 * dv + 0.8)
-                               + 0.35 * en3)
-    wwear = np.clip(0.78 + 0.30 * en1 + 0.15 * en3, 0.30, 1.0)
-    wmask = _smoothstep(0.72, 0.94, wline) * wwear
-    tex_damp = -0.20 * wmask
-    rough = (0.050 * _fbm_xy(X, Y, T, seed + 3, 4)
-             + 0.045 * en2 + 0.030 * en3 + 0.020 * en1)
+    du = Xw * dca + Yw * dsa
+    dv = -Xw * dsa + Yw * dca
+    du = du + 0.30 * np.sin(1.9 * dv + 0.8) + 0.22 * en3
+    wmask = _groove(_line_dist(du, 3.8, offset=0.3), 0.62) \
+        * np.clip(0.80 + 0.24 * en1, 0.50, 1.0)
+    tex_damp = -0.44 * wmask
+    rough = (0.028 * _fbm_xy(X, Y, T, seed + 3, 4)
+             + 0.026 * en2 + 0.012 * en3 + 0.010 * en1)
     grain = (_value_noise_xy(X, Y, T, 100, seed + 9) - 0.5) * 2.0
     mask = _field_mask(X, Y)
     groove = np.zeros_like(X)
     if crack_lines:
         d = crack_dist(X, Y)
-        groove = (-0.56 * np.exp(-((d / 0.85) ** 2))
-                  + 0.12 * np.exp(-(((d - 1.20) / 0.52) ** 2)))
-    crust = 0.12 * np.clip(4.0 * sW * (1.0 - sW), 0.0, 1.0) * (1.0 - sD)
-    h = (shoulder + 0.40 * sW - 0.34 * sD + rough + crust
+        # flat-floored 0.76 mm cut, 0.72 mm deep, with a 0.15 mm raised lip
+        groove = (-0.72 * (1.0 - _smoothstep(0.38, 0.58, d))
+                  + 0.16 * _smoothstep(0.60, 0.86, d)
+                  * _smoothstep(1.16, 0.88, d))
+    crust = 0.18 * np.clip(4.0 * sW * (1.0 - sW), 0.0, 1.0) * (1.0 - sD)
+    h = (shoulder + 0.54 * sW - 0.46 * sD + rough + crust
          + (1.0 - sD) * tex_earth + sD * tex_damp
-         + 0.04 * grain + groove)
+         + 0.02 * grain + groove)
     z = shoulder + (h - shoulder) * mask
-    z = np.clip(z, 0.22, None)
+    z = np.clip(z, 0.20, None)
     I_EARTH = materials.region_index("earth")
     I_WOOD = materials.region_index("wood")
     I_DAMP = materials.region_index("damp")
@@ -1269,7 +1298,7 @@ def _earth_terrain(seed, rng, patch_n, damp_n, n_cracks, shoulder=0.62):
             xx, yy = np.broadcast_arrays(np.asarray(x, float),
                                          np.asarray(y, float))
             cd = crack_dist(xx, yy)
-            idx[cd < 0.84] = I_PEB
+            idx[cd < 0.94] = I_PEB
         return idx
 
     return xs, z, base_field, crack_lines
@@ -1279,7 +1308,7 @@ def floor_grass(seed: int = 11) -> trimesh.Trimesh:
     """Round-2 grass = low-relief stitched/quilted turf texture + flat sprigs."""
     T, rim = P.TILE, P.TILE - 2 * P.LOCATE_CLEAR
     rng = np.random.default_rng(seed)
-    shoulder = 0.62
+    shoulder = 0.78
     xs, z, base_field = _turf_terrain(seed + 1100, rng, 10, 10, 5, shoulder)
     body = _heightfield_solid(xs, xs, z, -0.5)
     paint = _Paint(base="moss", base_field=base_field)
@@ -1296,7 +1325,7 @@ def floor_earth(seed: int = 12) -> trimesh.Trimesh:
     """Round-2 dirt = low cracked packed earth with crisscross + ripple texture."""
     T, rim = P.TILE, P.TILE - 2 * P.LOCATE_CLEAR
     rng = np.random.default_rng(seed)
-    shoulder = 0.62
+    shoulder = 1.10
     xs, z, base_field, crack_lines = _earth_terrain(seed + 1200, rng, 10, 8,
                                                     5, shoulder)
     body = _heightfield_solid(xs, xs, z, -0.5)
@@ -1308,11 +1337,11 @@ def floor_earth(seed: int = 12) -> trimesh.Trimesh:
             break
         cx = rng.uniform(-T / 2 + 2.6, T / 2 - 2.6)
         cy = rng.uniform(-T / 2 + 2.6, T / 2 - 2.6)
-        rx = rng.uniform(0.62, 1.12)
+        rx = rng.uniform(0.78, 1.35)
         ry = rx * rng.uniform(0.68, 0.9)
         if _add_chip(parts, paint, z, xs, rng, cx, cy, rx, ry,
-                     rng.uniform(0.32, 0.52), kind="stone", sides=6,
-                     taper=0.60, jitter=(0.72, 1.0), top_jitter=0.03,
+                     rng.uniform(0.55, 0.85), kind="stone", sides=6,
+                     taper=0.60, jitter=(0.72, 1.0), top_jitter=0.04,
                      clear_grid=True, margin=0.18):
             n_peb += 1
     n_grit = 0
@@ -1321,20 +1350,20 @@ def floor_earth(seed: int = 12) -> trimesh.Trimesh:
             break
         cx = rng.uniform(-T / 2 + 2.4, T / 2 - 2.4)
         cy = rng.uniform(-T / 2 + 2.4, T / 2 - 2.4)
-        rx = rng.uniform(0.36, 0.52)
+        rx = rng.uniform(0.42, 0.58)
         ry = rx * rng.uniform(0.74, 0.96)
         if _add_chip(parts, paint, z, xs, rng, cx, cy, rx, ry,
-                     rng.uniform(0.14, 0.22), kind="pebble", sides=6,
-                     taper=0.74, jitter=(0.78, 1.04), top_jitter=0.02,
+                     rng.uniform(0.28, 0.42), kind="pebble", sides=6,
+                     taper=0.72, jitter=(0.78, 1.04), top_jitter=0.02,
                      clear_grid=True, margin=0.16):
             n_grit += 1
     n_clod = 0
     for _ in range(400):
-        if n_clod >= 8:
+        if n_clod >= 6:
             break
-        cx = rng.uniform(-T / 2 + 3.2, T / 2 - 3.2)
-        cy = rng.uniform(-T / 2 + 3.2, T / 2 - 3.2)
-        r = rng.uniform(0.90, 1.45)
+        cx = rng.uniform(-T / 2 + 3.4, T / 2 - 3.4)
+        cy = rng.uniform(-T / 2 + 3.4, T / 2 - 3.4)
+        r = rng.uniform(1.25, 1.85)
         ang = rng.uniform(0.0, math.pi)
         poly = _lobed_blob(cx, cy, r, r * rng.uniform(0.66, 0.92), rng,
                            lobes=int(rng.integers(3, 6)), ang=ang,
@@ -1342,8 +1371,8 @@ def floor_earth(seed: int = 12) -> trimesh.Trimesh:
         if not _clears_grid(poly, 0.18):
             continue
         lo, hi = _poly_span(z, xs, poly)
-        parts.append(_faceted(poly, lo - 0.12, hi + rng.uniform(0.28, 0.44),
-                              taper=0.58, top_jitter=0.04, rng=rng))
+        parts.append(_faceted(poly, lo - 0.12, hi + rng.uniform(0.42, 0.58),
+                              taper=0.72, top_jitter=0.03, rng=rng))
         paint.add("clay", poly, zmin=hi + 0.03)
         n_clod += 1
     body = union(parts, engine="manifold")
@@ -1355,8 +1384,8 @@ def floor_meadow(seed: int = 13) -> trimesh.Trimesh:
     """Round-2 meadow = turf texture + flat embossed daisy medallions."""
     T, rim = P.TILE, P.TILE - 2 * P.LOCATE_CLEAR
     rng = np.random.default_rng(seed)
-    shoulder = 0.62
-    spec = dict(count=12, rMin=2.0, rMax=2.4, gap=0.42,
+    shoulder = 0.78
+    spec = dict(count=10, rMin=2.45, rMax=2.85, gap=0.55,
                 drifts=[[-11.0, 9.0, 7.2, 5.0], [10.0, -8.0, 7.2, 5.0],
                         [11.5, 12.0, 4.8, 3.8]])
     rosettes = _pick_rosettes(rng, spec)
@@ -1371,6 +1400,550 @@ def floor_meadow(seed: int = 13) -> trimesh.Trimesh:
     body = union(parts, engine="manifold")
     body = _grid_cut(body, ztop=shoulder + 0.02)
     return _finish(body, P.NATURE2_MEADOW_H, paint, rim)
+
+
+# ===========================================================================
+# Round-4 water family: water / pond / riverbank (printer-pass surfaces)
+#   floor_water     - tileable open water: sculpted rolling waves (NO pads),
+#                     smooth raised ripple rings around a half-sunk pebble
+#   floor_pond      - CORNER pond: water fills the -X/-Y corner, land wraps
+#                     the other three quadrants (rotating 2-4 tiles builds a
+#                     pond or adds a corner to any water body); crisp bank
+#                     step, mud shore arc, stones, flat reed fans, 2 lily pads
+#                     + one blossom
+#   floor_riverbank - land (+Y) / tileable open water (-Y) with a periodic wavy
+#                     shore in X and the same sculpted waves
+# Water plane local WL = 0.80 (2.30 mm above the base on every tile).
+# ===========================================================================
+WL = 0.80
+# shared wave field seed: all three water surfaces use the SAME periodic wave
+# field, so water edges line up in height when floor_water / floor_riverbank /
+# floor_pond butt at the same orientation.
+_WATER_WAVE_SEED = 1121
+
+# zero-mean wave trains: (m, n, phase, sharp, amp, mean)
+# wavelength = T / hypot(m, n) -> 8.35, 6.67, 8.03 mm
+_WAVE_TRAINS = (
+    (1, 6, 0.40, 2.0, 0.68, 0.375),    # primary rolling swell
+    (-3, 7, 1.70, 2.0, 0.46, 0.375),   # crossing chop
+    (6, 2, 2.90, 2.0, 0.27, 0.375),    # small cross waves (patchy)
+)
+
+
+def _water_field(X, Y, T, seed, ripples=(), pads=()):
+    """Sculpted 3D water waves (not grooves) for the water family.
+
+    Three tileable wave trains (integer cycles across the tile) are phase-
+    warped by periodic noise and amplitude-modulated in groups (~0.9-1.2 mm
+    crest-to-trough, 6.7-8.4 mm wavelengths); smooth raised concentric
+    wavelets (`ripples`: (cx, cy, strength, spread, wavelength)) radiate from
+    a pebble. Optional lily pads are flat 0.55 mm notched discs with a
+    0.08 mm centre boss riding the wave height.
+    """
+    n1 = 2.0 * _value_noise_xy(X, Y, T, 6, seed + 51) - 1.0
+    n2 = 2.0 * _value_noise_xy(X, Y, T, 11, seed + 52) - 1.0
+    n3 = 2.0 * _value_noise_xy(X, Y, T, 18, seed + 53) - 1.0
+    nm = 2.0 * _value_noise_xy(X, Y, T, 7, seed + 54) - 1.0
+    Xw = X + 0.80 * n1 + 0.25 * n3
+    Yw = Y + 0.80 * n2 + 0.25 * n3
+    wave = np.zeros_like(X)
+    for k, (m, n, ph, sharp, amp, mean) in enumerate(_WAVE_TRAINS):
+        th = 2.0 * np.pi * (m * Xw + n * Yw) / T + ph
+        s = 0.5 + 0.5 * np.cos(th)
+        w = s ** sharp - mean
+        if k == 2:
+            mod = _smoothstep(-0.20, 0.35, 0.7 * n2 + 0.5 * n3)
+        else:
+            mod = np.clip(0.70 + 0.30 * (0.65 * nm + 0.35 * n3), 0.28, 1.0)
+        wave += amp * mod * w
+    wave += 0.10 * (0.6 * n1 + 0.4 * nm)
+    ripple = np.zeros_like(X)
+    for (rx, ry, strength, spread, wl_r) in ripples:
+        rr = np.hypot(X - rx, Y - ry)
+        env = np.clip(1.0 - rr / spread, 0.0, 1.0) ** 1.4
+        ring = (0.5 + 0.5 * np.cos(2.0 * np.pi * rr / wl_r - 0.8)) ** 1.5
+        ripple += strength * (ring - 0.36) * env
+    pad_m = np.zeros_like(X)
+    pad_idx = np.full(X.shape, -1, dtype=int)
+    pad_rr = np.zeros_like(X)
+    for k, (px, py, pr, prot) in enumerate(pads):
+        dx, dy = X - px, Y - py
+        rr = np.hypot(dx, dy) / pr
+        ang = np.arctan2(dy, dx)
+        da = (ang - prot + np.pi) % (2.0 * np.pi) - np.pi
+        edge = 1.0 - _smoothstep(0.90, 1.0, rr)
+        notch = np.where(rr < 0.16, 1.0, _smoothstep(0.26, 0.44, np.abs(da)))
+        m = edge * notch
+        take = m > pad_m
+        pad_m = np.where(take, m, pad_m)
+        pad_idx = np.where(take, k, pad_idx)
+        pad_rr = np.where(take, rr, pad_rr)
+    boss = np.clip(1.0 - (pad_rr / 0.35) ** 2, 0.0, 1.0)
+    base = wave + ripple
+    dz = base + 0.55 * pad_m + 0.08 * pad_m * boss
+    return dict(dz=dz, wave=wave, ripple=ripple, pad_m=pad_m, pad_idx=pad_idx,
+                pad_rr=pad_rr, n1=n1, n2=n2, n3=n3)
+
+
+def _land_relief(X, Y, T, seed):
+    """Organic bank land: scattered varied moss/turf mounds (no grid, no
+    chevron weave, no stipple field) - raised 0.34 mm pads on a smooth bank."""
+    n1 = 2.0 * _value_noise_xy(X, Y, T, 6, seed + 41) - 1.0
+    n2 = 2.0 * _value_noise_xy(X, Y, T, 11, seed + 42) - 1.0
+    n3 = 2.0 * _value_noise_xy(X, Y, T, 18, seed + 43) - 1.0
+    rng = np.random.default_rng(seed + 400)
+    cushion = np.zeros_like(X)
+    for _ in range(20):
+        bx = rng.uniform(-T / 2, T / 2)
+        by = rng.uniform(-T / 2, T / 2)
+        rx = rng.uniform(2.4, 4.0)
+        ry = rx * rng.uniform(0.65, 0.95)
+        ang = rng.uniform(0.0, math.pi)
+        ca, sa = math.cos(ang), math.sin(ang)
+        u = ((X - bx) * ca + (Y - by) * sa) / rx
+        v = (-(X - bx) * sa + (Y - by) * ca) / ry
+        rr = np.hypot(u, v)
+        bump = 1.0 - _smoothstep(0.50, 1.0, rr)
+        np.maximum(cushion, bump, out=cushion)
+    cushion *= np.clip(0.80 + 0.20 * n1, 0.55, 1.0)
+    return dict(cushion=cushion, n1=n1, n2=n2, n3=n3)
+
+
+def _pond_corner_radius(X, Y, cfg, seed):
+    """Normalised radius from the tile's -X/-Y corner (water inside r < 1)."""
+    T = P.TILE
+    dx = X + T / 2.0
+    dy = Y + T / 2.0
+    ang = np.arctan2(dy, dx)
+    wob = (1.0 + cfg["wob"] * (0.55 * np.sin(3.0 * ang + cfg["ph"])
+                               + 0.30 * np.sin(5.0 * ang + cfg["ph"] * 2.1))
+           + 0.04 * (2.0 * _value_noise_xy(X, Y, T, 11, seed + 31) - 1.0))
+    return np.hypot(dx, dy) / (cfg["R"] * wob)
+
+
+def _shore_y(X, cfg):
+    T = P.TILE
+    k = 2.0 * np.pi / T
+    return (cfg["y0"] + cfg["a1"] * np.sin(k * 2.0 * X + cfg["ph1"])
+            + cfg["a2"] * np.sin(k * 3.0 * X + cfg["ph2"]))
+
+
+def _water_idx(X, Y, T, seed, ripples=(), pads=(), mode="open", r=None,
+               d=None):
+    """Region tokens for a water area: wave crests/troughs, ripple crests,
+    shallow shelf bands and optional lily pads."""
+    wf = _water_field(X, Y, T, seed, ripples, pads)
+    I_W = materials.region_index("water")
+    I_D = materials.region_index("water_deep")
+    I_L = materials.region_index("water_light")
+    I_F = materials.region_index("foam")
+    I_PAD = materials.region_index("lily")
+    idx = np.full(X.shape, I_W, dtype=np.uint8)
+    wv = wf["wave"]
+    idx[wv < -0.07] = I_D
+    idx[wv > 0.24] = I_L
+    idx[wv > 0.52] = I_F
+    if mode == "pond":
+        idx[r < 0.55] = I_D
+        idx[(r > 0.86) & (r < 1.0)] = I_L
+    elif mode == "shore":
+        idx[d > -2.8] = I_L
+    rp = wf["ripple"]
+    for (rx, ry, _strength, spread, wl_r) in ripples:
+        rr = np.hypot(X - rx, Y - ry)
+        cr = np.clip(1.0 - rr / spread, 0.0, 1.0) ** 1.4
+        cr = cr * np.clip(0.5 + 0.5 * np.cos(2.0 * np.pi * rr / wl_r - 0.8),
+                          0.0, 1.0)
+        m = cr > 0.36
+        idx[m & (rp > 0.05)] = I_L
+        m2 = cr > 0.70
+        idx[m2 & (rp > 0.12)] = I_F
+    idx[wf["pad_m"] > 0.5] = I_PAD
+    idx[(wf["pad_m"] > 0.5) & (wf["pad_rr"] < 0.16)] = I_F
+    return idx
+
+
+def _land_idx(X, Y, T, seed):
+    """Mottled turf/earth/leaf patches for the land side."""
+    I_MD = materials.region_index("moss_dark")
+    I_M = materials.region_index("moss")
+    I_LF = materials.region_index("leaf")
+    I_E = materials.region_index("earth")
+    p1 = _value_noise_xy(X, Y, T, 7, seed + 44)
+    p2 = _value_noise_xy(X, Y, T, 11, seed + 45)
+    idx = np.full(X.shape, I_MD, dtype=np.uint8)
+    idx[p2 < 0.45] = I_M
+    idx[p1 < 0.29] = I_E
+    idx[p1 > 0.66] = I_LF
+    return idx
+
+
+def _add_stone_mesh(parts, paint, z, xs, rng, cx, cy, rx, ry, relief,
+                    kind="stone", sides=6, taper=0.68,
+                    jitter=(0.78, 1.04), margin=0.18, ang=None):
+    """One faceted low stone fused to the surface (not wrapped)."""
+    poly = _poly_from_polar(cx, cy, rx, ry, rng, n=sides, jitter=jitter,
+                            ang=rng.uniform(0, math.pi) if ang is None else ang)
+    if poly.area < 0.06 or not _clears_grid(poly, margin):
+        return False
+    lo, _hi = _poly_span(z, xs, poly)
+    zc = _sample(z, xs, cx, cy)
+    parts.append(_faceted(poly, lo - 0.12, zc + relief, taper=taper,
+                          top_jitter=0.025, rng=rng))
+    paint.add(kind, poly, zmin=zc + 0.03)
+    return True
+
+
+def _reed_blade(parts, paint, z, xs, cx, cy, L, W, ang, h, rng, wl=WL,
+                bend=0.0, kind="leaf"):
+    """One flat fused reed/grass blade lying along `ang` (<= 0.4 mm proud)."""
+    for k in range(5):
+        LL = L * (0.86 ** k)
+        ca, sa = math.cos(ang), math.sin(ang)
+        left, right = [], []
+        ts = (0.0, 0.22, 0.48, 0.74, 1.0)
+        for t in ts:
+            py = bend * LL * t * t
+            ccx = cx + ca * LL * t - sa * py
+            ccy = cy + sa * LL * t + ca * py
+            hw = 0.5 * W * (1.0 - 0.62 * t ** 1.5) + 0.06
+            left.append((ccx - sa * hw, ccy + ca * hw))
+            right.append((ccx + sa * hw, ccy - ca * hw))
+        tip_w = 0.18 * W + 0.05
+        tipx = cx + ca * LL - sa * bend * LL
+        tipy = cy + sa * LL + ca * bend * LL
+        cap = [(tipx - sa * tip_w, tipy + ca * tip_w),
+               (tipx + ca * 0.10, tipy + sa * 0.10),
+               (tipx + sa * tip_w, tipy - ca * tip_w)]
+        poly = Polygon(left + cap + right[::-1])
+        if poly.area < 0.10 or not _clears_grid(poly, 0.12):
+            continue
+        lo, _hi = _poly_span(z, xs, poly)
+        z0 = _sample(z, xs, cx, cy)
+        top = max(z0, wl) + h
+        parts.append(_faceted(poly, lo - 0.12, top, taper=0.86,
+                              top_jitter=0.015, rng=rng))
+        paint.add(kind, poly, zmin=z0 + 0.02)
+        return True
+    return False
+
+
+def _reed_cluster(parts, paint, z, xs, rng, cx, cy, ang, count, L, wl=WL,
+                  w=0.85, h=0.34, spread=1.35):
+    placed = 0
+    for i in range(count):
+        a = ang + ((i / (count - 1) - 0.5) if count > 1 else 0.0) * spread \
+            + rng.uniform(-0.12, 0.12)
+        Lb = L * rng.uniform(0.78, 1.12)
+        off = (i - (count - 1) / 2.0) * 0.55
+        bx = cx + math.cos(a + math.pi / 2.0) * off
+        by = cy + math.sin(a + math.pi / 2.0) * off
+        if _reed_blade(parts, paint, z, xs, bx, by, Lb, w * rng.uniform(0.88, 1.10),
+                       a, h * rng.uniform(0.85, 1.12), rng, wl=wl,
+                       bend=rng.uniform(-0.26, 0.26),
+                       kind=("leaf" if i % 2 == 0 else "moss")):
+            placed += 1
+    return placed
+
+
+def _add_lily_flower(parts, paint, z, xs, cx, cy, R, rot, rng,
+                     petal_h=0.26, centre_h=0.36):
+    """Flat fused water-lily blossom (8 pale petals + gold centre) on a pad."""
+    zpad = _sample(z, xs, cx, cy)
+    for i in range(8):
+        a = rot + i * 2.0 * math.pi / 8.0
+        ca, sa = math.cos(a), math.sin(a)
+        pcx = cx + ca * R * 0.58
+        pcy = cy + sa * R * 0.58
+        pts = []
+        for t in range(10):
+            aa = t / 10.0 * 2.0 * math.pi
+            dx = math.cos(aa) * R * 0.42
+            dy = math.sin(aa) * R * 0.24
+            pts.append((pcx + ca * dx - sa * dy, pcy + sa * dx + ca * dy))
+        poly = Polygon(pts)
+        if not _clears_grid(poly, 0.14):
+            continue
+        parts.append(_faceted(poly, zpad - 0.10, zpad + petal_h, taper=0.92,
+                              top_jitter=0.012, rng=rng))
+        paint.add("pale", poly, zmin=zpad + 0.03)
+    cpoly = Polygon([(cx + math.cos(t / 12.0 * 2 * math.pi) * R * 0.25,
+                      cy + math.sin(t / 12.0 * 2 * math.pi) * R * 0.25)
+                     for t in range(12)])
+    parts.append(_faceted(cpoly, zpad - 0.10, zpad + centre_h, taper=0.88,
+                          top_jitter=0.010, rng=rng))
+    paint.add("gold", cpoly, zmin=zpad + 0.04)
+
+
+def _place_land_sprigs(parts, paint, rng, z, xs, land_fn, count, avoid=(),
+                       min_dist=6.0, margin=4.8, h=(0.38, 0.48)):
+    """Flat leaf-fan motifs on land only (bank grass tufts, no standing stems)."""
+    T = P.TILE
+    pts = []
+    tries = 0
+    while len(pts) < count and tries < 9000:
+        tries += 1
+        cx = rng.uniform(-T / 2 + margin, T / 2 - margin)
+        cy = rng.uniform(-T / 2 + margin, T / 2 - margin)
+        if _on_grid(cx, cy, 3.6) or not land_fn(cx, cy):
+            continue
+        if any((cx - qx) ** 2 + (cy - qy) ** 2 < min_dist ** 2
+               for qx, qy in pts):
+            continue
+        if any((cx - a[0]) ** 2 + (cy - a[1]) ** 2
+               < (a[2] + 2.6) ** 2 for a in avoid):
+            continue
+        pts.append((cx, cy))
+    placed = 0
+    for cx, cy in pts:
+        mean = rng.uniform(0.0, 2.0 * math.pi)
+        nb = int(rng.integers(3, 5))
+        L0 = rng.uniform(1.9, 2.4)
+        for i in range(nb):
+            ang = mean + ((i + 0.5) / nb - 0.5) * 2.3 + rng.uniform(-0.15, 0.15)
+            L = L0 * rng.uniform(0.85, 1.10)
+            W = rng.uniform(0.95, 1.10)
+            hh = rng.uniform(*h)
+            bx = cx + math.cos(ang) * L * 0.34
+            by = cy + math.sin(ang) * L * 0.34
+            if _low_blade(parts, paint, rng, z, xs, bx, by, L, W, ang, hh,
+                          kind=("leaf" if i % 2 == 0 else "moss")):
+                placed += 1
+    return placed
+
+
+def floor_water(seed: int = 21) -> trimesh.Trimesh:
+    """Round-4 water = tileable open water: rolling 3D waves, a pebble ripple.
+    No lily pads - it must read as plain water and tile on every edge."""
+    T, rim = P.TILE, P.TILE - 2 * P.LOCATE_CLEAR
+    rng = np.random.default_rng(seed)
+    n = P.NATURE2_TEX_GRID
+    xs = np.linspace(-T / 2, T / 2, n + 1)
+    X, Y = np.meshgrid(xs, xs, indexing="ij")
+    ripples = [(-3.0, -10.0, 0.30, 9.5, 3.3)]
+    wseed = _WATER_WAVE_SEED
+    wf = _water_field(X, Y, T, wseed, ripples=ripples, pads=())
+    z = np.clip(WL + wf["dz"], 0.30, None)
+    body = _heightfield_solid(xs, xs, z, -0.5)
+
+    def base_field(x, y):
+        xx, yy = np.broadcast_arrays(np.asarray(x, float),
+                                     np.asarray(y, float))
+        return _water_idx(xx, yy, T, wseed, ripples=ripples, pads=(),
+                          mode="open")
+
+    paint = _Paint(base="water", base_field=base_field)
+    parts = [body]
+    _add_stone_mesh(parts, paint, z, xs, rng, -3.0, -10.0, 1.4, 1.2, 0.44,
+                    kind="pebble", sides=6, taper=0.74, margin=0.2)
+    body = union(parts, engine="manifold")
+    body = _grid_cut(body, ztop=WL + 1.10)
+    return _finish(body, P.NATURE2_WATER_H, paint, rim)
+
+
+def floor_pond(seed: int = 22) -> trimesh.Trimesh:
+    """Round-4 pond = CORNER pond: water fills the -X/-Y corner (shore arc
+    R ~ 29 mm from the corner, so ~57% of the two corner edges), land wraps
+    the other three quadrants. Rotate 2-4 tiles to assemble any pond / edge."""
+    T, rim = P.TILE, P.TILE - 2 * P.LOCATE_CLEAR
+    rng = np.random.default_rng(seed)
+    n = P.NATURE2_TEX_GRID
+    xs = np.linspace(-T / 2, T / 2, n + 1)
+    X, Y = np.meshgrid(xs, xs, indexing="ij")
+    pond = dict(R=29.0, wob=0.055, ph=0.8)
+    pads = [(-15.5, -11.0, 3.3, 0.7), (-7.0, -17.5, 2.5, 2.9)]
+    ripples = [(-12.5, -6.0, 0.28, 7.5, 3.0)]
+    wseed = _WATER_WAVE_SEED
+    wf = _water_field(X, Y, T, wseed, ripples=ripples, pads=pads)
+    lf = _land_relief(X, Y, T, seed + 1200)
+    r = _pond_corner_radius(X, Y, pond, seed + 1200)
+    water_mask = 1.0 - _smoothstep(0.985, 1.025, r)
+    bank = 0.86 * _smoothstep(0.995, 1.08, r)
+    land_z = (WL + bank + 0.05 * lf["n2"]
+              + 0.34 * lf["cushion"] * _smoothstep(1.08, 1.18, r))
+    z = land_z * (1.0 - water_mask) + (WL + wf["dz"]) * water_mask
+    z = np.clip(z, 0.25, None)
+    body = _heightfield_solid(xs, xs, z, -0.5)
+
+    I_CLAY = materials.region_index("clay")
+    I_EARTH = materials.region_index("earth")
+    I_SOIL = materials.region_index("soil")
+
+    def base_field(x, y):
+        xx, yy = np.broadcast_arrays(np.asarray(x, float),
+                                     np.asarray(y, float))
+        idx = _land_idx(xx, yy, T, seed + 1200)
+        rr = _pond_corner_radius(xx, yy, pond, seed + 1200)
+        sn = 2.0 * _value_noise_xy(xx, yy, T, 14, seed + 1248) - 1.0
+        shore = (rr >= 1.0) & (rr < 1.23)
+        idx[shore] = I_CLAY
+        idx[shore & (sn > 0.10)] = I_EARTH
+        idx[shore & (sn > 0.42)] = I_SOIL
+        wmask = 1.0 - _smoothstep(0.985, 1.025, rr)
+        widx = _water_idx(xx, yy, T, wseed, ripples=ripples, pads=pads,
+                          mode="pond", r=rr)
+        wi = wmask > 0.5
+        idx[wi] = widx[wi]
+        return idx
+
+    paint = _Paint(base="moss_dark", base_field=base_field)
+    parts = [body]
+
+    def corner_pt(theta, target_r):
+        lo, hi = 0.45 * pond["R"], 1.65 * pond["R"]
+        for _ in range(22):
+            mid = 0.5 * (lo + hi)
+            x = -T / 2 + mid * math.cos(theta)
+            y = -T / 2 + mid * math.sin(theta)
+            rr = float(_pond_corner_radius(np.array([x]), np.array([y]),
+                                           pond, seed + 1200)[0])
+            if rr < target_r:
+                lo = mid
+            else:
+                hi = mid
+        mid = 0.5 * (lo + hi)
+        return -T / 2 + mid * math.cos(theta), -T / 2 + mid * math.sin(theta)
+
+    stones = []
+    for (theta, rel, srx, sry, kind) in (
+            (0.18, 0.74, 1.35, 1.05, "stone"),
+            (0.32, 0.64, 1.10, 0.88, "pebble"),
+            (1.08, 0.78, 1.45, 1.10, "stone"),
+            (1.24, 0.62, 1.15, 0.90, "stone"),
+            (1.40, 0.70, 1.25, 0.95, "pebble")):
+        sx, sy = corner_pt(theta, 1.055)
+        if _add_stone_mesh(parts, paint, z, xs, rng, sx, sy, srx, sry, rel,
+                           kind=kind, sides=6, taper=0.68, margin=0.2):
+            stones.append((sx, sy, max(srx, sry) + 0.4))
+    placed = 0
+    for _ in range(260):
+        if placed >= 5:
+            break
+        theta = rng.uniform(0.08, 1.50)
+        cx, cy = corner_pt(theta, rng.uniform(1.04, 1.16))
+        if _add_stone_mesh(parts, paint, z, xs, rng, cx, cy,
+                           rng.uniform(0.45, 0.65), rng.uniform(0.36, 0.50),
+                           rng.uniform(0.26, 0.36), kind="pebble", sides=5,
+                           taper=0.76, margin=0.2):
+            placed += 1
+    reeds = []
+    for (theta, cnt, L) in ((0.38, 5, 5.8), (1.12, 5, 5.4), (1.37, 4, 5.0)):
+        rx_, ry_ = corner_pt(theta, 1.10)
+        _reed_cluster(parts, paint, z, xs, rng, rx_, ry_, theta, cnt, L,
+                      wl=WL, w=1.10, h=0.34)
+        reeds.append((rx_, ry_, 2.8))
+    _add_lily_flower(parts, paint, z, xs, -15.5, -11.0, 1.8, 0.5, rng,
+                     petal_h=0.24, centre_h=0.34)
+    _add_stone_mesh(parts, paint, z, xs, rng, -12.5, -6.0, 1.4, 1.2, 0.46,
+                    kind="pebble", sides=6, taper=0.74, margin=0.2)
+
+    def _pond_land(px, py):
+        return float(_pond_corner_radius(np.array([px]), np.array([py]),
+                                         pond, seed + 1200)[0]) > 1.28
+    avoid = list(stones) + reeds + [(-15.5, -11.0, 2.6)]
+    _place_land_sprigs(parts, paint, rng, z, xs, _pond_land, 8, avoid=avoid,
+                       min_dist=4.8, margin=4.8, h=(0.36, 0.44))
+    body = union(parts, engine="manifold")
+    body = _grid_cut(body, ztop=WL + 1.10)
+    return _finish(body, P.NATURE2_POND_H, paint, rim)
+
+
+def floor_riverbank(seed: int = 23) -> trimesh.Trimesh:
+    """Round-4 riverbank = land +Y / water -Y with periodic wavy shore in X
+    and sculpted rolling waves on the water half."""
+    T, rim = P.TILE, P.TILE - 2 * P.LOCATE_CLEAR
+    rng = np.random.default_rng(seed)
+    n = P.NATURE2_TEX_GRID
+    xs = np.linspace(-T / 2, T / 2, n + 1)
+    X, Y = np.meshgrid(xs, xs, indexing="ij")
+    shore = dict(y0=-1.0, a1=3.0, ph1=0.7, a2=1.0, ph2=2.0)
+    ripples = [(12.0, -14.0, 0.28, 8.5, 3.0)]
+    pads = [(-15.0, -9.5, 3.2, 0.5), (6.5, -18.0, 2.6, 3.1),
+            (17.5, -6.5, 2.2, 2.0)]
+    wseed = _WATER_WAVE_SEED
+    wf = _water_field(X, Y, T, wseed, ripples=ripples, pads=pads)
+    lf = _land_relief(X, Y, T, seed + 1300)
+    ys = _shore_y(X, shore)
+    d = Y - ys
+    water_mask = 1.0 - _smoothstep(-0.30, 0.30, d)
+    bank = 0.84 * _smoothstep(0.05, 0.55, d)
+    land_z = (WL + bank + 0.05 * lf["n2"]
+              + 0.34 * lf["cushion"] * _smoothstep(0.55, 0.95, d))
+    z = land_z * (1.0 - water_mask) + (WL + wf["dz"]) * water_mask
+    z = np.clip(z, 0.25, None)
+    body = _heightfield_solid(xs, xs, z, -0.5)
+
+    I_CLAY = materials.region_index("clay")
+    I_EARTH = materials.region_index("earth")
+    I_SOIL = materials.region_index("soil")
+
+    def base_field(x, y):
+        xx, yy = np.broadcast_arrays(np.asarray(x, float),
+                                     np.asarray(y, float))
+        idx = _land_idx(xx, yy, T, seed + 1300)
+        dd = yy - _shore_y(xx, shore)
+        sn = 2.0 * _value_noise_xy(xx, yy, T, 14, seed + 1348) - 1.0
+        strip = (dd >= 0.0) & (dd < 1.9)
+        idx[strip] = I_CLAY
+        idx[strip & (sn > 0.10)] = I_EARTH
+        idx[strip & (sn > 0.42)] = I_SOIL
+        wmask = 1.0 - _smoothstep(-0.30, 0.30, dd)
+        widx = _water_idx(xx, yy, T, wseed, ripples=ripples, pads=pads,
+                          mode="shore", d=dd)
+        wi = wmask > 0.5
+        idx[wi] = widx[wi]
+        return idx
+
+    paint = _Paint(base="moss_dark", base_field=base_field)
+    parts = [body]
+    stones = [(-19.0, 0.20, 1.30, 1.00, 0.74, "stone"),
+              (-13.0, -0.10, 1.05, 0.85, 0.64, "pebble"),
+              (-6.0, 0.45, 1.45, 1.10, 0.80, "stone"),
+              (4.0, 0.15, 1.10, 0.90, 0.66, "stone"),
+              (10.0, 0.50, 1.25, 0.95, 0.72, "pebble"),
+              (16.0, 0.15, 1.40, 1.05, 0.78, "stone"),
+              (21.0, 0.40, 1.00, 0.82, 0.60, "stone")]
+    for (sx, dc, srx, sry, srel, kind) in stones:
+        sy = float(_shore_y(np.array([sx]), shore)[0]) + dc
+        _add_stone_mesh(parts, paint, z, xs, rng, sx, sy, srx * 1.25,
+                        sry * 1.25, srel, kind=kind, sides=6, taper=0.68,
+                        margin=0.2)
+    placed = 0
+    for _ in range(260):
+        if placed >= 6:
+            break
+        cx = rng.uniform(-T / 2 + 3.0, T / 2 - 3.0)
+        dc = rng.uniform(0.25, 1.5)
+        cy = float(_shore_y(np.array([cx]), shore)[0]) + dc
+        if _add_stone_mesh(parts, paint, z, xs, rng, cx, cy,
+                           rng.uniform(0.45, 0.65), rng.uniform(0.36, 0.50),
+                           rng.uniform(0.26, 0.36), kind="pebble", sides=5,
+                           taper=0.76, margin=0.2):
+            placed += 1
+    reeds = [(-7.0, 1.2, -1.30, 5, 6.0), (10.0, 1.4, -1.90, 5, 5.4),
+             (18.0, 6.5, -1.50, 4, 4.2), (-18.0, 6.0, -1.2, 4, 4.2)]
+    for (rx_, dc, ang, cnt, L) in reeds:
+        ry_ = float(_shore_y(np.array([rx_]), shore)[0]) + dc
+        _reed_cluster(parts, paint, z, xs, rng, rx_, ry_, ang, cnt, L,
+                      wl=WL, w=1.10, h=0.34)
+    _add_stone_mesh(parts, paint, z, xs, rng, 12.0, -14.0, 1.4, 1.2, 0.46,
+                    kind="pebble", sides=6, taper=0.74, margin=0.2)
+
+    def _bank_land(px, py):
+        return float(py - _shore_y(np.array([px]), shore)[0]) > 2.0
+    avoid = []
+    for (sx, dc, srx, sry, _sr, _k) in stones:
+        sy = float(_shore_y(np.array([sx]), shore)[0]) + dc
+        avoid.append((sx, sy, max(srx, sry) * 1.25 + 0.4))
+    for (rx_, dc, _ang, _cnt, _l) in reeds:
+        ry_ = float(_shore_y(np.array([rx_]), shore)[0]) + dc
+        avoid.append((rx_, ry_, 2.8))
+    _place_land_sprigs(parts, paint, rng, z, xs, _bank_land, 8, avoid=avoid,
+                       min_dist=4.8, margin=4.8, h=(0.36, 0.44))
+    body = union(parts, engine="manifold")
+    body = _grid_cut(body, ztop=WL + 1.10)
+    return _finish(body, P.NATURE2_RIVERBANK_H, paint, rim)
+
 
 # ===========================================================================
 # Round-3 walls: natural barrier SURFACES on base_swall_2x1
@@ -1431,8 +2004,9 @@ def _bark_log(cx, cy, cz, length, radius, seed=0, flutes=6, amp=0.05):
             faces += [[a0 + i, b0 + i, b0 + j], [a0 + i, b0 + j, a0 + j]]
     for i in range(ns):
         j = (i + 1) % ns
-        faces += [[icap, j, i]]
-        faces += [[icap + 1, (n0 - 1) * ns + i, (n0 - 1) * ns + j]]
+        last = (n0 - 1) * ns
+        faces += [[icap, last + j, last + i]]      # +X end cap -> last ring
+        faces += [[icap + 1, i, j]]                # -X end cap -> first ring
     v = np.vstack(verts)
     v += np.array([cx, cy, cz], dtype=float)
     out = trimesh.Trimesh(vertices=v, faces=np.array(faces), process=True)

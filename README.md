@@ -28,7 +28,7 @@ Every tile is **two prints**:
 2. a decorated **surface** — floor texture, wall body, doorway, window, hearth,
    dais, platform, bridge deck, … — glued (or slid) onto the base.
 
-Props are one-piece and carry no connector; the nature floor tiles are surfaces
+Props are one-piece and carry no connector; the nature2 floor tiles are surfaces
 like every other floor. The
 connector itself is a **measured spec, not a design choice**: the socket shape,
 depth, pitch, flex wall and push-out window are recorded in
@@ -51,7 +51,7 @@ guide, not the register.
 | `generic` | the connector catalogue: our generated frames plus the imported OpenForge bases for sizes we do not generate | 26 | [catalogue](sets/generic/README.md) | [view](web/viewer_glb.html?m=generic.glb) |
 | `template` | plain surfaces: the starting point for a new styled part | 7 | [catalogue](sets/template/README.md) | [view](web/viewer_glb.html?m=template.glb) |
 | `dwarven` | the first map, the **Dwarven Vault**: floors, walls, doors, window, hearth, vault door, dais, platforms, stairs, bridges, props | 49 | [catalogue](sets/dwarven/README.md) | [view](web/viewer_glb.html?m=dwarven.glb) |
-| `nature` | the nature kit: outdoor floor surfaces and scatter | 9 | [catalogue](sets/nature/README.md) | [view](web/viewer_glb.html?m=nature.glb) |
+| `nature2` | art-first woodland set: leaf litter, bedrock, woven turf, cracked earth, daisy meadow, open water (waves), corner pond, riverbank floors + boulder, log and thicket wall surfaces | 11 | [catalogue](sets/nature2/README.md) | [view](web/viewer_glb.html?m=nature2.glb) |
 
 **`web/index.html` is generated at build time and is the authoritative list of
 sets** (the build fails if a set GLB is missing from it); `web/sets.json` carries
@@ -112,8 +112,8 @@ day-to-day loop are in [`AGENTS.md`](AGENTS.md) and
 
 `src/bulk.py` packs the existing print STLs into 180 × 180 mm plates (one STL +
 3MF per plate, plus a manifest) under `exports/bulk/`. Presets include the
-existing `floor-set` / `wall-set` / `nature-set` / `prop-set`; the theme-set
-mappings (`generic-set`, `template-set`, `dwarven-set`, `nature-set`) are derived
+existing `floor-set` / `wall-set` / `prop-set`; the theme-set
+mappings (`generic-set`, `template-set`, `dwarven-set`, `nature2-set`) are derived
 into `web/sets.json`. Stacking, supports and the
 slicer recipe are in [`docs/BULK-PRINT.md`](docs/BULK-PRINT.md).
 

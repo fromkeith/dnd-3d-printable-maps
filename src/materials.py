@@ -84,50 +84,6 @@ FAMILIES = [
                 "wood stems/limbs and earth bank",
     },
     {
-        "name": "tree_trunk",
-        "match": ["tree_trunk"],
-        "color": "#6B4A32",
-        "roughness": 0.78,
-        "metalness": 0.0,
-        "variation": 0.22,
-        "dirt": 0.14,
-        "up_moss": 0.10,
-        "moss_color": "#688040",
-        "tint_color": "#8A6546",
-        "tint": 0.12,
-        "note": "tree trunk/branches: aged wood with a little moss at the base",
-    },
-    {
-        "name": "floor_moss",
-        "match": ["floor_moss"],
-        "color": "#8A8780",
-        "roughness": 0.82,
-        "metalness": 0.0,
-        "variation": 0.20,
-        "dirt": 0.08,
-        "up_moss": 0.0,
-        "raise_color": "#688040",
-        "raise_below_top": 2.39,   # the whole moss mound above the flagstones
-        "raise": 0.95,
-        "note": "flagstone floor; raised moss cushions are tinted by geometry height",
-    },
-    {
-        "name": "floor_maple",
-        "match": ["floor_maple"],
-        "color": "#4A2E1A",
-        "roughness": 0.90,
-        "metalness": 0.0,
-        "variation": 0.42,
-        "dirt": 0.10,
-        "up_moss": 0.0,
-        "raise_color": "#D08A30",
-        "raise_below_top": 1.40,   # every leaf above the dark mat
-        "raise": 0.75,
-        "tint_color": "#A04020",
-        "tint": 0.35,
-        "note": "whole maple-leaf pile: dark leaf mat, orange top leaves",
-    },
-    {
         "name": "floor_litter",
         "match": ["floor_litter"],
         "color": "#473E32",
@@ -186,6 +142,42 @@ FAMILIES = [
         "up_moss": 0.0,
         "note": "round-2 daisy-drift meadow: relief turf + chunky tufts, "
                 "printable flowers; region-painted",
+    },
+    {
+        "name": "floor_water",
+        "match": ["floor_water"],
+        "color": "#083E58",
+        "roughness": 0.46,
+        "metalness": 0.0,
+        "variation": 0.18,
+        "dirt": 0.04,
+        "up_moss": 0.0,
+        "note": "round-4 open water tile: tileable sculpted 3D waves, ripple "
+                "wavelets around a half-sunk pebble; region-painted",
+    },
+    {
+        "name": "floor_pond",
+        "match": ["floor_pond"],
+        "color": "#083E58",
+        "roughness": 0.55,
+        "metalness": 0.0,
+        "variation": 0.18,
+        "dirt": 0.05,
+        "up_moss": 0.0,
+        "note": "round-4 corner pond: water fills the -X/-Y corner of a mossy "
+                "bank; 2 pads + blossom, shore stones, flat reeds; region-painted",
+    },
+    {
+        "name": "floor_riverbank",
+        "match": ["floor_riverbank"],
+        "color": "#5E6D2C",
+        "roughness": 0.70,
+        "metalness": 0.0,
+        "variation": 0.20,
+        "dirt": 0.06,
+        "up_moss": 0.0,
+        "note": "round-4 land/water bank: land on +Y, tileable waves on -Y, "
+                "mud strip, stones, reed fans; region-painted",
     },
 
     {
@@ -280,22 +272,6 @@ FAMILIES = [
         "note": "faded madder red / dyed textile",
     },
     {
-        "name": "floor_gravel",
-        "match": ["floor_gravel"],
-        "color": "#5A4632",
-        "roughness": 0.92,
-        "metalness": 0.0,
-        "variation": 0.26,
-        "dirt": 0.05,
-        "up_moss": 0.02,
-        "raise_color": "#8A8780",
-        "raise_below_top": 1.77,   # the whole pebble bed above the soil
-        "raise": 0.90,
-        "tint_color": "#7A6248",
-        "tint": 0.15,
-        "note": "soil with raised embedded pebbles tinted by geometry height",
-    },
-    {
         "name": "dirt",
         "match": ["dirt", "soil", "earth", "sand"],
         "color": "#4E3A28",
@@ -352,7 +328,9 @@ FALLBACK = {
 # material regions (soil, leaves, roots, pebbles, moss, stones, leaf veins).
 REGION_TOKENS = ("soil", "wood", "leaf", "moss", "stone", "pebble", "pale", "vein",
                  "moss_dark", "gold", "damp", "earth", "clay", "cliff",
-                 "moss_wall", "bush", "bush_dark")
+                 "moss_wall", "bush", "bush_dark",
+                 # nature2 printer-pass bedrock slab + round-4 water family
+                 "bedrock", "water", "water_deep", "water_light", "foam", "lily")
 REGION_PALETTE = {
     "soil":      "#473E32",
     "wood":      "#6D5338",
@@ -367,10 +345,17 @@ REGION_PALETTE = {
     "damp":      "#3A3026",   # damp hollow on packed earth
     "earth":     "#514133",   # packed-earth ground (between soil and wood)
     "clay":      "#7A5F3F",   # raised clay clods on packed earth
-    "cliff":     "#3E403A",   # boulder outcrop wall rock (dark granite)
-    "moss_wall": "#2F3D19",   # muted moss/lichen on wall boulders & logs
+    "cliff":     "#3E403A",   # dark granite: wall boulders, bedrock pebble chips
+    "moss_wall": "#2F3D19",   # muted moss/lichen on wall boulders, logs & bedrock
     "bush":      "#2E5128",   # mid green thicket foliage
     "bush_dark": "#1D341B",   # shaded thicket foliage / body
+    "bedrock":   "#45433E",   # nature2 bedrock slab (renders as mid grey stone)
+    # nature2 round-4 water family
+    "water":       "#083E58",   # open water body (renders as deep blue-teal)
+    "water_deep":  "#052F44",   # wave troughs / deep pool
+    "water_light": "#135A76",   # wave crest highlight / shallow shelf
+    "foam":        "#2E7C97",   # crest tips / pad centre
+    "lily":        "#3E7A2E",   # lily pads
 }
 
 

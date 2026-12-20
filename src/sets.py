@@ -13,7 +13,7 @@ order:
   2. a name in `THEME_OVERRIDES` (genuine exceptions)  -> as listed
   3. `template_*` (plain surfaces)                     -> template
   4. `base_*` (connector frames, incl. `base_swall_*`) -> generic
-  5. the builder's module: `nature`                    -> nature
+  5. the builder's module: `nature2`                   -> nature2
   6. the builder's module: `geo` (styled)              -> dwarven
 
 `generic` is the ONE connector catalogue: our generated frames plus the imported
@@ -42,7 +42,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SETS_DIR = os.path.join(ROOT, "sets")
 WEB_DIR = os.path.join(ROOT, "web")
 
-SET_ORDER = ("generic", "template", "dwarven", "nature", "nature2")
+SET_ORDER = ("generic", "template", "dwarven", "nature2")
 
 SET_META = {
     "generic": {
@@ -94,19 +94,6 @@ SET_META = {
             "props stand directly on the finished floor."
         ),
     },
-    "nature": {
-        "title": "Nature",
-        "blurb": "Outdoor floor patterns and scatter - the nature kit authored in "
-                 "`sets/nature/src/nature.py`.",
-        "intro": (
-            "The nature kit (docs/NATURE-KIT.md). Its four floors are **surfaces** "
-            "on `base_floor`, like every other floor: the connector is in the base, "
-            "each floor declares its own height (the dirt, moss, maple-litter and "
-            "gravel beds all sit below the walkable plane) and each shows the 5-ft "
-            "grid. The tuft, bush, log, tree trunk and canopy are floor dressing "
-            "and carry no connector."
-        ),
-    },
     "nature2": {
         "title": "Nature II (art-first woodland)",
         "blurb": "A second temperate woodland set built art-first: leaf-litter, "
@@ -120,7 +107,12 @@ SET_META = {
             "round-2 low-relief textured turf (stitched comb grooves, quilted leaf "
             "patches, crosshatch moss cushions), crisscross-crackled packed earth "
             "with rippled damp hollows and low stones/clods, and a daisy meadow "
-            "with flat embossed flower medallions. Its three natural **wall "
+            "with flat embossed flower medallions. The round-4 water family adds a "
+            "tileable open-water tile with sculpted rolling 3D waves (no pads), a "
+            "corner-pond tile whose water fills one corner inside a mossy bank "
+            "(rotating tiles builds ponds of any size) with stones, reed fans, pads "
+            "and a lily blossom, and a riverbank tile whose wavy shore joins "
+            "grass/earth to the same open water. Its three natural **wall "
             "surfaces** ride `base_swall_2x1`: a mossy boulder outcrop on an "
             "earth/rubble bank, a lashed stacked-log barricade with stakes and "
             "sawn end grain, and a forest thicket on gnarled woody stems. Every "
@@ -147,11 +139,10 @@ PREFIX_RULES = (
     ("base_", "generic"),
 )
 
-# Builder module -> theme. `geo` is the styled dwarven authoring module; `nature`
-# is the nature kit. A builder from any other module must be named by a prefix
-# rule (or overridden) or the build fails.
+# Builder module -> theme. `geo` is the styled dwarven authoring module;
+# `nature2` is the art-first woodland kit. A builder from any other module
+# must be named by a prefix rule (or overridden) or the build fails.
 MODULE_RULES = {
-    "nature": "nature",
     "nature2": "nature2",
     "geo": "dwarven",
 }
@@ -365,16 +356,13 @@ def kind_of(name, theme, mesh=None):
     """A short human label for the README table (presentation, not membership)."""
     if name in imported_labels():
         return "imported OpenForge base (unmodified)"
-    if theme in ("nature", "nature2"):
-        tag = "nature2" if theme == "nature2" else "nature"
+    if theme == "nature2":
         if name.startswith("floor_"):
-            return (f"{tag} floor surface" if _is_surface(mesh)
-                    else f"one-piece {tag} floor tile")
-        if tag == "nature2" and name.startswith("wall_"):
+            return ("nature2 floor surface" if _is_surface(mesh)
+                    else "one-piece nature2 floor tile")
+        if name.startswith("wall_"):
             return "nature2 wall surface"
-        if name.startswith("tree_"):
-            return "tree part"
-        return f"{tag} prop"
+        return "nature2 prop"
     for prefix, label in _KINDS:
         if name.startswith(prefix):
             return label
@@ -426,13 +414,11 @@ def base_needed(name, mesh, theme):
             return bases.wall_base_name(ex[0])
         return _floor_base_for(ex[0], ex[1])
 
-    if theme in ("nature", "nature2"):
-        # floors are SURFACES on base_floor once they carry the locating skirt;
-        # an unconverted one-piece tile carries its own connector and a prop
-        # just stands on the floor (both derived, never listed).
+    if theme == "nature2":
+        # floors are SURFACES on base_floor; walls ride base_swall_<length>
         if name.startswith("floor_") and _is_surface(mesh):
             return _floor_base_for(ex[0], ex[1])
-        if theme == "nature2" and name.startswith("wall_"):
+        if name.startswith("wall_"):
             return bases.wall_base_name(ex[0])
         return None
 
@@ -578,7 +564,7 @@ def write_all(parts, base_parts, export, builders=None):
         meshes[name] = base_parts[name] if name in base_parts else imported[name]
     for name in members["template"]:
         meshes[name] = (template_meshes.get(name) or parts[name])
-    for name in members["dwarven"] + members["nature"] + members["nature2"]:
+    for name in members["dwarven"] + members["nature2"]:
         # a themed member can still be a base (base_stair ships with the stairs)
         meshes[name] = base_parts[name] if name in base_parts else parts[name]
 

@@ -309,22 +309,22 @@ NATURE_PLATE_MIN = 0.6    # material under the deepest relief (R1.1 floor)
 NATURE_MIN_RELIEF = 0.8   # a floor must still read as relief; flatter = defect
 NATURE_GRID_SINK = 0.65   # ground-cover channel: deeper than the gate (R7.15) so
                           # the soil's own grain cannot swamp the division
-NATURE_DIRT_H = 2.8       # loose soil: clods/crumbs/stones on a solid plate
-NATURE_MOSS_H = 4.9       # flagstone plate + the fused moss carpet mounding over it
-NATURE_MAPLE_H = 2.7      # leaf mat + the overlapping leaves/veins on a solid plate
-NATURE_GRAVEL_H = 3.1     # shallow soil bed + faceted pebbles on a solid plate
-
 # ---- nature2 floors: decorated SURFACES on base_floor ---------------------
-# Same two-part contract as the nature kit: a 50.5 mm rim, a locating skirt and
-# the 5-ft grid channel cut through the material (R7.15). Heights are declared
-# per floor; the builder leaves >= NATURE_PLATE_MIN of plate under the relief.
+# Same two-part contract as the other floor surfaces: a 50.5 mm rim, a locating
+# skirt and the 5-ft grid channel cut through the material (R7.15). Heights are
+# declared per floor; the builder leaves >= NATURE_PLATE_MIN of plate under it.
 NATURE2_GRID = 140        # heightfield samples per tile edge (round-1 floors)
-NATURE2_TEX_GRID = 200    # round-2 texture floors: 0.25 mm cells resolve the grooves
-NATURE2_LITTER_H = 2.4    # leaf-litter carpet: soil + 20 leaf blades / twigs
-NATURE2_BEDROCK_H = 2.4   # bedrock slab + pebble chips + moss cushions
-NATURE2_GRASS_H = 2.4     # low-relief textured turf + flat leaf sprigs (concept grass A)
-NATURE2_EARTH_H = 2.4     # low-relief cracked earth + flat stones/clods (dirt A)
-NATURE2_MEADOW_H = 2.6    # low-relief turf + flat embossed daisy medallions (meadow A)
+NATURE2_TEX_GRID = 240    # round-2 texture floors: 0.21 mm cells resolve 0.8 mm grooves
+NATURE2_LITTER_H = 2.7    # leaf-litter carpet: printer-readable leaves / twigs / stones
+NATURE2_BEDROCK_H = 2.9   # bedrock slab + readable pebble marks + moss cushions
+NATURE2_GRASS_H = 2.8     # herringbone turf + quilted patches + crosshatch + flat sprigs
+NATURE2_EARTH_H = 3.5     # crisscross crackle + dimple stipple + mini-wave damp + cracks
+NATURE2_MEADOW_H = 3.4    # turf + deep carved daisy medallions + flat sprigs
+# round-4 water family (same water plane 2.3 mm above base; H adds the
+# highest relief above the water plane: wave crest / bank + stones + reeds)
+NATURE2_WATER_H = 3.11    # open water: sculpted waves, pebble ripple rings (no pads)
+NATURE2_POND_H = 3.89     # corner pond: waves in the -X/-Y corner, bank, stones, reeds
+NATURE2_RIVERBANK_H = 3.63  # land/water transition: periodic wavy shore, waves, bank stones, reeds
 
 # ---- periodic floor-tile patterns (all repeat on the 50.8 mm tile) ------
 DIRT_GRID = 96            # heightfield samples per tile edge
@@ -407,6 +407,17 @@ TREE_SOCKET_D = 3.4       # canopy socket diameter (0.2 mm/side clearance)
 TREE_SOCKET_DEPTH = 5.2   # blind canopy socket depth
 TREE_CANOPY_R = 13.0      # canopy envelope radius
 TREE_CANOPY_H = 22.0      # canopy height
+
+# ---- printer / visible-detail floor (Bambu Lab A1 mini, 0.4 mm nozzle) ----
+# Every tile and relief is authored for the stock A1 mini 0.4 mm nozzle.  The
+# nozzle sets how small a detail can survive slicing: sub-0.6 mm grooves,
+# gaps and ribs are averaged away or filled (R1.1), structural walls are
+# >=0.8 mm, and shallow relief shallower than about a layer (0.20 mm) reads
+# only as a faint step.  Keep generated detail at the 0.6 mm feature floor and
+# carry legibility in relief >= 0.30 mm (GRID_RELIEF_MIN, R7.15).
+PRINT_NOZZLE = 0.4        # Bambu Lab A1 mini stock nozzle diameter (mm)
+PRINT_LAYER_H = 0.20      # reference slice layer height (mm)
+PRINT_MIN_FEATURE = 0.6   # narrowest free-standing detail the 0.4 nozzle keeps (R1.1)
 
 # ---- bulk print packing (src/bulk.py) -----------------------------------
 # Bambu Lab A1 mini envelope: 180 x 180 x 180 mm. The packer leaves a margin

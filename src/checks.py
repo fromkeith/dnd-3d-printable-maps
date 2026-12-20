@@ -602,17 +602,15 @@ def run_checks(parts, bases=None, wall_surfaces=()):
         "floor_grate": P.FLOOR_GRATE_H,
         "floor_rock": P.FLOOR_ROCK_H,
         "floor_carpet": P.FLOOR_CARPET_H,
-        # nature ground cover: same pairing, its own declared height
-        "floor_dirt": P.NATURE_DIRT_H,
-        "floor_moss": P.NATURE_MOSS_H,
-        "floor_maple": P.NATURE_MAPLE_H,
-        "floor_gravel": P.NATURE_GRAVEL_H,
         # nature2 ground cover (art-first woodland set)
         "floor_litter": P.NATURE2_LITTER_H,
         "floor_bedrock": P.NATURE2_BEDROCK_H,
         "floor_grass": P.NATURE2_GRASS_H,
         "floor_earth": P.NATURE2_EARTH_H,
         "floor_meadow": P.NATURE2_MEADOW_H,
+        "floor_water": P.NATURE2_WATER_H,
+        "floor_pond": P.NATURE2_POND_H,
+        "floor_riverbank": P.NATURE2_RIVERBANK_H,
     }
     well = P.TILE - 2 * P.BASE_BAND
     band_probes = ((20.0, 0.0), (-20.0, 0.0), (0.0, 20.0), (0.0, -20.0))
@@ -1111,15 +1109,15 @@ def run_checks(parts, bases=None, wall_surfaces=()):
           and ((P.FRIEZE_Z1 - P.FRIEZE_Z0) - fr.extents[1]) / 2 >= P.CLEAR_MIN,
           f"{(P.FRIEZE_X - fr.extents[0]) / 2:.2f} mm")
 
-    # -- nature floors: the pattern must survive the surface mount (R1.1) ---
-    # A nature floor is now a decorated top on a solid plate (base_floor under
+    # -- nature2 floors: the pattern must survive the surface mount (R1.1) --
+    # A nature2 floor is a decorated top on a solid plate (base_floor under
     # it), so the two things that can quietly go wrong are a flattened texture
     # and a plate so thin the slicer eats it. Both are probed on the as-built
     # mesh (R7.9): the deepest hollow must leave NATURE_PLATE_MIN of material
     # above the surface underside.
-    for name in ("floor_dirt", "floor_moss", "floor_maple", "floor_gravel",
-                 "floor_litter", "floor_bedrock",
-                 "floor_grass", "floor_earth", "floor_meadow"):
+    for name in ("floor_litter", "floor_bedrock",
+                 "floor_grass", "floor_earth", "floor_meadow",
+                 "floor_water", "floor_pond", "floor_riverbank"):
         m = parts[name]
         half = (P.TILE - 2 * P.LOCATE_CLEAR) / 2 - 0.2
         tops = [top_z(m, x, y) for x in np.linspace(-half, half, 9)
@@ -1138,42 +1136,6 @@ def run_checks(parts, bases=None, wall_surfaces=()):
     # -- nature floor tiles: the SURFACE gates above cover every one of them ---
     # (footprint, pattern relief, socket band and the connector live in the
     # floor-surface block; the tiles themselves carry no socket any more)
-
-    gt = parts["grass_tuft"]
-    check("grass tuft is 6-10 mm tall", 6.0 <= gt.extents[2] <= 10.0,
-          f"{gt.extents[2]:.2f}")
-    check("grass tuft socket is open from the bed",
-          pocket_open(gt, [0, 0, 0.05], [0, 0, 1], P.TUFT_SOCKET_DEPTH - 0.2))
-    check("grass tuft socket leaves >=0.8 mm wall",
-          P.TUFT_BASE_R - P.TUFT_SOCKET_D / 2 >= 0.8,
-          f"{P.TUFT_BASE_R - P.TUFT_SOCKET_D / 2:.2f}")
-
-    bu = parts["bush"]
-    check("bush fits a tile", max(bu.extents[:2]) <= P.TILE + 0.01, f"{bu.extents[:2]}")
-    check("bush is 12-25 mm tall", 12.0 <= bu.extents[2] <= 25.0, f"{bu.extents[2]:.2f}")
-    check("bush has a flat bed", abs(bu.bounds[0][2]) < 1e-3, f"z0 {bu.bounds[0][2]:.3f}")
-
-    lg = parts["log"]
-    check("log fits a tile", max(lg.extents[:2]) <= P.TILE + 0.01, f"{lg.extents[:2]}")
-    check("log has a flat bed", abs(lg.bounds[0][2]) < 1e-3, f"z0 {lg.bounds[0][2]:.3f}")
-    check("log is 30-45 mm long", 30.0 <= lg.extents[0] <= 45.0, f"{lg.extents[0]:.1f}")
-
-    tt = parts["tree_trunk"]
-    tc = parts["tree_canopy"]
-    check("tree trunk fits a tile", max(tt.extents[:2]) <= P.TILE + 0.01,
-          f"{tt.extents[:2]}")
-    check("tree canopy fits a tile", max(tc.extents[:2]) <= P.TILE + 0.01,
-          f"{tc.extents[:2]}")
-    check("tree peg/socket clearance >= 0.1 mm/side",
-          (P.TREE_SOCKET_D - P.TREE_PEG_D) / 2 >= P.CLEAR_MIN,
-          f"{(P.TREE_SOCKET_D - P.TREE_PEG_D) / 2:.2f} mm")
-    check("tree canopy socket is open from the bed",
-          pocket_open(tc, [0, 0, 0.05], [0, 0, 1], P.TREE_SOCKET_DEPTH - 0.2))
-    check("tree trunk peg is solid at the top",
-          solid_at(tt, [0, 0, P.TREE_TRUNK_H + 2.0]))
-    check("tree assembled height is 55-80 mm",
-          55.0 <= P.TREE_TRUNK_H + P.TREE_CANOPY_H <= 80.0,
-          f"{P.TREE_TRUNK_H + P.TREE_CANOPY_H:.1f}")
 
     # -- spec conformance: bed footprint + height ---------------------------
     check("spec constants: 25.4 grid / 50.8 tile / 6 base / 12.7 wall",

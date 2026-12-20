@@ -15,8 +15,8 @@ agent is most likely to make.
 | [`BULK-PRINT.md`](BULK-PRINT.md) | A1 mini plate packing, stacking, supports and the exact slicer recipe. | You are preparing a print run. |
 | [`AGENT-LOOP.md`](AGENT-LOOP.md) | The operational build → render → read → blind-verify loop and the rubric used by the verifier. | You are verifying a change or running the blind-read loop. |
 | [`SHAPE-GUIDE.md`](SHAPE-GUIDE.md) | How to make a representational form read as its purpose (silhouette, affordances, blind read). | The part must read as an object (prop, tree, door, statue…). |
+| [`ART-FLOW.md`](ART-FLOW.md) | Art-first concept -> model flow: iso + clay concepts, two blind reads (clay form + painted surface), low-relief floor texture and wall budgets, decision-ready evidence pack. | You are drawing/modelling an art-first set or batch, or deciding what to show the human. |
 | [`SHAPE-TECHNIQUES.md`](SHAPE-TECHNIQUES.md) | Technique catalogue + results log from the shape lab. | You are picking a modelling technique for a new form. |
-| [`NATURE-KIT.md`](NATURE-KIT.md) | The nature floor/prop kit: parts, panelling and repeat rules. | You work on nature floors, tufts, bushes, logs or the tree. |
 | [`NATURE-RENDERING.md`](NATURE-RENDERING.md) | The deep reference for nature look/material/metrics work. | You tune nature materials, relief or verifier metrics. |
 | [`VERIFY-NATURE.md`](VERIFY-NATURE.md) | How to run `verify_nature.py` and read its report. | You need the Phase-4 render/metrics/rubric gate. |
 | [`RESEARCH.md`](RESEARCH.md) | Background research (mini scales, OpenForge conventions). | You need scale or convention context. |
@@ -43,10 +43,10 @@ agent is most likely to make.
 | `serve.py` | Per-project static server for `web/` (port derived from the folder name; answers `/__project__`). |
 | `shoot.py` | Multi-angle headless renders of a GLB/STL through the viewer (`.claude/renders/`). |
 | `shoot_sets.py` | One isolated screenshot per set member + set thumbnails + labelled contact sheets. |
+| `art_flow.py` | Art-first helpers: `clay-glb` (neutral clay GLB) and `blind-kit` (neutral blind-read images + prompt). |
 | `assembly_check.py` | Pairwise interference / clearance / motion-sweep gate for assembled GLBs. |
 | `fitmap.py` | Signed-distance fit map; writes `fit_report.json` that the viewer paints as the fits overlay. |
 | `verify_nature.py` | Phase-4 nature verifier: geometry gates + image metrics + rubric + coaching report. |
-| `nature.py` | Shim: the nature floor tiles and props live at [`sets/nature/src/nature.py`](../sets/nature/src/nature.py). |
 | `shapes.py`, `shape_lab.py` | Shape lab: parametric forms and the sweep/render/verify runner. |
 | `checks_template.py` | A template/reference copy of the invariant suite. |
 | `make_palette_board.py` | Renders `docs/reference/nature/palette.json` to a swatch board. |
@@ -55,9 +55,9 @@ agent is most likely to make.
 
 | path | contents |
 |---|---|
-| `sets/<set>/` | The set's home: generated `README.md` part table, `img/<part>.png` screenshots and `stl/<part>.stl` print files, plus `src/` when the set owns Python that exists only for it (`sets/nature/src/nature.py`, `sets/template/src/build_templates.py`). Committed, so a human can see every file. |
+| `sets/<set>/` | The set's home: generated `README.md` part table, `img/<part>.png` screenshots and `stl/<part>.stl` print files, plus `src/` when the set owns Python that exists only for it (`sets/nature2/src/nature2.py`, `sets/template/src/build_templates.py`). Committed, so a human can see every file. |
 | `stl/misc/` | Fallback only, created on demand: an STL for a name that is not a set member (demo/one-off). The build gate reports its contents as non-canonical. |
-| `web/` | Set GLBs (`generic.glb` — the one connector catalogue — `template.glb`, `dwarven.glb`, `nature.glb`), demo GLBs (`assembly`, `parts`, `floors`, `walls`, `platform`, `bridge`, `crypt`, `wrap`, `nature_field`, `nature_repeat`, `tree`, `single_door`, `tiny_wall`), viewers, generated `index.html` + `sets.json` + `materials.json`, set thumbnails in `web/sets/`. |
+| `web/` | Set GLBs (`generic.glb` - the one connector catalogue - `template.glb`, `dwarven.glb`, `nature2.glb`), demo GLBs (`assembly`, `parts`, `floors`, `walls`, `platform`, `bridge`, `crypt`, `wrap`, `single_door`, `tiny_wall`), viewers, generated `index.html` + `sets.json` + `materials.json`, set thumbnails in `web/sets/`. |
 | `sets/<set>/bulk/<run>/` | Generated bulk print runs, one folder per set, files named after the item (`<item>.stl` / `<item>.3mf`), gitignored. No root `exports/`. |
 | `assets/openforge/` | The 21 measured OpenForge reference STLs (imported, never edited). |
 | `tmp/` | **All** scratch work (gitignored): build logs, render kits, contact sheets, probes. Never the OS temp dir. |
@@ -76,11 +76,34 @@ agent is most likely to make.
    `src/checks.py` (R7.12).
 4. `build.py`, then `shoot_sets.py --only generic` so the new screenshot exists.
 
+### Run an art-first concept -> model batch
+
+Read **`docs/ART-FLOW.md`** first. In short:
+
+1. **G0 brief lock:** purpose sentence, base/family contract, footprint + height
+   budget, print orientation, palette source.
+2. **G1 concepts:** draw in **isometric** with heightfield relief + shadows; also
+   render a **clay/mono plate** and a macro texture study (name each pattern:
+   grooves, weave/stitch, crosshatch, stipple, mini-waves, carved medallions).
+   Floors are low-relief fused texture, never standing props; every pattern is
+   noise-warped/worn.
+3. **G2 concept blind reads:** `python src/art_flow.py blind-kit <tag> img1 img2
+   img3 --mode clay` (and `--mode painted`); fresh sub-agents, record guesses in
+   `tmp/verify/<tag>/blind/blind_verdict.md`; iterate the cheap canvas.
+4. **G3 mono-first build:** geometry only; `python src/art_flow.py clay-glb
+   web/<set>.glb --targets ...` -> shoot isolated clay views -> clay blind read.
+5. **G4 paint + gates:** region tokens in `src/materials.py` only; `build.py`,
+   `assembly_check.py`, `shoot_sets.py --only <set>`, painted blind read, rendered
+   colour check.
+6. **G5 present:** evidence pack (`concept/*_board.png`, `*_angles.png`,
+   `*_clay.png`, both `blind_verdict.md`, gate numbers) + at most 3 specific
+   taste/scope questions.
+
 ### Add a styled part / surface
 
 1. Read `docs/BASES.md` and `docs/DESIGN-RULES.md`.
-2. Author it in `src/geo.py` (dwarven) or `sets/nature/src/nature.py` (nature,
-   imported through the `src/nature.py` shim); start from the plain
+2. Author it in `src/geo.py` (dwarven) or `sets/nature2/src/nature2.py` (nature2,
+   imported through the `src/nature2.py` shim); start from the plain
    template/base for its family and add a style or functional opening.
 3. Register it in `PARTS` in `src/build.py`; add its invariants to
    `checks.run_checks()` the same turn (R7.3).

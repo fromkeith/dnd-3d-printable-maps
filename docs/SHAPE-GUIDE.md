@@ -113,19 +113,33 @@ geometry/spec gates are enough.
 
 ### Concept art is drawn in isometric (standing rule)
 
-Flat top-down plates hide how a texture will actually build as 3D: a painted lawn reads
-fine from above, then becomes a flat coloured board with sprigs standing on it. From
-now on, new floor / surface concept art is drawn in **isometric** (axonometric) first or
-alongside the top-down plate, using the round-2 `nature2` painter as the template
-(`sets/nature2/src/canvas/iso.html` + `sets/nature2/src/render_iso.py`):
+Flat top-down plates hide how a texture will actually build as 3D. New floor /
+wall / surface concept art is drawn in **isometric** first, using the 
+ature2
+iso painter as the template (sets/nature2/src/canvas/iso.html +
 
-- the top surface is a faceted **heightfield**, so every colour blob has a real height
-  (raised leaf/turf patches, raised moss cushions, recessed soil/damp hollows, compacted
-  earth raised, ruts cut into the ground) — not flat paint;
-- objects on top are drawn as **printable forms**: chunky fused tufts with blunt ribs
-  (≥ 0.6–0.7 mm tips), faceted stones/clods, stems ≥ ~0.7 mm thick with chunky petals.
-  No hair-thin grass blades or isolated leaf fans that a 0.4 mm nozzle cannot print;
-- cast shadows and depth sorting show occlusion and scale honestly before modelling.
+ender_iso.py; copy and swap the SPECS):
 
-Example outputs: `docs/reference/nature2/concept/round2_iso_floors.png` (3 tiles × 3
-treatments) and `round2_iso_hero.png`.
+- the top surface is a faceted **heightfield**, so every colour blob has real
+  relief; cast shadows and depth sorting show occlusion and scale honestly;
+- render a **colour-removed clay plate** of the same concept: every colour zone
+  must carry a named 3D **micro-texture** (grooves, herringbone stitch/weave,
+  quilted clump cells, diamond crosshatch + dimples, stipple dots, mini-waves,
+  crisscross crackle, carved petal grooves). Smooth blobs and paint-only zones
+  are not texture;
+- **floors are low-relief fused surfaces, not miniatures**: no standing grass
+  blades/fans, stems or cup flowers (they print brittle and read as props).
+  Motifs are flat/embossed (<= ~0.75 mm high), broad (>= 0.6 mm), and fused
+  to the heightfield; the floor is a texture you could stand a miniature on;
+- wall/prop silhouettes still follow the form rules: one dominant read, varied
+  masses (no lollipop row), gnarled/peeking supports, hidden foot covered by a
+  natural bank;
+- every procedural pattern gets periodic **noise warp + patchy wear + natural
+  undulation** so it does not look machine-stamped.
+
+The full sequence - concept clay + painted blind reads, mono-first build, clay
+blind read, paint, gates, evidence pack and when to interrupt the human - is
+**docs/ART-FLOW.md**. Example history: docs/reference/nature2/README.md and
+concept/round2_iso_floors.png / 
+ound2_built_clay.png / 
+ound3_walls_clay.png.

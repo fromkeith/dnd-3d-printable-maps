@@ -26,6 +26,25 @@ standard, and what the whole family ships as — use a vertical socket in the ba
 with a thin flexible wall. The two are not interchangeable: the magnets end up
 90° apart.
 
+## Printer floor: Bambu Lab A1 mini, 0.4 mm nozzle
+
+Every tile, wall and relief in this project is authored for the **Bambu Lab A1
+mini with its stock 0.4 mm nozzle** (180 x 180 x 180 mm bed, reference slice
+0.20 mm layers). That nozzle sets what detail can actually be seen in a print:
+
+- **Minimum surviving feature 0.6 mm** (R1.1; thinner grooves, ribs and gaps are
+  averaged away or filled by the slicer), structural walls **>= 0.8 mm**.
+- Relief intended to read needs **>= 0.6 mm width** and a step of at least one
+  layer (~0.20 mm); the floor-grid legibility gate uses **0.30 mm** relief
+  (`GRID_RELIEF_MIN`, R7.15) as the shallow visible step.
+- **Texture grooves/patterns** are stronger still: author flat-floored grooves
+  **>= 0.8 mm wide and >= 0.4 mm deep** (two 0.20 mm layers) on a heightfield
+  of at least **0.20 mm cells**, with noise-warped/worn patterns. Shallow
+  (< 0.2 mm) smooth humps are colour-only and disappear in the print - see
+  `docs/ART-FLOW.md` and the `nature2` printer pass.
+- Do not author detail strips narrower than 0.6 mm for the 0.4 mm nozzle;
+  named clearances and minimum walls live in `src/params.py`.
+
 ## The socket
 
 | property | value | how measured |

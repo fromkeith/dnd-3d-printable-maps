@@ -868,108 +868,6 @@
     "window_square": 1
    }
   },
-  "nature": {
-   "title": "Nature",
-   "blurb": "Outdoor floor patterns and scatter - the nature kit authored in `sets/nature/src/nature.py`.",
-   "glb": "nature.glb",
-   "readme": "../sets/nature/README.md",
-   "thumbnail": "sets/nature.png",
-   "members": [
-    {
-     "name": "bush",
-     "kind": "nature prop",
-     "size": "21.6 x 21.6 x 17.7",
-     "needs": null,
-     "imported": false,
-     "reference": null,
-     "img": "img/bush.png"
-    },
-    {
-     "name": "floor_dirt",
-     "kind": "nature floor surface",
-     "size": "50.5 x 50.5 x 4.8",
-     "needs": "base_floor",
-     "imported": false,
-     "reference": null,
-     "img": "img/floor_dirt.png"
-    },
-    {
-     "name": "floor_gravel",
-     "kind": "nature floor surface",
-     "size": "50.5 x 50.5 x 5.1",
-     "needs": "base_floor",
-     "imported": false,
-     "reference": null,
-     "img": "img/floor_gravel.png"
-    },
-    {
-     "name": "floor_maple",
-     "kind": "nature floor surface",
-     "size": "50.5 x 50.5 x 4.7",
-     "needs": "base_floor",
-     "imported": false,
-     "reference": null,
-     "img": "img/floor_maple.png"
-    },
-    {
-     "name": "floor_moss",
-     "kind": "nature floor surface",
-     "size": "50.5 x 50.5 x 6.9",
-     "needs": "base_floor",
-     "imported": false,
-     "reference": null,
-     "img": "img/floor_moss.png"
-    },
-    {
-     "name": "grass_tuft",
-     "kind": "nature prop",
-     "size": "6.3 x 6.6 x 8.1",
-     "needs": null,
-     "imported": false,
-     "reference": null,
-     "img": "img/grass_tuft.png"
-    },
-    {
-     "name": "log",
-     "kind": "nature prop",
-     "size": "38.7 x 14.2 x 12.0",
-     "needs": null,
-     "imported": false,
-     "reference": null,
-     "img": "img/log.png"
-    },
-    {
-     "name": "tree_canopy",
-     "kind": "tree part",
-     "size": "26.2 x 26.5 x 22.1",
-     "needs": null,
-     "imported": false,
-     "reference": null,
-     "img": "img/tree_canopy.png"
-    },
-    {
-     "name": "tree_trunk",
-     "kind": "tree part",
-     "size": "14.2 x 14.9 x 45.0",
-     "needs": null,
-     "imported": false,
-     "reference": null,
-     "img": "img/tree_trunk.png"
-    }
-   ],
-   "bulk_preset": {
-    "base_floor": 4,
-    "bush": 1,
-    "floor_dirt": 1,
-    "floor_gravel": 1,
-    "floor_maple": 1,
-    "floor_moss": 1,
-    "grass_tuft": 1,
-    "log": 1,
-    "tree_canopy": 1,
-    "tree_trunk": 1
-   }
-  },
   "nature2": {
    "title": "Nature II (art-first woodland)",
    "blurb": "A second temperate woodland set built art-first: leaf-litter, mossy bedrock, relief-turf grass, cracked packed earth and daisy meadow floors plus boulder, lashed-log and thicket walls, authored in `sets/nature2/src/nature2.py`.",
@@ -980,7 +878,7 @@
     {
      "name": "floor_bedrock",
      "kind": "nature2 floor surface",
-     "size": "50.5 x 50.5 x 4.4",
+     "size": "50.5 x 50.5 x 4.9",
      "needs": "base_floor",
      "imported": false,
      "reference": null,
@@ -989,7 +887,7 @@
     {
      "name": "floor_earth",
      "kind": "nature2 floor surface",
-     "size": "50.5 x 50.5 x 4.4",
+     "size": "50.5 x 50.5 x 5.5",
      "needs": "base_floor",
      "imported": false,
      "reference": null,
@@ -998,7 +896,7 @@
     {
      "name": "floor_grass",
      "kind": "nature2 floor surface",
-     "size": "50.5 x 50.5 x 4.4",
+     "size": "50.5 x 50.5 x 4.8",
      "needs": "base_floor",
      "imported": false,
      "reference": null,
@@ -1007,7 +905,7 @@
     {
      "name": "floor_litter",
      "kind": "nature2 floor surface",
-     "size": "50.5 x 50.5 x 4.4",
+     "size": "50.5 x 50.5 x 4.7",
      "needs": "base_floor",
      "imported": false,
      "reference": null,
@@ -1016,11 +914,38 @@
     {
      "name": "floor_meadow",
      "kind": "nature2 floor surface",
-     "size": "50.5 x 50.5 x 4.6",
+     "size": "50.5 x 50.5 x 5.4",
      "needs": "base_floor",
      "imported": false,
      "reference": null,
      "img": "img/floor_meadow.png"
+    },
+    {
+     "name": "floor_pond",
+     "kind": "nature2 floor surface",
+     "size": "50.5 x 50.5 x 5.9",
+     "needs": "base_floor",
+     "imported": false,
+     "reference": null,
+     "img": "img/floor_pond.png"
+    },
+    {
+     "name": "floor_riverbank",
+     "kind": "nature2 floor surface",
+     "size": "50.5 x 50.5 x 5.6",
+     "needs": "base_floor",
+     "imported": false,
+     "reference": null,
+     "img": "img/floor_riverbank.png"
+    },
+    {
+     "name": "floor_water",
+     "kind": "nature2 floor surface",
+     "size": "50.5 x 50.5 x 5.1",
+     "needs": "base_floor",
+     "imported": false,
+     "reference": null,
+     "img": "img/floor_water.png"
     },
     {
      "name": "wall_boulder",
@@ -1051,13 +976,16 @@
     }
    ],
    "bulk_preset": {
-    "base_floor": 5,
+    "base_floor": 8,
     "base_swall_2x1": 3,
     "floor_bedrock": 1,
     "floor_earth": 1,
     "floor_grass": 1,
     "floor_litter": 1,
     "floor_meadow": 1,
+    "floor_pond": 1,
+    "floor_riverbank": 1,
+    "floor_water": 1,
     "wall_boulder": 1,
     "wall_brush": 1,
     "wall_log": 1

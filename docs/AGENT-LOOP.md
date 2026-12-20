@@ -181,6 +181,11 @@ the read *clearer*. Log the guess + answers in the ledger.
   rationale.
 - **Colour/tint/background is not a purpose cue.** Do not let it infer the object from
   preview colour; and do not colour-code a piece to "tell" the verifier what it is.
+- **Art-first sets use two reads** (`docs/ART-FLOW.md`): a **clay** read for
+  form (no paint - floor/wall/prop family must read from geometry alone) and
+  a **painted** read for the surface design. Paint may name a material (grass
+  vs earth) only after geometry has passed the clay gate; never let paint replace
+  missing texture. Keep a `blind_verdict.md` for each mode.
 - **Guess before score.** A verifier that scores first anchors on the rubric and stops
   telling you what the form actually communicates.
 - **Do not correct a wrong guess by revealing the answer.** Ask which features drove it
