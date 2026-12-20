@@ -2,21 +2,27 @@
 """Bulk print plate packer for the Bambu Lab A1 mini (180 x 180 x 180).
 
 Packs copies of the already-built print STLs into full beds, one plate at a time,
-and writes ONE file per plate to feed the slicer:
+and writes each set's plates into that set's own folder, named after the part:
 
-    exports/bulk/<name>/plate_01.stl    <- merged plate, import this into Bambu Studio
-    exports/bulk/<name>/plate_01.3mf    <- same plate with named objects
-    exports/bulk/<name>/manifest.json   <- what is on each plate + placement
-    exports/bulk/<name>/README.md       <- print notes for the run
-    web/bulk_<name>.glb                 <- all plates laid out for inspection
+    sets/<set>/bulk/<run>/<item>.stl    <- merged plate, import into Bambu Studio
+    sets/<set>/bulk/<run>/<item>.3mf    <- same plate with named objects
+    sets/<set>/bulk/<run>/manifest.json <- what is on each plate + placement
+    sets/<set>/bulk/<run>/README.md     <- print notes for that set's plates
+    web/bulk_<run>_<set>.glb            <- plates laid out for inspection
 
 `--stack N` puts up to N copies in each X/Y column: 9 floors/layer becomes 18,
-27 or 36 pieces.  A vertical column is joined by four 1 mm breakaway posts at
-the corners - without them a slicer rejects the air gaps as "empty layers" of
-one object.  Base columns print with supports OFF across a 0.4 mm release gap;
-surface columns need normal supports across 0.8 mm and the lower copies' tops
-get support scars.  Walls are not stackable (33/layer is already dense).
-See docs/BULK-PRINT.md for the measured capacity and slicer recipe.
+27 or 36 pieces.  A vertical column is joined by breakaway posts - without them
+a slicer rejects the air gaps as "empty layers" of one object.  The wall base
+(`base_swall_*`) is bulk-printed **lying on its long outer edge face** (rotated
+90 deg about X): that long +Y face is the TOP of each copy, copies stack on top
+along the 12.7 mm thickness, and four corner breakaway posts sit on that
+long-face join - so the original top face/bosses and underside stay clean.
+Plain template walls (`template_wall_*`) are **NOT bulk-stacked**: they print
+individually in their normal upright pose from `sets/template/stl/`.  Other
+parts stack in their print pose.  Base and clean-wall columns print with
+supports OFF across a 0.4 mm release gap; surface columns need normal supports
+across 0.8 mm and the lower copies' tops get support scars.  Protruding-face
+walls stay one layer.  See docs/BULK-PRINT.md for the recipe.
 
 Usage (from the repo root):
     .venv\\Scripts\\python.exe src\\bulk.py --preset floor-set --sets 3 --stack 3
@@ -41,7 +47,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import params as P                              # noqa: E402
 import materials                                # noqa: E402
-from stlpaths import EXPORT_DIR, WEB_DIR, stlp  # noqa: E402
+from stlpaths import SETS_DIR, WEB_DIR, stlp  # noqa: E402
 
 
 # ---------------------------------------------------------------- presets
@@ -83,10 +89,16 @@ PRESETS = {
         "base_swall_2x1": 14,
         "base_swall_3x1": 2,
     },
+    # the 2x1 wall module: 18 wall bases + 18 brick wall surfaces.
+    "wall-2x1-set": {
+        "base_swall_2x1": 18,
+        "wall_straight": 18,
+    },
     # the plain wall body, to decorate/paint later
+    # wall bases only: template walls are NOT bulk-stacked (they print
+    # individually from sets/template/stl/template_wall_*.stl).
     "wall-plain-set": {
-        "template_wall_2x1": 9,
-        "base_swall_2x1": 9,
+        "base_swall_2x1": 18,
     },
     # one-piece nature floors (base is built in) + scatter
     "nature-set": {
@@ -307,7 +319,7 @@ def _shelf_once(batch, bed, margin, gap, rotate, order):
                 x = 0.0
                 shelf_h = 0.0
             if y + ch > usable_h + 1e-6:
-                left.append((name, w, h, area, layers))
+                left.append((name, ow, oh, area, layers))
                 continue
             plate.placements.append(Placement(
                 name=name,
@@ -335,12 +347,25 @@ def stack_gap_for(name, override=None):
     """
     if override is not None:
         return float(override)
-    return 0.4 if name.startswith("base_") else 0.8
+    if name.startswith("base_swall_"):
+        return 0.4          # bulk pose on long face: 0.4 mm release gap
+    if (name.startswith("base_") or name.startswith("wall_")
+            or name.startswith("template_wall_")):
+        return 0.4          # flat top/rim band; no slicer support
+    return 0.8              # surface: normal supports fill the gap
 
 
 POST_W = 1.0          # breakaway post cross-section (>= 0.6 mm feature, R1.1)
 POST_EMBED = 0.4      # post sinks into each neighbour so the stack is one body
 POST_INSETS = (3.0, 5.0, 7.0, 9.0, 11.0)
+
+# `base_swall_*` (the wall base) is printed LYING ON ITS LONG +Y FACE: a 90 deg
+# rotation about X turns the local +Y long outer edge into the TOP face of
+# each copy.  Copies then stack along the 12.7 mm thickness, and the breakaway
+# posts sit on that long outer edge join instead of on the functional
+# top/bottom faces.  Template wall surfaces are NOT bulk-stacked for now: they
+# print individually in their normal upright STL pose.  (docs/BULK-PRINT.md.)
+BULK_ON_LONG_FACE = ("base_swall_",)
 
 
 def _tile_surface(name):
@@ -366,13 +391,48 @@ def _stackable(name):
         "base_platform_corner_round",
         "dais", "platform", "platform_corner_round",
     }
-    return (name in fixed or name.startswith("floor_")
-            or name.startswith("template_floor_"))
+    # Straight/clean wall surfaces have a flat 11.1 mm top cap, so the next
+    # wall's foot lands on it.  The protruding-face walls (arch, window,
+    # pilaster, rubble, wood, steel, mossy) stay one layer: their bbox is
+    # wider than the foot, so corner posts would land on decoration.
+    walls = {
+        "wall_straight", "wall_long", "wall_tiny",
+        "wall_niche", "wall_crypt", "wall_art",
+    }
+    return (name in fixed or name in walls
+            or name.startswith("base_swall_")
+            or name.startswith("floor_") or name.startswith("template_floor_"))
+    # NOTE: template_wall_* is deliberately NOT stackable: walls print
+    # individually for now (docs/BULK-PRINT.md).
 
 
 def _box(x0, x1, y0, y1, z0, z1):
     m = trimesh.creation.box(extents=[x1 - x0, y1 - y0, z1 - z0])
     m.apply_translation([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2])
+    return m
+
+
+def _on_long_face(name):
+    """True for parts bulk-printed lying on their long +Y face, then stacked."""
+    return name.startswith(BULK_ON_LONG_FACE)
+
+
+def _plate_gap(names, gap):
+    """Per-family plate spacing: floor surfaces 8 mm, everything else as asked."""
+    if any(_tile_surface(n) for n in names):
+        return max(gap, 8.0)
+    return gap
+
+
+def _lay_on_long_face(mesh):
+    """Bulk orientation for the wall base: rotate 90 deg about X so local +Y
+    (the long outer edge) faces UP (+Z).  Copies stack on top along the 12.7 mm
+    thickness; the join is on that long face, and the old top/bottom faces stay
+    vertical and clean."""
+    m = mesh.copy()
+    m.apply_transform(trimesh.transformations.rotation_matrix(
+        np.pi / 2.0, [1.0, 0.0, 0.0]))
+    m.apply_translation([0.0, 0.0, -float(m.bounds[0][2])])
     return m
 
 
@@ -471,7 +531,7 @@ def _stack_objects(plate, prototypes, stack_gap=None):
             posts += _posts_between(lower, upper)
         if len(posts) < 2:
             raise SystemExit(
-                f"cannot stack {ps[0].name}: no solid corner for a breakaway post")
+                f"cannot stack {ps[0].name}: no solid corner/post for a breakaway tie")
         out.append((ps[0].name, _union(meshes + posts, ps[0].name)))
     return out
 
@@ -498,8 +558,11 @@ def _as_stacks(batch, stack):
     stacks = []
     for name in sorted(counts):
         n = counts[name]
-        full, rem = divmod(n, stack)
-        stacks.extend([(name, proto[name], stack)] * full)
+        # parts without a stacking face stay one layer (wall bases with their
+        # bosses, decorated wall surfaces, props) instead of failing the run
+        per = stack if _stackable(name) else 1
+        full, rem = divmod(n, per)
+        stacks.extend([(name, proto[name], per)] * full)
         if rem:
             stacks.append((name, proto[name], rem))
     return stacks, proto
@@ -739,18 +802,19 @@ def _readme(name, bed, margin, gap, plates, manifest):
     has_surface = any(_tile_surface(part) for part in manifest["parts"])
     layers = "one layer per plate" if stack_n == 1 else f"up to {stack_n} high"
     lines = [
-        f"# Bulk print run: `{name}`",
+        f"# Bulk print run: `{name}` — set `{manifest.get('set', '')}`",
         "",
         f"Bed: {bed[0]:.0f} x {bed[1]:.0f} x {bed[2]:.0f} mm  |  "
         f"margin {margin:.1f} mm  |  XY gap {gap:.1f} mm "
         f"(tile surfaces 8 mm)  |  {len(plates)} plate(s)  |  {layers}",
         "",
-        "| plate | pieces | stacks | supports | tallest | solid volume | PLA (solid) |",
+        "| file | pieces | stacks | supports | tallest | solid volume | PLA (solid) |",
         "|---|---|---|---|---|---|---|",
     ]
     for p in manifest["plates"]:
         lines.append(
-            f"| {p['plate']} | {p['pieces']} | {p.get('stacks', p['pieces'])} | "
+            f"| `{p.get('file', p['plate'])}.stl` | {p['pieces']} | "
+            f"{p.get('stacks', p['pieces'])} | "
             f"**{p.get('supports', 'off')}** | "
             f"{p['height_mm']:.1f} mm | {p['volume_cm3']:.0f} cm3 | "
             f"{p['filament_g']:.0f} g |")
@@ -758,21 +822,31 @@ def _readme(name, bed, margin, gap, plates, manifest):
         "",
         "## Print",
         "",
-        "1. Open `plate_XX.stl` (or `.3mf`) in Bambu Studio, printer **A1 mini**.",
-        "2. Keep the layout. Do **not** auto-arrange; do **not** auto-orient a",
-        "   surface plate (the decorated face must stay up).",
+        "1. Open the `.stl` (or `.3mf`) file from the table in Bambu Studio,",
+        "   printer **A1 mini**.",
+        "2. Keep the layout. Do **not** auto-arrange. Auto-orient a surface",
+        "   plate only if it stands the stack on its 7 mm edge (decor face",
+        "   vertical), not face-down; a vertical stack needs no supports.",
         "3. 0.4 mm nozzle, 0.20 mm layer, 3 walls, 15% gyroid (tiles are not",
         "   load-bearing; 3 walls is what makes the magnet sockets flex).",
     ]
-    if stack_n > 1:
+    support_plates = [str(p["plate"]) for p in manifest["plates"]
+                      if p.get("supports") == "normal"]
+    if stack_n > 1 and support_plates:
         lines += [
-            "4. **Supports matter on this run.** Surface plate: supports **ON**,",
-            "   type **normal(auto) - NOT tree**, placement everywhere, 2",
-            "   interface layers, top Z distance 0.2 mm, support threshold",
-            "   **45 deg** (25 also slices with the 8 mm gap, but adds support",
-            "   on the lower tile's top and makes more scars).",
-            "   Base plate: supports **OFF**. Set **skirt loops = 0, brim = 0,",
-            "   prime tower = off**, and do **not auto-arrange**.",
+            "4. Supports **ON** on plate(s) " + ", ".join(support_plates)
+            + ": type **normal(auto) - NOT tree**,",
+            "   placement everywhere, 2 interface layers, top Z distance",
+            "   0.2 mm, support threshold **45 deg**. Every other plate: supports",
+            "   **OFF**. Set **skirt loops = 0, brim = 0, prime tower = off**,",
+            "   and do **not auto-arrange**.",
+        ]
+    elif stack_n > 1:
+        lines += [
+            "4. Supports **OFF on every plate**. These are base/wall stacks:",
+            "   the release gaps and the breakaway posts carry the next",
+            "   copy. Set **skirt loops = 0, brim = 0, prime tower = off**, and",
+            "   do **not auto-arrange**. For tall columns use glue stick.",
         ]
     elif has_surface:
         lines += [
@@ -797,11 +871,16 @@ def _readme(name, bed, margin, gap, plates, manifest):
         lines += [
             "## Stacked columns: posts and supports",
             "",
-            "- Each column is up to %d copies joined by four **1 mm breakaway" % stack_n,
-            "  posts** at the corners. The posts put material through the air gap,",
-            "  so the slicer accepts the stack as one object instead of rejecting",
-            "  it for empty layers. **Snip them flush after the print**; the marks",
-            "  are on a base rim (hidden under the surface) or a tile corner.",
+            "- Each column is up to %d copies joined by breakaway ties. The" % stack_n,
+            "  ties put material through the air gap, so the slicer accepts the",
+            "  stack as one object instead of rejecting",
+            "  it for empty layers. **Snip them flush after the print**.",
+            "- Wall bases (`base_swall_*`) are **laid on the long outer edge**",
+            "  (90 deg about X): local +Y long outer face becomes the top of",
+            "  each copy. Copies stack on top along the 12.7 mm thickness",
+            "  (0.4 mm release gap, supports OFF), joined by four 1 mm posts on",
+            "  that long-face interface. Snip/sand there; bosses, sockets and",
+            "  the underside stay clean on vertical faces.",
         ]
         if has_surface:
             lines += [
@@ -819,9 +898,14 @@ def _readme(name, bed, margin, gap, plates, manifest):
             "- Base column: supports OFF. The upper band lands on the lower band",
             "  across the 0.4 mm release gap. Snip the posts and separate. Tree",
             "  supports are also safe on a base plate (hidden top), just not needed.",
-            "- Walls are not stackable: a 30.4 mm wall stands on an 0.8 mm top cap.",
-            "  Pack them upright, 33 per layer.",
-            "- Use `plate_XX.stl` for the stacked plate: it is ONE object, so Bambu",
+            "- Plain `template_wall_*` is **NOT bulk-stacked**: walls print",
+            "  individually (normal upright pose) from `sets/template/stl/`.",
+            "- Wall bases (`base_swall_*`) bulk pose is standing on the long",
+            "  edge (local +Y long outer face becomes up): 2x1 footprint",
+            "  50.8 x 7.0, height 12.7; a 3-high stack is 38.9 mm tall. Four",
+            "  breakaway posts per gap sit on the long-face interface (clear of",
+            "  the bosses/sockets, which are now vertical side faces).",
+            "- Use the `.stl` file from the table for the stacked plate: it is ONE object, so Bambu",
             "  cannot split or re-arrange the columns. The `.3mf` is one object per",
             "  column; keep its layout and do not auto-arrange.",
             "",
@@ -864,6 +948,8 @@ def load_prototypes(counts):
             missing.append(name)
             continue
         proto[name] = trimesh.load(path, force="mesh")
+        if _on_long_face(name):
+            proto[name] = _lay_on_long_face(proto[name])
     if missing:
         raise SystemExit(
             "not built: " + ", ".join(missing)
@@ -877,6 +963,46 @@ def load_prototypes(counts):
 
 def slugify(text):
     return "".join(c if c.isalnum() or c in "-_" else "-" for c in text).strip("-")
+
+
+def set_of(name):
+    """The theme set that owns a part, read from stlpaths' canonical path."""
+    path = os.path.normpath(stlp(name + ".stl"))
+    bits = path.split(os.sep)
+    if "sets" in bits:
+        i = bits.index("sets")
+        if i + 1 < len(bits):
+            return bits[i + 1]
+    return "misc"
+
+
+def plate_stems(plates):
+    """Name every plate after the item it is printing, not `plate_01`.
+
+    One item on the plate -> its part name.  A mixed plate -> the dominant
+    part plus `_mixed`.  If the same item needs several plates they get _1,
+    _2, ... suffixes so nothing collides.
+    """
+    bases = []
+    for plate in plates:
+        counts = {}
+        for p in plate.placements:
+            counts[p.name] = counts.get(p.name, 0) + 1
+        names = sorted(counts, key=lambda n: (-counts[n], n))
+        base = names[0] if len(names) == 1 else names[0] + "_mixed"
+        bases.append(slugify(base))
+    totals = {}
+    for b in bases:
+        totals[b] = totals.get(b, 0) + 1
+    seen = {}
+    stems = []
+    for b in bases:
+        if totals[b] > 1:
+            seen[b] = seen.get(b, 0) + 1
+            stems.append(f"{b}_{seen[b]}")
+        else:
+            stems.append(b)
+    return stems
 
 
 def main(argv=None):
@@ -916,125 +1042,149 @@ def main(argv=None):
         ap.error("--stack must be >= 1")
     if args.stack_gap is not None and args.stack_gap <= 0:
         ap.error("--stack-gap must be > 0")
-    if args.stack > 1:
-        bad = sorted(n for n, c in counts.items() if c > 0 and not _stackable(n))
-        if bad:
-            raise SystemExit(
-                "--stack only supports flat floor tiles/bases; not stackable: "
-                + ", ".join(bad)
-                + "\n  walls pack 33/layer; props already pack densely. "
-                  "Use --stack 1 for this run.")
+    one_layer = sorted(n for n, c in counts.items()
+                       if c > 0 and not _stackable(n))
 
     bed = tuple(float(v) for v in args.bed.lower().split("x"))
     if len(bed) != 3:
         ap.error("--bed must be XxYxZ")
 
-    name = args.name or args.preset or "custom"
-    name = slugify(name)
-    out_dir = os.path.join(EXPORT_DIR, "bulk", name)
+    name = slugify(args.name or args.preset or "custom")
 
-    proto, batch = load_prototypes(counts)
-    # Bases, two-part tile surfaces and walls/props are packed on separate
-    # plates: support settings differ, and the tile surfaces need enough
-    # in-plane room for the support bases under their 2 mm rim overhang.
-    plates = []
-    for group in _plate_groups(batch):
-        is_tile = any(_tile_surface(n) for n, _ in group)
-        fam_gap = max(args.gap, 8.0) if is_tile else args.gap
-        plates += pack(group, bed, args.margin, fam_gap,
-                       rotate=not args.no_rotate,
-                       stack=args.stack, stack_gap=args.stack_gap)
-    for i, plate in enumerate(plates, start=1):
-        plate.index = i
-    if args.max_plates and len(plates) > args.max_plates:
+    proto, all_batch = load_prototypes(counts)
+
+    # Each set owns its own bulk output.  Pack every set separately (and, within
+    # a set, bases apart from surfaces/walls) so every file lands under
+    # sets/<set>/bulk/<run>/ and is named after the part it prints.
+    by_set = {}
+    for n, c in counts.items():
+        if c > 0:
+            by_set.setdefault(set_of(n), {})[n] = c
+
+    jobs = []
+    for set_name in sorted(by_set):
+        sub = by_set[set_name]
+        batch = [(n, proto[n]) for n, c in sub.items()
+                 for _ in range(c)]
+        plates = []
+        for group in _plate_groups(batch):
+            gnames = [n for n, _ in group]
+            is_tile = any(_tile_surface(n) for n in gnames)
+            fam_gap = max(args.gap, 8.0) if is_tile else args.gap
+            fam_gap = _plate_gap(gnames, fam_gap)
+            plates += pack(group, bed, args.margin, fam_gap,
+                           rotate=not args.no_rotate,
+                           stack=args.stack, stack_gap=args.stack_gap)
+        for i, plate in enumerate(plates, start=1):
+            plate.index = i
+        jobs.append((set_name, sub, batch, plates, plate_stems(plates)))
+
+    total_plates = sum(len(j[3]) for j in jobs)
+    if args.max_plates and total_plates > args.max_plates:
         raise SystemExit(
-            f"needs {len(plates)} plate(s), --max-plates is {args.max_plates}")
+            f"needs {total_plates} plate(s), --max-plates is {args.max_plates}")
 
-    print(f"bulk run '{name}': {len(batch)} pieces -> {len(plates)} plate(s)"
+    print(f"bulk run '{name}': {len(all_batch)} pieces -> {total_plates} plate(s)"
+          f" in {len(jobs)} set(s)"
           + (f", up to {args.stack} high" if args.stack > 1 else ""))
-    total_g = 0.0
-    manifest = {"name": name, "bed": bed, "margin": args.margin, "gap": args.gap,
-                "stack": args.stack, "stack_gap_mm": args.stack_gap,
-                "preset": args.preset, "sets": args.sets, "parts": counts,
-                "plates": []}
-    for plate in plates:
-        objects = _stack_objects(plate, proto, args.stack_gap)
-        bodies = check_plate(plate, proto, bed, args.margin,
-                             stack_gap=args.stack_gap, objects=objects)
-        stats = _stats(objects)
-        stats["count"] = len(plate.placements)      # real pieces, not columns
-        stats["bodies"] = bodies
-        total_g += stats["filament_g"]
-        counts_on_plate = {}
-        for p in plate.placements:
-            counts_on_plate[p.name] = counts_on_plate.get(p.name, 0) + 1
-        supports = any(_tile_surface(n) for n in counts_on_plate)
-        # fill is the 2D footprint of the columns, not one layer
-        area = sum(p.w * p.h for p in {
-            p.stack: p for p in plate.placements
-        }.values())
-        fill = 100.0 * area / (bed[0] * bed[1])
-        print(f"  plate {plate.index:02d}: {stats['count']:2d} pieces "
-              f"({plate.stacks} stacks), fill {fill:4.0f}%, "
-              f"tallest {stats['height_mm']:5.1f} mm, "
-              f"{stats['filament_g']:6.0f} g solid, "
-              f"supports {'NORMAL' if supports else 'off'}")
-        for part, n in sorted(counts_on_plate.items()):
-            print(f"      {n:2d} x {part}")
-        manifest["plates"].append({
-            "plate": plate.index,
-            "pieces": stats["count"],
-            "stacks": plate.stacks,
-            "supports": "normal" if supports else "off",
-            "bodies": stats["bodies"],
-            "parts": counts_on_plate,
-            "fill_pct": round(fill, 1),
-            "height_mm": stats["height_mm"],
-            "volume_cm3": stats["volume_cm3"],
-            "filament_g": stats["filament_g"],
-            "placements": [
-                {"name": p.name, "x": round(p.x, 2), "y": round(p.y, 2),
-                 "rot": p.rot, "w": round(p.w, 2), "h": round(p.h, 2),
-                 "z": round(p.z, 2), "z0": round(p.z0, 2), "stack": p.stack}
-                for p in plate.placements
-            ],
-        })
-    manifest["total_filament_g"] = round(total_g, 1)
-    print(f"  total: {total_g:.0f} g solid PLA-equivalent across {len(plates)} plate(s)")
+    if args.stack > 1 and one_layer:
+        print(f"  one layer only: {', '.join(one_layer)}")
+
+    for set_name, sub, batch, plates, stems in jobs:
+        out_dir = os.path.join(SETS_DIR, set_name, "bulk", name)
+        rel_out = os.path.relpath(out_dir, os.path.dirname(SETS_DIR))
+        set_one = sorted(n for n in sub if not _stackable(n))
+        print(f"  [{set_name}] {len(plates)} plate(s) -> {rel_out}"
+              + ("  (dry run)" if args.dry_run else ""))
+
+        if not args.dry_run and plates:
+            os.makedirs(out_dir, exist_ok=True)
+            for f in os.listdir(out_dir):
+                if f.lower().endswith((".stl", ".3mf")):
+                    os.remove(os.path.join(out_dir, f))   # stale plate names
+
+        manifest = {"name": name, "set": set_name,
+                    "bed": bed, "margin": args.margin,
+                    "gap": _plate_gap(sub.keys(), args.gap),
+                    "stack": args.stack, "stack_gap_mm": args.stack_gap,
+                    "one_layer": set_one,
+                    "preset": args.preset, "sets": args.sets, "parts": sub,
+                    "plates": []}
+        total_g = 0.0
+        for plate, stem in zip(plates, stems):
+            objects = _stack_objects(plate, proto, args.stack_gap)
+            bodies = check_plate(plate, proto, bed, args.margin,
+                                 stack_gap=args.stack_gap, objects=objects)
+            stats = _stats(objects)
+            stats["count"] = len(plate.placements)   # real pieces, not columns
+            stats["bodies"] = bodies
+            total_g += stats["filament_g"]
+            counts_on_plate = {}
+            for p in plate.placements:
+                counts_on_plate[p.name] = counts_on_plate.get(p.name, 0) + 1
+            supports = any(_tile_surface(n) for n in counts_on_plate)
+            # fill is the 2D footprint of the columns, not one layer
+            area = sum(p.w * p.h for p in {
+                p.stack: p for p in plate.placements
+            }.values())
+            fill = 100.0 * area / (bed[0] * bed[1])
+            print(f"    {stem}.stl: {stats['count']:2d} pieces "
+                  f"({plate.stacks} stacks), fill {fill:4.0f}%, "
+                  f"tallest {stats['height_mm']:5.1f} mm, "
+                  f"{stats['filament_g']:6.0f} g solid, "
+                  f"supports {'NORMAL' if supports else 'off'}")
+            for part, n in sorted(counts_on_plate.items()):
+                print(f"        {n:2d} x {part}")
+            manifest["plates"].append({
+                "plate": plate.index,
+                "file": stem,
+                "pieces": stats["count"],
+                "stacks": plate.stacks,
+                "supports": "normal" if supports else "off",
+                "bodies": stats["bodies"],
+                "parts": counts_on_plate,
+                "fill_pct": round(fill, 1),
+                "height_mm": stats["height_mm"],
+                "volume_cm3": stats["volume_cm3"],
+                "filament_g": stats["filament_g"],
+                "placements": [
+                    {"name": p.name, "x": round(p.x, 2), "y": round(p.y, 2),
+                     "rot": p.rot, "w": round(p.w, 2), "h": round(p.h, 2),
+                     "z": round(p.z, 2), "z0": round(p.z0, 2), "stack": p.stack}
+                    for p in plate.placements
+                ],
+            })
+            if not args.dry_run:
+                stl_path = os.path.join(out_dir, stem + ".stl")
+                mf_path = os.path.join(out_dir, stem + ".3mf")
+                merged = trimesh.util.concatenate([m for _, m in objects])
+                merged.export(stl_path)
+                # On a stack run `objects` is one connected column per stack;
+                # on a one-layer run it is one object per part.  Either way the
+                # columns do not overlap, so the slicer keeps the layout.
+                write_3mf(mf_path, objects, f"{name} {set_name} {stem}")
+                print(f"    write {rel_out}/{stem}.stl")
+                print(f"    write {rel_out}/{stem}.3mf")
+
+        manifest["total_filament_g"] = round(total_g, 1)
+        print(f"    total: {total_g:.0f} g solid PLA-equivalent")
+
+        if args.dry_run:
+            continue
+        with open(os.path.join(out_dir, "manifest.json"), "w", encoding="utf-8") as f:
+            json.dump(manifest, f, indent=2)
+        with open(os.path.join(out_dir, "README.md"), "w", encoding="utf-8") as f:
+            f.write(_readme(name, bed, args.margin, manifest["gap"], plates, manifest))
+        if not args.no_preview:
+            os.makedirs(WEB_DIR, exist_ok=True)
+            preview = os.path.join(WEB_DIR, f"bulk_{name}_{set_name}.glb")
+            write_preview(preview, plates, proto, bed, args.margin, args.stack_gap)
+            print(f"    write {os.path.relpath(preview, os.path.dirname(WEB_DIR))}")
 
     if args.dry_run:
         print("  dry run: nothing written")
-        return 0
-
-    os.makedirs(out_dir, exist_ok=True)
-    for plate in plates:
-        objects = _stack_objects(plate, proto, args.stack_gap)
-        stem = f"plate_{plate.index:02d}"
-        stl_path = os.path.join(out_dir, stem + ".stl")
-        mf_path = os.path.join(out_dir, stem + ".3mf")
-        if args.stack > 1 and os.path.exists(stl_path):
-            os.remove(stl_path)       # stale flat STL from an earlier run
-        merged = trimesh.util.concatenate([m for _, m in objects])
-        merged.export(stl_path)
-        # On a stack run `objects` is one connected column per stack; on a
-        # one-layer run it is one object per part.  Either way the columns do
-        # not overlap, so the slicer keeps the layout.
-        write_3mf(mf_path, objects, f"{name} {stem}")
-        print(f"  write {os.path.relpath(stl_path, EXPORT_DIR)}")
-        print(f"  write {os.path.relpath(mf_path, EXPORT_DIR)}")
-
-    with open(os.path.join(out_dir, "manifest.json"), "w", encoding="utf-8") as f:
-        json.dump(manifest, f, indent=2)
-    with open(os.path.join(out_dir, "README.md"), "w", encoding="utf-8") as f:
-        f.write(_readme(name, bed, args.margin, args.gap, plates, manifest))
-
-    if not args.no_preview:
-        os.makedirs(WEB_DIR, exist_ok=True)
-        preview = os.path.join(WEB_DIR, f"bulk_{name}.glb")
-        write_preview(preview, plates, proto, bed, args.margin, args.stack_gap)
-        print(f"  write {os.path.relpath(preview, os.path.dirname(WEB_DIR))}")
-
-    print(f"done: {os.path.relpath(out_dir, os.path.dirname(EXPORT_DIR))}")
+    else:
+        print(f"done: {len(jobs)} set folder(s) under sets/<set>/bulk/{name}/")
     return 0
 
 

@@ -1,0 +1,332 @@
+{
+  "note": "nature2 colour clusters sampled from the licensed photo board. Art-first: measured, not invented. Re-sample after the concept sheets add stone/ruin colour. Shape matches docs/reference/nature/palette.json so materials.py can consume it later.",
+  "source": "docs/reference/nature2/refs + refs.json",
+  "families": {
+    "wood": {
+      "description": "aged bark, logs and cut timber; mid brown with grey weathering",
+      "source_subjects": [
+        "oak_bark",
+        "fallen_log",
+        "tree_stump"
+      ],
+      "base_hex": "#6D5338",
+      "hex": [
+        "#897B4F",
+        "#414A2A",
+        "#A29B77",
+        "#6D5338",
+        "#B8B68F"
+      ],
+      "share": [
+        0.227,
+        0.219,
+        0.212,
+        0.182,
+        0.16
+      ],
+      "lab_radius": 21.8,
+      "roughness": [
+        0.7,
+        0.85
+      ],
+      "metalness": 0.0
+    },
+    "leaf": {
+      "description": "deciduous foliage; olive to yellow-green, never a flat dark green",
+      "source_subjects": [
+        "canopy",
+        "fern",
+        "ivy",
+        "grass_tuft"
+      ],
+      "base_hex": "#5A9738",
+      "hex": [
+        "#B49721",
+        "#5A9738",
+        "#70B14B",
+        "#B7CF8E",
+        "#6E762C"
+      ],
+      "share": [
+        0.266,
+        0.257,
+        0.226,
+        0.139,
+        0.112
+      ],
+      "lab_radius": 22.3,
+      "roughness": [
+        0.8,
+        0.92
+      ],
+      "metalness": 0.0
+    },
+    "moss": {
+      "description": "damp moss cushion; yellow-green, brighter than the stone beneath",
+      "source_subjects": [
+        "mossy_boulder"
+      ],
+      "base_hex": "#708631",
+      "hex": [
+        "#708631",
+        "#92A14D",
+        "#715B2B",
+        "#A7B461",
+        "#918B4A",
+        "#D0D399"
+      ],
+      "share": [
+        0.208,
+        0.203,
+        0.18,
+        0.172,
+        0.127,
+        0.109
+      ],
+      "lab_radius": 22.6,
+      "roughness": [
+        0.85,
+        0.95
+      ],
+      "metalness": 0.0
+    },
+    "soil": {
+      "description": "leaf litter, damp earth and worn path; warm brown value range",
+      "source_subjects": [
+        "leaf_litter",
+        "forest_path",
+        "roots"
+      ],
+      "base_hex": "#473E32",
+      "hex": [
+        "#2B3A1E",
+        "#4D5E3C",
+        "#74825F",
+        "#473E32",
+        "#B5B69E"
+      ],
+      "share": [
+        0.281,
+        0.214,
+        0.182,
+        0.162,
+        0.162
+      ],
+      "lab_radius": 23.0,
+      "roughness": [
+        0.85,
+        0.95
+      ],
+      "metalness": 0.0
+    },
+    "fungus": {
+      "description": "pale mushroom caps; warm off-white to tan, low saturation",
+      "source_subjects": [
+        "mushrooms"
+      ],
+      "base_hex": "#CCD2BE",
+      "hex": [
+        "#35332E",
+        "#73746E",
+        "#4B4D49",
+        "#93978E",
+        "#5E5852",
+        "#CCD2BE"
+      ],
+      "share": [
+        0.209,
+        0.201,
+        0.165,
+        0.164,
+        0.159,
+        0.103
+      ],
+      "lab_radius": 22.3,
+      "roughness": [
+        0.75,
+        0.9
+      ],
+      "metalness": 0.0
+    }
+  },
+  "subjects": {
+    "oak_bark": {
+      "hex": [
+        "#745439",
+        "#997149",
+        "#3B2A1F",
+        "#B18858",
+        "#C6A776"
+      ],
+      "share": [
+        0.262,
+        0.234,
+        0.227,
+        0.172,
+        0.105
+      ]
+    },
+    "canopy": {
+      "hex": [
+        "#BC9714",
+        "#BA8C0E",
+        "#A18A09",
+        "#E0C675",
+        "#9F720C"
+      ],
+      "share": [
+        0.304,
+        0.217,
+        0.205,
+        0.145,
+        0.129
+      ]
+    },
+    "fern": {
+      "hex": [
+        "#2F4D22",
+        "#51803D",
+        "#77B65F",
+        "#9EDA8B"
+      ],
+      "share": [
+        0.372,
+        0.263,
+        0.214,
+        0.152
+      ]
+    },
+    "leaf_litter": {
+      "hex": [
+        "#6D645F",
+        "#958A81",
+        "#3F3633",
+        "#B5AB9D",
+        "#D4CDBC"
+      ],
+      "share": [
+        0.277,
+        0.222,
+        0.222,
+        0.165,
+        0.113
+      ]
+    },
+    "mossy_boulder": {
+      "hex": [
+        "#81883E",
+        "#92A14D",
+        "#715B2B",
+        "#A7B461",
+        "#D0D399"
+      ],
+      "share": [
+        0.274,
+        0.225,
+        0.216,
+        0.176,
+        0.109
+      ]
+    },
+    "fallen_log": {
+      "hex": [
+        "#444E2D",
+        "#5E6E3E",
+        "#7A8D4F",
+        "#AABA6D"
+      ],
+      "share": [
+        0.355,
+        0.288,
+        0.222,
+        0.135
+      ]
+    },
+    "forest_path": {
+      "hex": [
+        "#354D25",
+        "#40612D",
+        "#46762F",
+        "#70A25A"
+      ],
+      "share": [
+        0.375,
+        0.264,
+        0.214,
+        0.147
+      ]
+    },
+    "mushrooms": {
+      "hex": [
+        "#73746E",
+        "#35332E",
+        "#B0B5A7",
+        "#4B4D49",
+        "#5E5852"
+      ],
+      "share": [
+        0.272,
+        0.209,
+        0.196,
+        0.165,
+        0.159
+      ]
+    },
+    "tree_stump": {
+      "hex": [
+        "#9F9984",
+        "#AEA895",
+        "#BAB6A4",
+        "#524D37"
+      ],
+      "share": [
+        0.421,
+        0.231,
+        0.189,
+        0.159
+      ]
+    },
+    "roots": {
+      "hex": [
+        "#342F1E",
+        "#3F3B29",
+        "#4C553A"
+      ],
+      "share": [
+        0.455,
+        0.354,
+        0.191
+      ]
+    },
+    "ivy": {
+      "hex": [
+        "#5A6A51",
+        "#8AA987",
+        "#233F26",
+        "#594339"
+      ],
+      "share": [
+        0.329,
+        0.28,
+        0.223,
+        0.167
+      ]
+    },
+    "grass_tuft": {
+      "hex": [
+        "#5E9C35",
+        "#4C8A20",
+        "#6BAB42",
+        "#78B650",
+        "#8DC66A"
+      ],
+      "share": [
+        0.255,
+        0.242,
+        0.208,
+        0.18,
+        0.115
+      ]
+    }
+  }
+}

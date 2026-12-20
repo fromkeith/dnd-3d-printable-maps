@@ -66,22 +66,6 @@ def frustum(sx0, sy0, z0, sx1, sy1, z1, cx=0.0, cy=0.0):
     return trimesh.convex.convex_hull(pts)
 
 
-def prism_x(profile_yz, x0, x1):
-    """Prism from a (y, z) profile extruded along X (convex profiles only).
-
-    Shared by the wall joint: the rib on base_swall_* and the matching groove
-    in every wall surface are the same trapezoid, so they cannot drift.
-    """
-    pts = [(x0, y, z) for (y, z) in profile_yz] + [(x1, y, z) for (y, z) in profile_yz]
-    return trimesh.convex.convex_hull(np.array(pts, float))
-
-
-def trapezoid(top, bot, depth, cy, z_top):
-    """(y, z) profile of a dovetail: `top` wide at z_top, `bot` at z_top-depth."""
-    return [(cy - top / 2, z_top), (cy + top / 2, z_top),
-            (cy + bot / 2, z_top - depth), (cy - bot / 2, z_top - depth)]
-
-
 def chamfer_groove(u0, u1, v, ztop, zbot, wtop, wbot, axis="x"):
     """Trapezoidal chamfer along a joint: wide at the surface, narrow below.
 
@@ -634,18 +618,34 @@ def wall_body(length=P.TILE, height=P.WALL_TOTAL):
     return union([base, upright, cap], engine="manifold")
 
 
-def wall_surface_groove(length=P.TILE):
-    """The undercut locating groove in a wall surface's foot (shared joint).
+def wall_locate_xs(length=P.TILE):
+    """The two locating-boss X centres on a wall run (derived, R8.1).
 
-    The joint is INVERTED: a rib stands on base_swall_<length> and this groove
-    rides over it. It is OPEN at +X (the wall slides on from that end) and
-    closed at the -X stop end by DT_STOP. `bases.separate_wall` and every
-    styled wall surface cut this same cutter, so the validated fit cannot fork.
+    Two points along the wall lock its Y position and its in-plane rotation
+    while the glue cures, without depending on a long tight fit along the full
+    length (each pocket clears its boss by WALL_LOCATE_CLEAR on every side).
     """
-    return prism_x(
-        trapezoid(P.DT_BOTTOM + 2 * P.DT_CLEAR, P.DT_MOUTH + 2 * P.DT_CLEAR,
-                  P.DT_DEPTH + 0.2, P.DT_CY, P.BASE_H + P.DT_DEPTH + 0.2),
-        -length / 2 + P.DT_STOP + 0.2, length / 2 + 0.5)
+    half = length / 2 - P.WALL_LOCATE_INSET
+    if half <= P.WALL_LOCATE_POCKET_D / 2:
+        raise ValueError(f"wall run {length:.2f} mm is too short for two bosses")
+    return (-half, half)
+
+
+def wall_locate_pockets(length=P.TILE):
+    """The two blind glue-alignment pockets in a wall surface's foot (shared).
+
+    A pocket is cut straight up from the foot's bottom face (`BASE_H`), so it
+    is a simple ~1 mm divot printed open-to-bed (no undercut, no tunnel). Every
+    wall surface cuts these same cutters, and `bases.separate_wall_base` raises
+    the matching bosses, so the drop-on fit cannot fork. `WALL_LOCATE_CLEAR`
+    is both the radial clearance (pocket diameter - boss diameter = 2*clear)
+    and the depth clearance (pocket depth = boss height + clear), so the wall
+    seats flush on the base top while the boss never bottoms out (R2.1/R2.5).
+    """
+    ztop = P.BASE_H + P.WALL_LOCATE_POCKET_DEPTH
+    return [cyl(P.WALL_LOCATE_POCKET_D / 2, P.BASE_H - 1.0, ztop,
+                center=(x, P.WALL_LOCATE_CY))
+            for x in wall_locate_xs(length)]
 
 
 def as_wall_surface(one_piece, length):
@@ -655,16 +655,16 @@ def as_wall_surface(one_piece, length):
     0..BASE_H base band, wall above it, decoration written against that frame).
     A surface sits ON `base_swall_<length>` instead: its visible field must start
     at the FINISHED FLOOR plane (TILE_TOTAL), so the decorated body shifts up one
-    surface thickness, the old base band is cut away at BASE_H, and the locating
-    groove is cut in the new foot. No decoration is retyped (R8.1): the whole
-    authored field moves together.
+    surface thickness, the old base band is cut away at BASE_H, and the two
+    blind locating pockets are cut in the new foot. No decoration is retyped
+    (R8.1): the whole authored field moves together.
     """
     m = one_piece.copy()
     m.apply_translation([0.0, 0.0, P.SURFACE_H])
     b = m.bounds
     foot = box(b[0][0] - 1.0, b[1][0] + 1.0, b[0][1] - 1.0, b[1][1] + 1.0,
                b[0][2] - 1.0, P.BASE_H)
-    return difference([m, foot, wall_surface_groove(length)], engine="manifold")
+    return difference([m, foot] + wall_locate_pockets(length), engine="manifold")
 
 
 def _face_cuts(cuts, axis, coord, sign, u0, u1, zlo, zhi):
@@ -743,9 +743,10 @@ def _stone_wear(cuts, length=P.TILE):
 def wall_segment(length=P.TILE, frieze=True):
     """A straight wall SURFACE of any length; 1 in / 2 in / 3 in room runs.
 
-    Two-part: it slides onto `base_swall_<length>` and carries no connector or
-    magnet of its own (docs/OPENFORGE-SPEC.md). The decoration is authored in
-    the one-piece frame and lifted onto the base by `as_wall_surface`.
+    Two-part: it drops onto `base_swall_<length>` on the locating bosses and
+    carries no connector or magnet of its own (docs/OPENFORGE-SPEC.md). The
+    decoration is authored in the one-piece frame and lifted onto the base by
+    `as_wall_surface`.
     """
     body = wall_body(length)
     cuts = []
@@ -821,9 +822,10 @@ def _doorway(surface, dc, width):
 def door_jamb():
     """Pointed-arch doorway SURFACE on base_swall_2x1 (two-part wall).
 
-    The connector (dovetail rib + flex sockets) lives in the base; this surface
-    carries the carved field and the opening. Its foot band is the threshold
-    sill, so a leaf standing at the floor plane is flush with the floor tiles.
+    The connector (locating bosses + flex sockets) lives in the base; this
+    surface carries the carved field and the opening. Its foot band is the
+    threshold sill, so a leaf standing at the floor plane is flush with the
+    floor tiles.
     """
     body = wall_body()
     cuts = []
@@ -1024,11 +1026,12 @@ def vault_frame():
     """2in doorway frame SURFACE with a round bore and a back retaining lip.
 
     A doorway is a WALL, so the frame rides `base_swall_2x1` like every straight
-    wall: same groove, same seat, top at TILE_TOTAL + WALL_H. Authored in the
-    historic one-piece frame and lifted by `as_wall_surface`, so the bore, lip
-    and ashlar are not retyped. The bore bottom clears the surface's foot groove
-    by 1 mm (VAULT_Z carries that lift). Printed lying on its back (PRINT_ROT),
-    so the round bore is a vertical hole with no overhang.
+    wall: same locating pockets, same seat, top at TILE_TOTAL + WALL_H.
+    Authored in the historic one-piece frame and lifted by `as_wall_surface`,
+    so the bore, lip and ashlar are not retyped. The bore bottom clears the
+    surface's foot locating pockets by 1 mm (VAULT_Z carries that lift).
+    Printed lying on its back (PRINT_ROT), so the round bore is a vertical hole
+    with no overhang.
     """
     body = wall_body()
     cuts = []
@@ -1759,7 +1762,8 @@ def corner_arms(surface, base, x=0.0, y=0.0, ang=0):
     vertical arm owns the 12.7 x 12.7 corner square; the horizontal arm starts
     one wall thickness in, so the two bases BUTT face-to-face instead of
     interpenetrating and the square becomes the small post at the inside corner.
-    Both arms carry the normal slide-on joint on their own base_swall_<n>x1.
+    Both arms carry the normal glued locating-boss joint on their own
+    base_swall_<n>x1.
 
     Returns {"surface_v", "base_v", "surface_h", "base_h"} in the assembled
     pose; the demos and `checks` both read this, so the corner has one layout.

@@ -1,9 +1,15 @@
 # OpenForge 2.0 "magnetic+flex" base — measured spec
 
-> **SPEC v1 — FROZEN (2026-12-12).** Changing any number below is a spec bump,
+> **SPEC v2 — FROZEN (2026-12-19).** Changing any number below is a spec bump,
 > not an implementation detail. `src/checks.py` records every frozen value in
-> `SPEC_FROZEN["v1"]` and fails the build if `src/params.py` drifts from it; the
+> `SPEC_FROZEN["v2"]` and fails the build if `src/params.py` drifts from it; the
 > only way through is to bump `SPEC_VERSION` and record the new standard.
+>
+> **v2 change:** the old slide-on dovetail is retired and removed (no `DT_*`
+> parameters, no dovetail base). The wall-side connector is now the single
+> **glued drop-on joint** located by two shallow round bosses on
+> `base_swall_<n>x1` and two matching blind pockets in every wall foot. The
+> OpenForge socket, base, tile and wall envelope numbers are unchanged.
 
 Everything here was measured from the reference STL set
 (`plain#base+square.*.magnetic+flex.stl`, 21 files, 2023-03-30) by cross-section
@@ -88,7 +94,7 @@ The two halves of a tile are named so the viewer tells you which is which:
 
 | prefix | what it is | example |
 |---|---|---|
-| `base_*` | the 6 mm **connector frame** — every socket and the dovetail live here | `base_floor`, `base_swall_2x1` |
+| `base_*` | the 6 mm **connector frame** — every socket (and the wall locating bosses) lives here | `base_floor`, `base_swall_2x1` |
 | `template_*` | the plain **surface** that drops onto a base; has no connector of its own | `template_floor_2x2`, `template_wall_2x1` |
 
 `web/generic.glb` is the connector catalogue: our floor bases (a raised dais or
@@ -126,6 +132,34 @@ Assembled heights, as built: base 6.0 + surface (5.0 default) = **11.0**, wall
 tops **36.4**. A reference OpenForge floor tile assembles nearer 7-8 mm, so this
 set sits taller on purpose — the extra depth is where the relief lives.
 
+### Wall joint (SPEC v2 standard - every wall surface)
+
+**Every wall in the project uses this one join.** The wall base
+`base_swall_<n>x1` is the only wall connector; all wall parts are surfaces on
+it: `template_wall_*`, every styled `wall_*`, the door jambs, window, vault
+frame, hearth, and the nature2 barriers. `geo.wall_locate_pockets()` is the
+one cutter every surface passes through, so no wall can fork the joint.
+No dovetail wall base (`base_wall*`, `base_corner`, `base_fireplace`,
+`base_door_*`, `base_window_square`, `base_vault_frame`) is built, registered or
+exported.
+
+The wall base is the same 12.7 mm half-inch slab with flex sockets on the
+floor-facing edge only. There is **no dovetail, undercut, slide or tunnel**:
+
+| property | value |
+|---|---|
+| base | solid 6.0 mm × 12.7 mm deep, sockets on the floor edge only |
+| locating bosses | two round bosses, **Ø3.0 × 1.0 mm high**, on the base top at **y = +3.4 mm** (toward the wall face, clear of the socket band), X = **±(L/2 − 5.0 mm)** |
+| wall foot pockets | two blind round divots, **Ø3.4 × 1.2 mm deep**, cut up from the foot's bottom face at the same X/Y |
+| clearance | **0.2 mm per side radial** and **0.2 mm vertical** (pocket depth = boss height + 0.2, so the wall seats flush on the base top and the boss never bottoms) |
+| retention | CA glue on the base top (the wall covers the whole 12.7 mm top face and traps the magnets); the two bosses + pockets align X, Y and rotation while the glue cures |
+
+Both halves print support-free (R1.2): the bosses are straight vertical
+extrusions on a bed-flat base, and the pockets are open to the bed on the
+wall's foot (a 3.4 mm bridge over a blind divot). No long sliding fit, no
+undercut, no trapped groove — the bulk wall-base stack is just the slab plus
+two 1 mm bosses.
+
 ## Compatibility checklist
 
 - [x] 25.4 mm grid; 50.8 mm 2x2 footprint
@@ -133,5 +167,6 @@ set sits taller on purpose — the extra depth is where the relief lives.
 - [x] socket 6.00 wide × 6.00 deep, 1.00 flex wall, open at the top
 - [x] one socket per inch of edge, centred on each inch segment
 - [x] push-out window 1.80 × 3.90
+- [x] wall joint (SPEC v2): two Ø3.0 × 1.0 mm locating bosses on `base_swall_<n>x1` + two Ø3.4 × 1.2 mm blind pockets in every wall foot (0.2 mm/side + 0.2 mm depth clear); all walls use it
 - [ ] surface thickness (TBD from a reference floor part)
 - [ ] clip systems (OpenLock / DragonLock) — not adopted; magnetic only

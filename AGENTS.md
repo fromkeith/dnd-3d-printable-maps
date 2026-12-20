@@ -80,7 +80,7 @@
 connectors/openings only, no texture: `base_floor`, `base_floor_half` (10 × 5 ft),
 `base_floor_small` (5 × 5 ft), `base_floor_4x1`, `base_stair`, the curved
 `base_platform_corner_round`, the **separate-wall kit** (`base_swall_1x1..4x1`:
-half-inch base with flex sockets + dovetail rib), and the **bridge kit** (a deck is
+half-inch base with flex sockets + two locating bosses), and the **bridge kit** (a deck is
 a floor tile with kerbs, so it is a SURFACE on a standard floor base: `bridge_mid_5` /
 `bridge_end_5` ride `base_floor_small`, `bridge_mid_10` / `bridge_end_10` ride
 `base_floor_half`; one 5 ft cell per piece, two ends alone = 10 ft). A raised
@@ -107,10 +107,12 @@ STLs: `sets/generic/stl/`.
 ## Bulk printing (A1 mini)
 
 `src/bulk.py` packs the existing print STLs into full **180 x 180** A1 mini
-plates and writes **one STL + one 3MF per plate** (plus a manifest and a
-preview GLB) under `exports/bulk/<run>/`. It never rebuilds geometry, and it
-gates each plate (z=0, inside the bed, no touching parts, expected shell
-count, R7.13). Presets: `floor-set`, `wall-set`, `nature-set`, `prop-set`;
+plates and writes **one STL + one 3MF per plate** into that part's set folder:
+`sets/<set>/bulk/<run>/<item>.stl` (a mixed plate is `<dominant>_mixed`), with
+a per-set manifest, README and `web/bulk_<run>_<set>.glb` preview. There is no
+root `exports/` for bulk. It never rebuilds geometry and gates each plate
+(z=0, inside the bed, no touching parts, expected shell count, R7.13).
+Presets: `floor-set`, `wall-set`, `wall-2x1-set`, `nature-set`, `prop-set`;
 custom runs use `--parts name=count,...`.
 
 Stacking is opt-in: `--stack N` puts up to N copies in each X/Y column (9
@@ -120,11 +122,17 @@ gaps as empty layers). Bases stack at 0.4 mm with supports **off**; floor
 surfaces use 0.8 mm and need **normal(auto) supports** (not tree), which scar the
 visible top of every copy except the topmost. Two-part surface plates are spaced
 **8 mm** apart (the 2 mm rim overhang needs support-base room; 3 mm causes
-"G-code paths conflict at layer 2"). Turn skirt/brim/prime tower off, do not
-auto-arrange, and do not auto-orient a surface plate (decorated face stays up).
-Walls are never stacked — 33/layer is already dense. The
-capacity table, exact slicer recipe, scar trade-off and gate are in
-**`docs/BULK-PRINT.md`**.
+"G-code paths conflict at layer 2"). Turn skirt/brim/prime tower off and do not
+auto-arrange. Auto-orient a surface plate only if it stands the stack on its
+7 mm edge (decorated face vertical) — then it needs no supports; a face-down
+orientation is wrong. Clean styled wall surfaces (`wall_straight/long/tiny/niche/
+crypt/art`) stack 3-4 high at 0.4 mm with supports off; the
+wall top is a flat 11.1 mm cap. Plain template walls (`template_wall_*`) are
+not bulk-stacked for now — print them individually upright. Wall bases
+(`base_swall_*`) stack lying on their long outer edge face with
+four corner posts on that long-face join; protruding-face walls stay
+one layer. The capacity table, exact slicer recipe, scar trade-off and gate are
+in **`docs/BULK-PRINT.md`**.
 
 ## Shape/form work (representational props)
 
@@ -157,7 +165,8 @@ are new theme sets on the same system.
   `src/shoot_sets.py` renders the per-part set screenshots. Python that exists
   for one set alone lives in that set's folder (`sets/<set>/src/`) behind a
   two-line `src/` shim (`nature.py`, `build_templates.py`); shared code stays here.
-- `exports/bulk/` — generated plate STL/3MF print runs (gitignored)
+- `sets/<set>/bulk/<run>/` - generated plate STL/3MF print runs, named after the
+  item on the plate (gitignored)
 - `sets/<set>/` — the set's **home**: generated `README.md` part table, `img/`
   screenshots, `stl/` print files (one canonical STL per part, routed by
   `src/stlpaths.stlp()`), and `src/` when the set owns unique Python. `stl/misc/`

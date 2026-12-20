@@ -24,7 +24,7 @@ serve the folder first; `file://` will not load the models:
 Every tile is **two prints**:
 
 1. a **connector base** — a 6 mm frame carrying the magnet sockets (and, for a
-   wall, the dovetail rib);
+   wall, the two locating bosses);
 2. a decorated **surface** — floor texture, wall body, doorway, window, hearth,
    dais, platform, bridge deck, … — glued (or slid) onto the base.
 

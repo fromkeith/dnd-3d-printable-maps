@@ -8,7 +8,7 @@ command above still works from the repo root. Print STLs go to the set folder
 (`sets/template/stl/`) through `stlpaths.stlp` like every other part.
 
 Naming convention (also in docs/OPENFORGE-SPEC.md):
-    base_<what>      the 6 mm connector frame (sockets, dovetail)
+    base_<what>      the 6 mm connector frame (sockets, glue-alignment bosses)
     template_<what>  the plain surface that drops onto a base; styled variants
                      are made by decorating a template, never by adding a
                      connector to a top.
@@ -21,7 +21,7 @@ Retention (docs/OPENFORGE-SPEC.md):
 import os
 import sys
 
-from trimesh.boolean import difference, union
+from trimesh.boolean import difference, intersection, union
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -77,7 +77,7 @@ def templates():
         # solid bases -> flat + glue
         "template_floor_2x1": flat_top(P.TILE, P.GRID),
         "template_floor_1x1": flat_top(P.GRID, P.GRID),
-        # walls slide onto base_swall_* by the dovetail tenon
+        # walls drop onto base_swall_* and glue over the locating bosses
         "template_wall_1x1": bases.separate_wall(P.GRID),
         "template_wall_2x1": bases.separate_wall(P.TILE),
         "template_wall_3x1": bases.separate_wall(3 * P.GRID),
@@ -101,6 +101,27 @@ def main():
     print(f"  {'ok ' if fits else 'X  '}template_floor_2x2 skirt {skirt:.2f} in well "
           f"{wx:.2f} ({P.LOCATE_CLEAR} mm/side), rim gap to base "
           f"{(P.TILE - top.extents[0]) / 2:.2f} mm/side, top at {top.bounds[1][2]:.2f}")
+
+    # ---- fit gate: template wall drops onto its base over the locating bosses
+    wall = templates()["template_wall_2x1"]
+    base = bases.separate_wall_base(P.TILE)
+    clash = intersection([base, wall], engine="manifold")
+    clash_vol = 0.0 if clash is None else float(clash.volume)
+    shifted = wall.copy()
+    shifted.apply_translation([P.WALL_LOCATE_CLEAR + 0.15, 0, 0])
+    off = intersection([base, shifted], engine="manifold")
+    off_vol = 0.0 if off is None else float(off.volume)
+    boss_ok = all(base.contains([[x, P.WALL_LOCATE_CY,
+                                 P.BASE_H + P.WALL_LOCATE_H * 0.5]])[0]
+                  for x in geo.wall_locate_xs(P.TILE))
+    pocket_ok = all(not wall.contains([[x, P.WALL_LOCATE_CY,
+                                       P.BASE_H + P.WALL_LOCATE_POCKET_DEPTH * 0.5]])[0]
+                    for x in geo.wall_locate_xs(P.TILE))
+    wfits = clash_vol <= 1e-6 and off_vol > 1e-3 and boss_ok and pocket_ok
+    ok &= wfits
+    print(f"  {'ok ' if wfits else 'X  '}template_wall_2x1 drops over 2 locating bosses: "
+          f"seat dig {clash_vol:.3f} mm3, {P.WALL_LOCATE_CLEAR} mm/side clear, "
+          f"mis-shift {P.WALL_LOCATE_CLEAR + 0.15:.2f} mm digs {off_vol:.2f} mm3")
 
     # the set GLB is written by src/sets.py (one writer per set); this script is
     # the template fit gate + STL export.

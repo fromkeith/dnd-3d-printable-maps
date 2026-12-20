@@ -48,6 +48,42 @@ FAMILIES = [
         "note": "weathered wall: stone faces, moss/lichen on upward surfaces",
     },
     {
+        "name": "wall_boulder",
+        "match": ["wall_boulder"],
+        "color": "#3E403A",
+        "roughness": 0.86,
+        "metalness": 0.0,
+        "variation": 0.22,
+        "dirt": 0.10,
+        "up_moss": 0.0,
+        "note": "nature2 boulder outcrop wall: region-painted stone, moss, "
+                "moss_dark and earth base",
+    },
+    {
+        "name": "wall_log",
+        "match": ["wall_log"],
+        "color": "#6D5338",
+        "roughness": 0.86,
+        "metalness": 0.0,
+        "variation": 0.24,
+        "dirt": 0.12,
+        "up_moss": 0.0,
+        "note": "nature2 stacked-log wall: region-painted bark wood, pale "
+                "end grain, moss, earth bank, clay stakes, dark rope bands",
+    },
+    {
+        "name": "wall_brush",
+        "match": ["wall_brush"],
+        "color": "#2E5128",
+        "roughness": 0.90,
+        "metalness": 0.0,
+        "variation": 0.26,
+        "dirt": 0.10,
+        "up_moss": 0.0,
+        "note": "nature2 thicket wall: region-painted leaf/moss foliage, "
+                "wood stems/limbs and earth bank",
+    },
+    {
         "name": "tree_trunk",
         "match": ["tree_trunk"],
         "color": "#6B4A32",
@@ -91,6 +127,67 @@ FAMILIES = [
         "tint": 0.35,
         "note": "whole maple-leaf pile: dark leaf mat, orange top leaves",
     },
+    {
+        "name": "floor_litter",
+        "match": ["floor_litter"],
+        "color": "#473E32",
+        "roughness": 0.92,
+        "metalness": 0.0,
+        "variation": 0.26,
+        "dirt": 0.08,
+        "up_moss": 0.0,
+        "note": "leaf-litter carpet: soil base; leaves, patches and veins are "
+                "region-painted (REGION_PALETTE) from the locked concept",
+    },
+    {
+        "name": "floor_bedrock",
+        "match": ["floor_bedrock"],
+        "color": "#8A8780",
+        "roughness": 0.86,
+        "metalness": 0.0,
+        "variation": 0.20,
+        "dirt": 0.10,
+        "up_moss": 0.0,
+        "note": "bedrock slab (the concept's floor_moss): grey stone; dark "
+                "pebble chips and moss cushions are region-painted",
+    },
+    {
+        "name": "floor_grass",
+        "match": ["floor_grass"],
+        "color": "#708631",
+        "roughness": 0.92,
+        "metalness": 0.0,
+        "variation": 0.24,
+        "dirt": 0.08,
+        "up_moss": 0.0,
+        "note": "round-2 grass turf: relief heightfield turf patches + chunky "
+                "fused tufts; colours are region-painted",
+    },
+    {
+        "name": "floor_earth",
+        "match": ["floor_earth"],
+        "color": "#473E32",
+        "roughness": 0.92,
+        "metalness": 0.0,
+        "variation": 0.24,
+        "dirt": 0.08,
+        "up_moss": 0.0,
+        "note": "round-2 packed earth tile: raised earth patches, damp "
+                "hollows, hairline grooves, pebbles/clods; region-painted",
+    },
+    {
+        "name": "floor_meadow",
+        "match": ["floor_meadow"],
+        "color": "#708631",
+        "roughness": 0.92,
+        "metalness": 0.0,
+        "variation": 0.24,
+        "dirt": 0.08,
+        "up_moss": 0.0,
+        "note": "round-2 daisy-drift meadow: relief turf + chunky tufts, "
+                "printable flowers; region-painted",
+    },
+
     {
         # a door leaf is wood, not foliage: "leaf" also matches the moss family,
         # which is why this narrow family must come first (R8.1: one colour
@@ -244,6 +341,43 @@ FALLBACK = {
     "up_moss": 0.0,
 }
 
+# ---- region paint (nature2 art-first floors) ------------------------------
+# A builder may label each vertex of its as-built mesh with one semantic
+# material token (mesh.metadata["region_idx"]). The hexes live ONLY here, so
+# materials.py stays the one colour source (R8.1); the geometry code names
+# the token, never a colour. Values are the MAT palette of the locked 2D
+# concept (docs/reference/nature2/palette.json + canvas/facet.html).
+# NOTE: the 5-ft grid is NOT painted: it is the shared modelled chamfered
+# joint cut by `geo.grid_channel_cuts` (R7.15). The palette only colours real
+# material regions (soil, leaves, roots, pebbles, moss, stones, leaf veins).
+REGION_TOKENS = ("soil", "wood", "leaf", "moss", "stone", "pebble", "pale", "vein",
+                 "moss_dark", "gold", "damp", "earth", "clay", "cliff",
+                 "moss_wall", "bush", "bush_dark")
+REGION_PALETTE = {
+    "soil":      "#473E32",
+    "wood":      "#6D5338",
+    "leaf":      "#5A9738",
+    "moss":      "#708631",
+    "stone":     "#8A8780",
+    "pebble":    "#3A2E20",
+    "pale":      "#D8D2C0",
+    "vein":      "#3B3424",
+    "moss_dark": "#5E6D2C",   # base olive turf / moss on stone & logs
+    "gold":      "#D2AC58",   # flower gold (pale-yellow bloom centres)
+    "damp":      "#3A3026",   # damp hollow on packed earth
+    "earth":     "#514133",   # packed-earth ground (between soil and wood)
+    "clay":      "#7A5F3F",   # raised clay clods on packed earth
+    "cliff":     "#3E403A",   # boulder outcrop wall rock (dark granite)
+    "moss_wall": "#2F3D19",   # muted moss/lichen on wall boulders & logs
+    "bush":      "#2E5128",   # mid green thicket foliage
+    "bush_dark": "#1D341B",   # shaded thicket foliage / body
+}
+
+
+def region_index(token: str) -> int:
+    """Label id a builder stores per vertex for REGION_TOKENS[token]."""
+    return REGION_TOKENS.index(token)
+
 
 def hex_rgb(h: str) -> np.ndarray:
     h = h.lstrip("#")
@@ -291,13 +425,31 @@ def vertex_colors(mesh, name: str) -> np.ndarray:
     seed = (zlib.crc32((name or "").encode()) % 10007) / 97.0
     n = _noise(verts, seed)
     var = float(fam.get("variation", 0.0))
-    col = base[None, :] * (1.0 + var * (n - 0.5) * 2.0)[:, None]
+
+    # optional per-vertex region labels from the builder (R8.1: palette above)
+    reg = getattr(mesh, "metadata", None) or {}
+    idx = reg.get("region_idx") if isinstance(reg, dict) else None
+    painted = idx is not None and len(idx) == len(verts)
+    if painted:
+        pal = np.array([hex_rgb(REGION_PALETTE[t]) for t in REGION_TOKENS])
+        base_map = pal[np.clip(np.asarray(idx, dtype=int), 0, len(pal) - 1)]
+    else:
+        base_map = np.broadcast_to(base, (len(verts), 3))
+    col = base_map * (1.0 + var * (n - 0.5) * 2.0)[:, None]
 
     z = verts[:, 2]
     zmin, zmax = float(z.min()), float(z.max())
     zt = (z - zmin) / max(zmax - zmin, 1e-9)
     dirt = float(fam.get("dirt", 0.0))
-    col *= (1.0 - dirt * (1.0 - zt))[:, None]
+    if painted:
+        # region-painted parts carry explicit semantic colours; keep only a
+        # light dirt gradient so the bottom of the skirt/plinth darkens
+        col *= (1.0 - 0.5 * dirt * (1.0 - zt))[:, None]
+    else:
+        col *= (1.0 - dirt * (1.0 - zt))[:, None]
+    if painted:
+        rgba = np.column_stack([np.clip(col, 0, 255), np.full(len(col), 255.0)])
+        return rgba.astype(np.uint8)
 
     moss = float(fam.get("up_moss", 0.0))
     if moss > 0.0:
@@ -342,6 +494,8 @@ def viewer_json() -> dict:
             for fam in FAMILIES
         ],
         "fallback": {k: v for k, v in FALLBACK.items() if k != "note"},
+        "regions": {"tokens": list(REGION_TOKENS),
+                    "palette": dict(REGION_PALETTE)},
     }
 
 

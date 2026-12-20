@@ -17,11 +17,12 @@ WALL_TOTAL = BASE_H + WALL_H
 
 # ---- FROZEN SPEC (docs/OPENFORGE-SPEC.md) --------------------------------
 # SPEC_VERSION names the recorded standard in checks.SPEC_FROZEN. The connector
-# and envelope values below (socket, band, dovetail, base/tile/wall/surface
-# height) are FROZEN for this version: changing any of them is a spec bump, not
-# an implementation detail. A deliberate change bumps this string and records a
-# new table in src/checks.py; any unreleased drift fails the build.
-SPEC_VERSION = "v1"
+# and envelope values below (socket, band, base/tile/wall/surface height and
+# the wall locating bosses) are FROZEN for this version: changing any of them
+# is a spec bump, not an implementation detail. A deliberate change bumps this
+# string and records a new table in src/checks.py; any unreleased drift fails
+# the build.
+SPEC_VERSION = "v2"
 
 # ---- connector: OpenForge 2.0 magnetic+flex socket (MEASURED) -------------
 # The connector is a VERTICAL pocket in the 6 mm base, open at the TOP face,
@@ -136,22 +137,24 @@ FLOOR_MOSAIC_INLAY_DROP = 0.5  # ring and cross sit this far below the walkable
 FLOOR_CARPET_GRID_D = 0.6  # rug: a woven 5-ft seam in the pile (half the 1.2 pile,
                            # so no slot is cut through to the stone)
 
-# ---- separate wall: its own base + a slide-on dovetail (OURS) -------------
+# ---- separate wall: its own base + glue-alignment locating bosses (OURS) ---
 # A wall cannot carry a socket (a socket must open upward and the wall stands
 # on it), so walls get their own base. Depth = wall thickness: the wall covers
 # its own sockets and traps the magnets, so the wall face is flush with the
 # floor edge (no gap, no ledge) and the wall adds only its own thickness.
-# Joint: dovetail groove in the base, tenon on the wall; slides in from one
-# end, cannot lift (undercut) or shift laterally, and an end stop blocks it
-# sliding back out. No glue required.
+# Joint (SPEC v2): the wall is GLUED flat onto its base. Two shallow round
+# bosses (~1 mm high) stand on the base top and drop into two matching blind
+# pockets in the wall's foot. No undercut, no slide, no tunnel: the wall drops
+# straight down, the pockets locate it while the CA cures, and the bosses add
+# glue area. Both halves print without supports (R1.2) and stack in bulk.
 WALL_BASE_D = WALL_T      # 12.7: half-inch wall base (the OpenForge SW depth)
-DT_MOUTH = 3.0            # groove/rib width at the mouth
-DT_BOTTOM = 4.0           # width at the undercut end (15 deg flank)
-DT_DEPTH = 1.8            # groove depth / rib height
-DT_CY = 3.3               # centre, from the base centre toward the wall
-DT_CLEAR = 0.15           # sliding clearance per side (R2.9 floor is 0.1)
-DT_STOP = 1.2             # end stop so the wall cannot slide out
-DT_TENON_H = DT_DEPTH - 0.2   # tenon never bottoms out in the groove
+WALL_LOCATE_D = 3.0       # aligning boss diameter on the base top (>= 0.6, R1.1)
+WALL_LOCATE_H = 1.0       # boss height above the base top (~1 mm divot depth)
+WALL_LOCATE_CY = 3.4      # boss centre toward the wall face, clear of socket band
+WALL_LOCATE_INSET = 5.0   # boss centre from each wall end (two points locate a run)
+WALL_LOCATE_CLEAR = 0.2   # radial + vertical clearance per side (named, R2.1/R2.5)
+WALL_LOCATE_POCKET_D = WALL_LOCATE_D + 2 * WALL_LOCATE_CLEAR      # 3.4 divot
+WALL_LOCATE_POCKET_DEPTH = WALL_LOCATE_H + WALL_LOCATE_CLEAR      # 1.2 blind depth
 WALL_SURFACE_H = TILE_TOTAL + WALL_H - BASE_H   # 30.4: top lands at 36.4
 
 # ---- clearance policy for parts that slide / slot in -------------------
@@ -220,7 +223,7 @@ DOOR_TAB_W = 8.0          # grab tab width above the arch
 DOOR_TAB_TOP = DOOR_APEX + 4.0        # grab tab top (protrudes for fingers)
 
 # ---- plain square window (wall surface) ---------------------------------
-# A window is a wall SURFACE: the connector (rib + flex sockets) is in
+# A window is a wall SURFACE: the connector (locating bosses + flex sockets) is in
 # base_swall_2x1, and the opening is cut in the surface. Clear size and the
 # sill/head geometry are the authored ones, now measured from the finished
 # floor plane the surface stands beside.
@@ -283,7 +286,7 @@ BRIDGE_WING_LEN = 3.0     # wing length back from the shore face
 VAULT_BORE = 25.0         # clear bore diameter (keeps a thick lintel above)
 VAULT_Z = 16.5            # bore centre height in the authored one-piece frame
                           # (was 15.5: lifted 1 mm so the bore's lowest point
-                          #  clears the surface foot groove by 1 mm; the lintel
+                          #  clears the surface foot locating pockets by 1 mm; the lintel
                           #  above the bore stays 2.4 mm)
 VAULT_WHEEL_Z = VAULT_Z + SURFACE_H   # bore centre in the assembled surface
 VAULT_LIP = 19.5          # smaller back bore -> retaining lip for the wheel
@@ -310,6 +313,18 @@ NATURE_DIRT_H = 2.8       # loose soil: clods/crumbs/stones on a solid plate
 NATURE_MOSS_H = 4.9       # flagstone plate + the fused moss carpet mounding over it
 NATURE_MAPLE_H = 2.7      # leaf mat + the overlapping leaves/veins on a solid plate
 NATURE_GRAVEL_H = 3.1     # shallow soil bed + faceted pebbles on a solid plate
+
+# ---- nature2 floors: decorated SURFACES on base_floor ---------------------
+# Same two-part contract as the nature kit: a 50.5 mm rim, a locating skirt and
+# the 5-ft grid channel cut through the material (R7.15). Heights are declared
+# per floor; the builder leaves >= NATURE_PLATE_MIN of plate under the relief.
+NATURE2_GRID = 140        # heightfield samples per tile edge (round-1 floors)
+NATURE2_TEX_GRID = 200    # round-2 texture floors: 0.25 mm cells resolve the grooves
+NATURE2_LITTER_H = 2.4    # leaf-litter carpet: soil + 20 leaf blades / twigs
+NATURE2_BEDROCK_H = 2.4   # bedrock slab + pebble chips + moss cushions
+NATURE2_GRASS_H = 2.4     # low-relief textured turf + flat leaf sprigs (concept grass A)
+NATURE2_EARTH_H = 2.4     # low-relief cracked earth + flat stones/clods (dirt A)
+NATURE2_MEADOW_H = 2.6    # low-relief turf + flat embossed daisy medallions (meadow A)
 
 # ---- periodic floor-tile patterns (all repeat on the 50.8 mm tile) ------
 DIRT_GRID = 96            # heightfield samples per tile edge

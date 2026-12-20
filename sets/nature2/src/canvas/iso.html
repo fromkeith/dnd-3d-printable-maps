@@ -1,0 +1,1053 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<title>nature2 — isometric floor concepts (round 2, relief + printable forms)</title>
+<style>
+  html, body { margin: 0; background: #e9e3d5; }
+  #stage { display: flex; align-items: center; justify-content: center; }
+  canvas { display: block; }
+</style>
+</head><body>
+<div id="stage"><canvas id="c" width="980" height="740"></canvas></div>
+<script>
+"use strict";
+/* ================================================================== *
+ * Round-2 floor concepts in isometric (v2: colour blobs carry real
+ * relief; grass/tufts are chunky fused forms that can actually print).
+ *
+ *  - axonometric projection (az 45 deg, el 30 deg) of a 50.8 mm slab
+ *  - the top surface is a faceted heightfield mesh: every colour blob has
+ *    its own height (leaf turf raised, moss cushions slightly raised, soil
+ *    peeks hollow; dirt compacted patches raised, damp hollows, ruts cut in)
+ *    shaded per cell from its slope
+ *  - objects sit on the terrain: glyph-free print-friendly tufts = a low
+ *    faceted mound fused with 3-6 thick blunt ribs (>= 0.65 mm tips),
+ *    chunky faceted stones/clods, thick flower stems + chunky petals,
+ *    thick seed-head stalks - no hair-thin blades
+ * ================================================================== */
+const cv = document.getElementById("c");
+const ctx = cv.getContext("2d");
+const W = 980, H = 740;
+
+/* isometric projection: tile coords (x right, y up-right, z up) in mm */
+const K = 11.0;                      // px per mm
+const OX = 490, OY = 348;
+const CA = Math.SQRT1_2, SA = Math.SQRT1_2;
+const SE = 0.5, CE = 0.8660254;
+const B = SE * SA;
+
+function P(x, y, z) {
+  return [OX + (x + y) * CA * K, OY + (x - y) * B * K - (z || 0) * CE * K];
+}
+function setScreen() { ctx.setTransform(1, 0, 0, 1, 0, 0); }
+function setTopAt(z) {
+  ctx.setTransform(CA * K, B * K, CA * K, -B * K, OX, OY - (z || 0) * CE * K);
+}
+function dep(x, y, z) { return (x - y) * 0.6124 + (z || 0) * 0.5; }
+
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function hash2(ix, iy, seed) {
+  let h = Math.sin(ix * 127.1 + iy * 311.7 + seed * 74.7) * 43758.5453;
+  return h - Math.floor(h);
+}
+function vnoise(x, y, seed) {
+  const ix = Math.floor(x), iy = Math.floor(y);
+  const fx = x - ix, fy = y - iy;
+  const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+  const a = hash2(ix, iy, seed), b = hash2(ix + 1, iy, seed);
+  const c = hash2(ix, iy + 1, seed), d = hash2(ix + 1, iy + 1, seed);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+function fbm01(x, y, seed) {
+  let v = 0, amp = 1, tot = 0, f = 1;
+  for (let o = 0; o < 3; o++) {
+    v += amp * vnoise(x * f, y * f, seed + o * 17);
+    tot += amp; amp *= 0.5; f *= 2;
+  }
+  return v / tot;
+}
+/* smooth 2-octave value noise (keeps terrain mesh free of sub-cell ripple) */
+function smooth2(x, y, seed) {
+  return 0.68 * vnoise(x, y, seed) + 0.32 * vnoise(x * 1.9 + 3.1, y * 1.9 + 1.7, seed + 7);
+}
+
+/* lit illustration palette (palette MAT raised to painted light) */
+const C = {
+  leaf: "#6FA24A", leafHi: "#8CBF63", leafLo: "#4C7B37", leafDk: "#33552A",
+  moss: "#86984A", mossHi: "#A2B45F", mossLo: "#6A7A39",
+  soil: "#6C5A47", soilLo: "#574736", soilDk: "#3F3428", soilHi: "#8B7357",
+  wood: "#8D6C4B", woodHi: "#AA855C", woodLo: "#6B5037", woodDk: "#4F3B29",
+  stone: "#A9A599", stoneHi: "#CBC6B8", stoneLo: "#807C71", stoneDk: "#5B584F",
+  pale: "#F4EEDC", paleLo: "#D8CEB6", gold: "#E2B15F", goldLo: "#B7873F",
+  dark: "#2E2820"
+};
+const BLADE_TONES = [
+  ["#98CD6D", "#6EA349", "#2B3A1E"],
+  ["#86BC5C", "#5C8E3E", "#29381D"],
+  ["#74A94F", "#4C7A35", "#26341B"]
+];
+const MOUND_LEAF = { topMid: "#79AB50", topHi: "#95C969", sideLo: "#456930",
+                     sideHi: "#5C8A3E", out: "#2B3C20" };
+const MOUND_DARK = { topMid: "#6C8A45", topHi: "#84A458", sideLo: "#415A30",
+                     sideHi: "#52713A", out: "#26351D" };
+const COLS_HEX = {
+  leaf: ["#619F45", "#7EC257"],
+  mossBase: ["#808B45", "#8D984B"],
+  mossPatch: ["#64763B", "#718442"],
+  soil: ["#675544", "#745F4A"],
+  soilPatch: ["#4E4033", "#594838"],
+  damp: ["#4E4033", "#44382C"],
+  wood: ["#8B6A4A", "#9F7C56"]
+};
+function hexRgb(h) {
+  return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+}
+const COLS = {};
+for (const k in COLS_HEX) COLS[k] = [hexRgb(COLS_HEX[k][0]), hexRgb(COLS_HEX[k][1])];
+
+function mixHex(a, b, t) {
+  const A = hexRgb(a), Bc = hexRgb(b);
+  t = Math.max(0, Math.min(1, t));
+  return `rgb(${Math.round(A[0] + (Bc[0] - A[0]) * t)},${Math.round(A[1] + (Bc[1] - A[1]) * t)},${Math.round(A[2] + (Bc[2] - A[2]) * t)})`;
+}
+function rgba(hex, a) {
+  const c = hexRgb(hex);
+  return `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+}
+function poly2(pts, fill, stroke, lw) {
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+  ctx.closePath();
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 1.2; ctx.lineJoin = "round"; ctx.stroke(); }
+}
+function hull2(points) {
+  const p = points.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo = [];
+  for (const q of p) {
+    while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop();
+    lo.push(q);
+  }
+  const up = [];
+  for (let i = p.length - 1; i >= 0; i--) {
+    const q = p[i];
+    while (up.length >= 2 && cross(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop();
+    up.push(q);
+  }
+  lo.pop(); up.pop();
+  return lo.concat(up);
+}
+
+/* ---------------- terrain heightfield + colour relief ---------------- */
+function makeTerrain(name, cfg, rng, seed) {
+  const N = 112, cell = 50.8 / N;
+  const NN = N + 1;
+  function addClusters(list, n, rMin, rMax, sMin, sMax) {
+    for (let k = 0; k < n; k++) {
+      const cx = -27 + rng() * 54, cy = -27 + rng() * 54;
+      const r = rMin + rng() * (rMax - rMin);
+      const ns = sMin + ((rng() * (sMax - sMin + 1)) | 0);
+      for (let s = 0; s < ns; s++) {
+        let ox = 0, oy = 0;
+        if (s > 0) {
+          const a = rng() * Math.PI * 2, d = r * (0.35 + rng() * 0.45);
+          ox = Math.cos(a) * d; oy = Math.sin(a) * d;
+        }
+        const rr = r * (0.55 + rng() * 0.45);
+        list.push({ cx: cx + ox, cy: cy + oy, rx: rr, ry: rr * (0.62 + rng() * 0.3),
+                    ang: rng() * Math.PI });
+      }
+    }
+  }
+  const isDirt = name === "floor_dirt";
+  const bL = [], bM = [], bS = [], bW = [], bD = [];
+  if (isDirt) {
+    addClusters(bW, cfg.patches || 10, 3.6, 5.8, 2, 3);
+    addClusters(bD, cfg.darkPatches || 8, 3.0, 4.8, 2, 2);
+  } else {
+    addClusters(bL, cfg.leafBlobs || 10, 3.6, 5.8, 2, 3);
+    addClusters(bM, cfg.mossBlobs || 7, 3.0, 4.8, 2, 2);
+    addClusters(bS, cfg.soilPeeks || 3, 1.6, 2.8, 1, 2);
+  }
+  function field(x, y, list) {
+    let best = 0;
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i], dx = x - b.cx, dy = y - b.cy;
+      const ca = Math.cos(b.ang), sa = Math.sin(b.ang);
+      const u = (dx * ca + dy * sa) / b.rx, v = (-dx * sa + dy * ca) / b.ry;
+      const q = u * u + v * v;
+      if (q < 1) { const w = 1 - q; if (w > best) best = w; }
+    }
+    return best;
+  }
+  function shoulder(v) {
+    if (v <= 0.10) return 0;
+    const t = Math.min(1, (v - 0.10) / 0.52);
+    return t * t * (3 - 2 * t);
+  }
+  function edgeFade(x, y) {
+    const d = Math.min(25.4 - Math.abs(x), 25.4 - Math.abs(y));
+    if (d >= 2.3) return 1;
+    if (d <= 0.35) return 0;
+    const t = (d - 0.35) / 1.95;
+    return t * t * (3 - 2 * t);
+  }
+  function rutY(x) {
+    const u = (x + 25.4) / 50.8;
+    const y1 = -6.8 + 2.2 * Math.sin(2 * Math.PI * 2 * u + 0.4)
+               + 0.9 * Math.sin(2 * Math.PI * 4 * u + 1.4);
+    const y2 = 6.8 + 2.4 * Math.sin(2 * Math.PI * 2 * u + 2.1)
+               + 0.8 * Math.sin(2 * Math.PI * 4 * u + 0.3);
+    return [y1, y2];
+  }
+  const RUT_DAMP = [74, 59, 45], RUT_LIP = [170, 138, 97];
+  function evalAt(x, y) {
+    let mat = isDirt ? "soil" : "mossBase";
+    let z = 0, rutTr = 0, rutLp = 0;
+    if (isDirt) {
+      const fW = field(x, y, bW), fD = field(x, y, bD);
+      let sc = 0.12;
+      if (fW > 0.10 && fW > sc) { sc = fW; mat = "wood"; }
+      if (fD > 0.10 && fD * 0.98 > sc) { sc = fD * 0.98; mat = "damp"; }
+      const sW = shoulder(fW), sD = shoulder(fD);
+      z = 0.32 * sW - 0.27 * sD;
+      let rough = 0.07 * (smooth2(x * 0.34 + 3.1, y * 0.34 + 7.7, seed + 3) - 0.5) * 2
+                + 0.035 * (vnoise(x * 0.9 + 1.3, y * 0.9 + 4.2, seed + 7) - 0.5) * 2;
+      rough += sD * 0.09 * (vnoise(x * 1.0, y * 1.0, seed + 9) - 0.5) * 2;
+      z += rough;
+      if (cfg.ruts) {
+        const ys = rutY(x);
+        for (const yc of ys) {
+          const d = y - yc;
+          const tr = Math.exp(-(d * d) / (0.95 * 0.95));
+          const lp = Math.exp(-Math.pow((Math.abs(d) - 1.50) / 0.72, 2));
+          if (tr > rutTr) rutTr = tr;
+          if (lp > rutLp) rutLp = lp;
+          z += -0.62 * tr + 0.20 * lp;
+        }
+      }
+    } else {
+      const fL = field(x, y, bL), fM = field(x, y, bM), fS = field(x, y, bS);
+      let sc = 0.12;
+      if (fL > 0.10 && fL > sc) { sc = fL; mat = "leaf"; }
+      if (fM > 0.10 && fM * 0.92 > sc) { sc = fM * 0.92; mat = "mossPatch"; }
+      if (fS > 0.10 && fS * 1.15 > sc) { sc = fS * 1.15; mat = "soilPatch"; }
+      const sL = shoulder(fL), sM = shoulder(fM), sS = shoulder(fS);
+      z = 0.95 * sL + 0.36 * sM - 0.78 * sS;
+      let rough = 0.09 * (smooth2(x * 0.34 + 3.1, y * 0.34 + 7.7, seed + 3) - 0.5) * 2
+                + 0.035 * (vnoise(x * 0.9 + 1.3, y * 0.9 + 4.2, seed + 7) - 0.5) * 2;
+      rough += sL * 0.12 * (vnoise(x * 0.95, y * 0.95, seed + 9) - 0.5) * 2;
+      rough += sS * 0.13 * (vnoise(x * 1.05, y * 1.05, seed + 11) - 0.5) * 2;
+      z += rough;
+    }
+    z *= edgeFade(x, y);
+    const pair = COLS[mat] || COLS.mossBase;
+    const t = Math.max(0, Math.min(1, 0.5 + 0.85 * (fbm01(x * 0.36 + 1.7, y * 0.36 + 5.3, seed + 21) - 0.5)));
+    const rgb = [
+      pair[0][0] + (pair[1][0] - pair[0][0]) * t,
+      pair[0][1] + (pair[1][1] - pair[0][1]) * t,
+      pair[0][2] + (pair[1][2] - pair[0][2]) * t
+    ];
+    if (isDirt && cfg.ruts) {
+      const tr = Math.min(1, rutTr * 1.12), lp = Math.min(1, rutLp * 0.85);
+      for (let c = 0; c < 3; c++) {
+        let v = rgb[c] * (1 - tr) + RUT_DAMP[c] * tr;
+        v = v * (1 - lp) + RUT_LIP[c] * lp;
+        rgb[c] = v;
+      }
+    }
+    return { z, rgb, mat };
+  }
+
+  const zArr = new Float32Array(NN * NN);
+  const px = new Float32Array(NN * NN), py = new Float32Array(NN * NN);
+  for (let j = 0; j < NN; j++) {
+    const y = -25.4 + j * cell;
+    for (let i = 0; i < NN; i++) {
+      const x = -25.4 + i * cell;
+      const e = evalAt(x, y);
+      const idx = j * NN + i;
+      zArr[idx] = e.z;
+      const p = P(x, y, e.z);
+      px[idx] = p[0]; py[idx] = p[1];
+    }
+  }
+  function heightAt(x, y) {
+    let u = (x + 25.4) / cell, v = (y + 25.4) / cell;
+    u = Math.max(0, Math.min(N - 1e-5, u));
+    v = Math.max(0, Math.min(N - 1e-5, v));
+    const i = Math.floor(u), j = Math.floor(v);
+    const fu = u - i, fv = v - j;
+    const idx = j * NN + i;
+    const z00 = zArr[idx], z10 = zArr[idx + 1];
+    const z01 = zArr[idx + NN], z11 = zArr[idx + NN + 1];
+    return (z00 * (1 - fu) + z10 * fu) * (1 - fv) + (z01 * (1 - fu) + z11 * fu) * fv;
+  }
+  const Lx = -0.50 / 1.0, Ly = -0.30, Lz = 0.81;
+  const Ln = Math.hypot(Lx, Ly, Lz);
+  const lx = Lx / Ln, ly = Ly / Ln, lz = Lz / Ln;
+  function draw() {
+    setScreen();
+    ctx.lineJoin = "round";
+    for (let j = N - 1; j >= 0; j--) {
+      const yc = -25.4 + (j + 0.5) * cell;
+      for (let i = 0; i < N; i++) {
+        const xc = -25.4 + (i + 0.5) * cell;
+        const idx = j * NN + i;
+        const i00 = idx, i10 = idx + 1, i01 = idx + NN, i11 = idx + NN + 1;
+        const z00 = zArr[i00], z10 = zArr[i10], z01 = zArr[i01], z11 = zArr[i11];
+        const dzdx = ((z10 + z11) - (z00 + z01)) / (2 * cell);
+        const dzdy = ((z01 + z11) - (z00 + z10)) / (2 * cell);
+        const inv = 1 / Math.hypot(dzdx, dzdy, 1);
+        const nx = -dzdx * inv, ny = -dzdy * inv, nz = inv;
+        const dot = nx * lx + ny * ly + nz * lz;
+        const zc = (z00 + z10 + z01 + z11) * 0.25;
+        let sh = (0.52 + 0.70 * Math.max(0, dot)) * (0.88 + 0.19 * (zc + 0.5));
+        sh *= 1 + 0.014 * Math.sin(i * 12.9898 + j * 78.233);
+        const c = evalAt(xc, yc);
+        const r = Math.max(0, Math.min(255, Math.round(c.rgb[0] * sh)));
+        const g = Math.max(0, Math.min(255, Math.round(c.rgb[1] * sh)));
+        const b = Math.max(0, Math.min(255, Math.round(c.rgb[2] * sh)));
+        const fill = `rgb(${r},${g},${b})`;
+        ctx.beginPath();
+        ctx.moveTo(px[i00], py[i00]);
+        ctx.lineTo(px[i10], py[i10]);
+        ctx.lineTo(px[i11], py[i11]);
+        ctx.lineTo(px[i01], py[i01]);
+        ctx.closePath();
+        ctx.fillStyle = fill;
+        ctx.fill();
+        ctx.strokeStyle = fill;
+        ctx.lineWidth = 0.9;
+        ctx.stroke();
+      }
+    }
+  }
+  return { heightAt, draw, rutY, isDirt };
+}
+
+/* ---------------- ground shadows (drawn on the terrain) ---------------- */
+function drawShadows(shadows) {
+  for (const s of shadows) {
+    setTopAt(s.z || 0);
+    ctx.save();
+    ctx.translate(s.x + 0.55, s.y + 0.28);
+    ctx.rotate(s.ang || 0);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, s.rx);
+    g.addColorStop(0, `rgba(26,21,14,${s.a})`);
+    g.addColorStop(0.72, `rgba(26,21,14,${s.a * 0.55})`);
+    g.addColorStop(1, "rgba(26,21,14,0)");
+    ctx.scale(1, s.ry / s.rx);
+    ctx.beginPath();
+    ctx.arc(0, 0, s.rx, 0, Math.PI * 2);
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.restore();
+  }
+  setScreen();
+}
+
+/* ---------------- printable fused grass tuft ---------------- */
+function drawMound(x, y, z0, rx, ry, h, pal, seedA) {
+  setScreen();
+  const n = 8, base = [], top = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + 0.18 * Math.sin(i * 2.7 + seedA);
+    const rr = 0.86 + 0.14 * Math.sin(i * 1.9 + seedA * 2.3);
+    base.push(P(x + Math.cos(a) * rx * rr, y + Math.sin(a) * ry * rr, z0 - 0.10));
+    top.push(P(x + Math.cos(a) * rx * 0.52 * rr, y + Math.sin(a) * ry * 0.52 * rr, z0 + h));
+  }
+  const hull = hull2(base.concat(top));
+  poly2(hull, pal.sideLo, pal.out, 1.15);
+  // front side facets (slightly lighter on the -y face, darker on +x)
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    const mx = (Math.cos((i + 0.5) / n * Math.PI * 2));
+    if (mx > -0.1) {
+      poly2([base[i], base[j], top[j], top[i]],
+            mx < 0.45 ? pal.sideHi : pal.sideLo, null, 0);
+    }
+  }
+  poly2(top, pal.topMid, pal.out, 1.15);
+  let tc = [0, 0];
+  for (const p of top) { tc[0] += p[0]; tc[1] += p[1]; }
+  tc = [tc[0] / n, tc[1] / n];
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    const sh = 0.35 + 0.55 * (0.5 + 0.5 * Math.sin(i * 1.7 + seedA));
+    poly2([tc, top[i], top[j]], mixHex(pal.topMid, pal.topHi, sh), null, 0);
+  }
+  poly2(top, null, "rgba(34,45,24,0.55)", 0.9);
+}
+
+function drawBluntBlade(x, y, z0, th, lean, H, w0, wTip, tone) {
+  const cs = Math.cos(th), sn = Math.sin(th);
+  const ts = [0, 0.32, 0.68, 1];
+  const left = [], right = [], mid = [];
+  for (const t of ts) {
+    const reach = lean * H * Math.pow(t, 1.6);
+    const cx = x + cs * reach, cy = y + sn * reach;
+    const z = z0 + H * t * (1 - 0.10 * lean * t);
+    const w = wTip + (w0 - wTip) * Math.pow(1 - t, 0.9);
+    const sx = -sn, sy = cs;
+    left.push(P(cx - sx * w / 2, cy - sy * w / 2, z));
+    right.push(P(cx + sx * w / 2, cy + sy * w / 2, z));
+    mid.push(P(cx, cy, z + 0.05 * w));
+  }
+  poly2(left.concat(mid.slice().reverse()), tone[0], null, 0);
+  poly2(mid.concat(right.slice().reverse()), tone[1], null, 0);
+  const outline = left.concat(right.slice().reverse());
+  ctx.beginPath();
+  ctx.moveTo(outline[0][0], outline[0][1]);
+  for (let i = 1; i < outline.length; i++) ctx.lineTo(outline[i][0], outline[i][1]);
+  ctx.closePath();
+  ctx.strokeStyle = tone[2];
+  ctx.lineWidth = 1.15;
+  ctx.lineJoin = "round";
+  ctx.stroke();
+  // blunt tip facet
+  poly2([left[3], mid[3], right[3], mid[2], left[2]], "rgba(255,255,255,0.0)", null, 0);
+  ctx.beginPath();
+  ctx.moveTo(mid[1][0], mid[1][1]);
+  for (let i = 2; i < mid.length; i++) ctx.lineTo(mid[i][0], mid[i][1]);
+  ctx.strokeStyle = rgba(C.leafDk, 0.36);
+  ctx.lineWidth = 0.75;
+  ctx.stroke();
+}
+
+function tuftItem(rng, x, y, z0, opt) {
+  const pal = opt.darkMound ? MOUND_DARK : MOUND_LEAF;
+  const moundRx = opt.moundRMin + rng() * (opt.moundRMax - opt.moundRMin);
+  const moundRy = moundRx * (0.70 + rng() * 0.16);
+  const moundH = opt.moundHMin + rng() * (opt.moundHMax - opt.moundHMin);
+  const seedA = rng() * 10;
+  const blades = [];
+  for (let i = 0; i < opt.blades; i++) {
+    const a = opt.meanDir + (i / Math.max(1, opt.blades - 1) - 0.5) * opt.spread
+              + (rng() - 0.5) * 0.24;
+    const lean = opt.leanMin + rng() * (opt.leanMax - opt.leanMin);
+    const H = opt.hMin + rng() * (opt.hMax - opt.hMin);
+    const w0 = opt.wMin + rng() * (opt.wMax - opt.wMin);
+    const wTip = Math.min(w0 * 0.86, opt.tipMin + rng() * (opt.tipMax - opt.tipMin));
+    const r = Math.sqrt(rng()) * moundRx * 0.42;
+    const aa = rng() * Math.PI * 2;
+    const bx = x + Math.cos(aa) * r, by = y + Math.sin(aa) * r * 0.8;
+    const tone = BLADE_TONES[(rng() * BLADE_TONES.length) | 0];
+    blades.push({ bx, by, a, lean, H, w0, wTip, tone,
+      d: dep(bx + Math.cos(a) * lean * H * 0.5,
+             by + Math.sin(a) * lean * H * 0.5, z0 + H * 0.5) });
+  }
+  blades.sort((p, q) => p.d - q.d);
+  return {
+    depth: dep(x, y, z0 + 0.02),
+    shadow: { x, y, z: z0, rx: opt.shadowR || (moundRx * 1.25),
+              ry: (opt.shadowR || (moundRx * 1.25)) * 0.58, a: 0.19 },
+    draw() {
+      setScreen();
+      drawMound(x, y, z0, moundRx, moundRy, moundH, pal, seedA);
+      for (const b of blades) {
+        drawBluntBlade(b.bx, b.by, z0 + moundH * 0.62, b.a, b.lean, b.H,
+                       b.w0, b.wTip, b.tone);
+      }
+    }
+  };
+}
+
+/* ---------------- thick seed heads / flower stems ---------------- */
+function stalkPts(x, y, z0, th, lean, H) {
+  const pts = [];
+  for (let i = 0; i <= 5; i++) {
+    const t = i / 5;
+    const r = lean * H * Math.pow(t, 1.6);
+    pts.push(P(x + Math.cos(th) * r, y + Math.sin(th) * r,
+               z0 + H * t * (1 - 0.08 * lean * t)));
+  }
+  return pts;
+}
+function strokeStalk(pts, w) {
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+  ctx.strokeStyle = "rgba(34,42,24,0.92)";
+  ctx.lineWidth = w + 3.2;
+  ctx.stroke();
+  ctx.strokeStyle = "#7B934E";
+  ctx.lineWidth = w;
+  ctx.stroke();
+}
+function seedItem(rng, x, y, z0, opt) {
+  const th = opt.meanDir == null ? rng() * Math.PI * 2 : opt.meanDir + (rng() - 0.5) * 0.9;
+  const lean = 0.16 + rng() * 0.30;
+  const H = opt.hMin + rng() * (opt.hMax - opt.hMin);
+  const pts = stalkPts(x, y, z0, th, lean, H);
+  const tip = pts[pts.length - 1];
+  const pre = pts[pts.length - 2];
+  const ang = Math.atan2(tip[1] - pre[1], tip[0] - pre[0]);
+  const len = (opt.headLen || 2.1) * K, wid = (opt.headWid || 1.15) * K;
+  const gold = rng() < (opt.goldP || 0.45);
+  const fill = gold ? C.gold : C.pale, fillLo = gold ? C.goldLo : C.paleLo;
+  return {
+    depth: dep(x, y, z0 + 0.03),
+    shadow: { x, y, z: z0, rx: 1.15, ry: 0.72, a: 0.18 },
+    draw() {
+      setScreen();
+      strokeStalk(pts, 4.6);
+      ctx.save();
+      ctx.translate(tip[0], tip[1]);
+      ctx.rotate(ang);
+      ctx.beginPath(); ctx.ellipse(1.6, 2.2, len * 0.5, wid * 0.5, 0, 0, Math.PI * 2);
+      ctx.fillStyle = rgba(fillLo, 0.92); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(0, 0, len * 0.5, wid * 0.5, 0, 0, Math.PI * 2);
+      ctx.fillStyle = fill; ctx.fill();
+      ctx.strokeStyle = "#41321F"; ctx.lineWidth = 1.9; ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(0, -wid * 0.10, len * 0.34, wid * 0.20, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255,255,255,0.34)"; ctx.fill();
+      ctx.strokeStyle = rgba("#41321F", 0.55); ctx.lineWidth = 1.2;
+      for (let i = -2; i <= 2; i++) {
+        ctx.beginPath();
+        ctx.moveTo(i * len * 0.12, -wid * 0.42);
+        ctx.lineTo(i * len * 0.14, -wid * 0.72);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  };
+}
+
+/* ---------------- faceted pebbles / clods ---------------- */
+const STONE_COLS = { sideLo: C.stoneLo, sideHi: C.stoneHi, topLo: "#918D82", topHi: "#D6D1C2", hull: "#5F5C53" };
+const STONE_DARK = { sideLo: "#6C6960", sideHi: "#ABA79B", topLo: "#7E7A70", topHi: "#BFBAAC", hull: "#4E4B43" };
+const CLOD_COLS = { sideLo: "#56432F", sideHi: "#9C7B56", topLo: "#7D6246", topHi: "#B58E60", hull: "#45362A" };
+
+function addPebble(rng, x, y, z0, rx, ry, h, cols, opt) {
+  opt = opt || {};
+  const n = opt.n || (7 + ((rng() * 3) | 0));
+  const a0 = rng() * Math.PI * 2;
+  const base = [], top = [];
+  const ts = 0.58 + rng() * 0.14;
+  const tx = x - 0.10 * rx, ty = y - 0.06 * ry;
+  const zb = z0 - 0.16;
+  for (let i = 0; i < n; i++) {
+    const a = a0 + i / n * Math.PI * 2 + (rng() - 0.5) * 0.24;
+    const rr = 0.84 + rng() * 0.26;
+    base.push([x + Math.cos(a) * rx * rr, y + Math.sin(a) * ry * rr, zb]);
+    const tr = ts * (0.86 + rng() * 0.26);
+    top.push([tx + Math.cos(a) * rx * tr, ty + Math.sin(a) * ry * tr,
+              z0 + h * (0.86 + rng() * 0.24)]);
+  }
+  const bp = base.map(p => P(p[0], p[1], p[2]));
+  const tp = top.map(p => P(p[0], p[1], p[2]));
+  const hull = hull2(bp.concat(tp));
+  const sides = [];
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    const mx = (base[i][0] + base[j][0]) * 0.5 - x;
+    const my = (base[i][1] + base[j][1]) * 0.5 - y;
+    const ln = Math.hypot(mx, my) || 1;
+    const nx = mx / ln, ny = my / ln;
+    if (nx - ny < -0.12) continue;
+    const sh = Math.max(0, Math.min(1, 0.48 + 0.42 * (nx * -0.70 + ny * -0.42)));
+    sides.push({
+      d: dep((base[i][0] + base[j][0] + top[i][0] + top[j][0]) * 0.25,
+             (base[i][1] + base[j][1] + top[i][1] + top[j][1]) * 0.25, z0 + h * 0.5),
+      pts: [bp[i], bp[j], tp[j], tp[i]],
+      col: mixHex(cols.sideLo, cols.sideHi, sh)
+    });
+  }
+  sides.sort((p, q) => p.d - q.d);
+  const tc = [tp.reduce((s, p) => s + p[0], 0) / n, tp.reduce((s, p) => s + p[1], 0) / n];
+  return {
+    depth: dep(x, y, z0 + h * 0.45),
+    shadow: { x, y, z: z0, rx: rx * 1.20 + 0.25, ry: ry * 1.16 + 0.2, a: 0.34 },
+    draw() {
+      setScreen();
+      poly2(hull, cols.hull || cols.sideLo, null, 0);
+      for (const f of sides) poly2(f.pts, f.col, "rgba(40,34,26,0.22)", 0.6);
+      poly2(tp, cols.topMid || cols.topLo, null, 0);
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n;
+        const shade = 0.38 + 0.55 * (0.5 + 0.5 * Math.sin(i * 1.9 + x));
+        poly2([tc, tp[i], tp[j]], mixHex(cols.topLo, cols.topHi, shade), null, 0);
+      }
+      poly2(tp, null, "rgba(42,36,28,0.85)", 1.45);
+      poly2(hull, null, "rgba(42,36,28,0.7)", 1.3);
+    }
+  };
+}
+
+/* ---------------- flowers (chunky printable petals + thick stem) ---------------- */
+function petalFill(petal, alt) {
+  if (petal === "gold") return alt ? "#D9A650" : "#E9BC66";
+  return alt ? "#E4DAC0" : "#F6F0DE";
+}
+function flowerItem(rng, x, y, z0, opt) {
+  const th = opt.meanDir == null ? rng() * Math.PI * 2 : opt.meanDir + (rng() - 0.5) * 1.1;
+  const lean = opt.leanMin + rng() * (opt.leanMax - opt.leanMin);
+  const H = opt.hMin + rng() * (opt.hMax - opt.hMin);
+  const pts = stalkPts(x, y, z0, th, lean, H);
+  const tip = pts[pts.length - 1];
+  const R = (opt.rMin + rng() * (opt.rMax - opt.rMin)) * K;
+  const petals = opt.petals;
+  const petal = opt.petalKind === "mixed" ? (rng() < 0.5 ? "pale" : "gold") : opt.petalKind;
+  const petalRot = rng() * Math.PI * 2;
+  const centre = opt.centreKind || (petal === "gold" ? "pale" : "gold");
+  const cFill = centre === "gold" ? "#D9A64C" : centre === "pale" ? "#F3E9C0" : "#738C3F";
+  const cLo = centre === "gold" ? "#A9782F" : centre === "pale" ? "#C9BB8C" : "#4F6A33";
+  const squash = opt.squash || 0.62;
+  return {
+    depth: dep(x, y, z0 + 0.03),
+    shadow: { x, y, z: z0, rx: 1.25 + R / K * 0.4, ry: 0.78, a: 0.18 },
+    draw() {
+      setScreen();
+      strokeStalk(pts, opt.stemW || 5.0);
+      ctx.save();
+      ctx.translate(tip[0], tip[1]);
+      poly2([[-3.0, 1.0], [3.0, 1.0], [0.8, 4.4], [-0.8, 4.4]], "#5A7339", "#2E3A20", 1.4);
+      const petalsP = [];
+      for (let i = 0; i < petals; i++) {
+        const a = petalRot + i / petals * Math.PI * 2;
+        const dx = Math.cos(a), dy = Math.sin(a) * squash;
+        petalsP.push({ dx, dy, alt: i % 2 });
+      }
+      for (const p of petalsP) {
+        ctx.save();
+        ctx.translate(p.dx * R * 0.80 + 1.4, p.dy * R * 0.80 + 2.1);
+        ctx.rotate(Math.atan2(p.dy, p.dx));
+        ctx.beginPath();
+        ctx.ellipse(0, 0, R * 0.62, R * 0.37, 0, 0, Math.PI * 2);
+        ctx.fillStyle = petal === "gold" ? "rgba(140,100,45,0.85)" : "rgba(168,154,124,0.85)";
+        ctx.fill();
+        ctx.restore();
+      }
+      for (const p of petalsP) {
+        ctx.save();
+        ctx.translate(p.dx * R * 0.80, p.dy * R * 0.80);
+        ctx.rotate(Math.atan2(p.dy, p.dx));
+        ctx.beginPath();
+        ctx.ellipse(0, 0, R * 0.62, R * 0.38, 0, 0, Math.PI * 2);
+        ctx.fillStyle = petalFill(petal, p.alt);
+        ctx.fill();
+        ctx.strokeStyle = petal === "gold" ? "#5B431F" : "#463827";
+        ctx.lineWidth = 1.7;
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.beginPath();
+      ctx.ellipse(0.5, 0.7, R * 0.45, R * 0.29, 0, 0, Math.PI * 2);
+      ctx.fillStyle = cLo; ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(0, 0, R * 0.40, R * 0.26, 0, 0, Math.PI * 2);
+      ctx.fillStyle = cFill; ctx.fill();
+      ctx.strokeStyle = "rgba(46,36,24,0.75)";
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(-R * 0.12, -R * 0.08, R * 0.15, R * 0.09, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255,250,225,0.55)";
+      ctx.fill();
+      ctx.restore();
+    }
+  };
+}
+
+/* chunky clover leaf trio on the terrain (projected ground decal) */
+function cloverItem(x, y, z0, rot, size) {
+  return {
+    depth: dep(x, y, z0 + 0.01) - 0.2,
+    draw() {
+      setScreen();
+      for (let k = 0; k < 3; k++) {
+        const a = rot + k * Math.PI * 2 / 3;
+        const ca = Math.cos(a), sa = Math.sin(a);
+        const lx = x + ca * size * 0.62, ly = y + sa * size * 0.62;
+        const pts = [];
+        for (let t = 0; t < 12; t++) {
+          const aa = t / 12 * Math.PI * 2;
+          const dxr = Math.cos(aa) * size * 0.56, dyr = Math.sin(aa) * size * 0.44;
+          const wx = lx + ca * dxr - sa * dyr, wy = ly + sa * dxr + ca * dyr;
+          pts.push(P(wx, wy, z0 + 0.10 + 0.08 * Math.cos(aa - a)));
+        }
+        poly2(pts, k === 0 ? C.leafHi : C.leaf, "#2E4021", 1.25);
+        // crease
+        const p0 = P(lx - ca * size * 0.34, ly - sa * size * 0.34, z0 + 0.16);
+        const p1 = P(lx + ca * size * 0.34, ly + sa * size * 0.34, z0 + 0.16);
+        ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]);
+        ctx.strokeStyle = rgba(C.leafDk, 0.5); ctx.lineWidth = 1.0; ctx.stroke();
+      }
+    }
+  };
+}
+
+/* crisp cracks laid on the terrain (dirt A/B) */
+function crackPolyline(terrain, pts, wPx) {
+  setScreen();
+  ctx.beginPath();
+  for (let i = 0; i < pts.length; i++) {
+    const p = P(pts[i][0], pts[i][1], terrain.heightAt(pts[i][0], pts[i][1]) + 0.025);
+    if (i === 0) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]);
+  }
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  ctx.save();
+  ctx.translate(-1.1, -1.1);
+  ctx.strokeStyle = "rgba(214,182,132,0.42)";
+  ctx.lineWidth = wPx * 0.7;
+  ctx.stroke();
+  ctx.restore();
+  ctx.strokeStyle = "rgba(40,30,22,0.88)";
+  ctx.lineWidth = wPx;
+  ctx.stroke();
+}
+function addCrack(terrain, rng, x0, y0, wPx) {
+  let x = x0, y = y0, a = rng() * Math.PI * 2;
+  const pts = [[x, y]];
+  const segs = 4 + ((rng() * 4) | 0);
+  for (let i = 0; i < segs; i++) {
+    a += (rng() - 0.5) * 1.3;
+    const L = 2.2 + rng() * 3.0;
+    x += Math.cos(a) * L; y += Math.sin(a) * L;
+    pts.push([x, y]);
+    if (rng() < 0.35) {
+      const ba = a + (rng() < 0.5 ? 1 : -1) * (0.8 + rng() * 0.6);
+      const bl = 1.2 + rng() * 1.8;
+      crackPolyline(terrain, [[x, y], [x + Math.cos(ba) * bl, y + Math.sin(ba) * bl]],
+                    wPx * 0.72);
+    }
+  }
+  crackPolyline(terrain, pts, wPx);
+}
+
+/* ---------------- slab sides ---------------- */
+function drawSlab(sideA, sideB) {
+  const T = 8.8, S = 2.4;
+  const l = [-25.4, -25.4], b = [25.4, -25.4], r = [25.4, 25.4], t = [-25.4, 25.4];
+  setScreen();
+  ctx.save();
+  ctx.filter = "blur(13px)";
+  const sh = [P(l[0] + 6, l[1] + 2, -T), P(b[0] + 6, b[1] + 2, -T),
+              P(r[0] + 6, r[1] + 2, -T), P(t[0] + 6, t[1] + 2, -T)];
+  poly2(sh.map(p => [p[0] + 10, p[1] + 20]), "rgba(32,26,18,0.34)", null, 0);
+  ctx.restore();
+  const faceA = [P(l[0], l[1], 0), P(b[0], b[1], 0), P(b[0], b[1], -T), P(l[0], l[1], -T)];
+  const faceB = [P(b[0], b[1], 0), P(r[0], r[1], 0), P(r[0], r[1], -T), P(b[0], b[1], -T)];
+  poly2(faceA, sideA, "#2B241C", 1.6);
+  poly2(faceB, sideB, "#241E17", 1.6);
+  const seamA = [P(l[0], l[1], -S), P(b[0], b[1], -S)];
+  const seamB = [P(b[0], b[1], -S), P(r[0], r[1], -S)];
+  ctx.lineCap = "butt";
+  ctx.strokeStyle = "rgba(27,22,16,0.45)"; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.moveTo(seamA[0][0], seamA[0][1]); ctx.lineTo(seamA[1][0], seamA[1][1]); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(seamB[0][0], seamB[0][1]); ctx.lineTo(seamB[1][0], seamB[1][1]); ctx.stroke();
+  ctx.strokeStyle = "rgba(230,214,184,0.20)"; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(seamA[0][0], seamA[0][1] + 2); ctx.lineTo(seamA[1][0], seamA[1][1] + 2); ctx.stroke();
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(faceA[0][0], faceA[0][1]); ctx.lineTo(faceA[1][0], faceA[1][1]);
+  ctx.lineTo(faceA[2][0], faceA[2][1]); ctx.lineTo(faceA[3][0], faceA[3][1]); ctx.closePath(); ctx.clip();
+  for (const [u0, w0, col] of [[0.08, 0.10, "rgba(255,236,198,0.06)"], [0.36, 0.06, "rgba(20,16,12,0.12)"],
+                                [0.62, 0.14, "rgba(255,236,198,0.05)"], [0.84, 0.08, "rgba(20,16,12,0.10)"]]) {
+    const x0 = (l[0] + (b[0] - l[0]) * u0);
+    const x1 = x0 + (b[0] - l[0]) * w0;
+    poly2([P(x0, l[1], 0), P(x1, l[1], 0), P(x1 + 0.8, l[1], -T), P(x0 + 0.8, l[1], -T)], col, null, 0);
+  }
+  ctx.restore();
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(faceB[0][0], faceB[0][1]); ctx.lineTo(faceB[1][0], faceB[1][1]);
+  ctx.lineTo(faceB[2][0], faceB[2][1]); ctx.lineTo(faceB[3][0], faceB[3][1]); ctx.closePath(); ctx.clip();
+  for (const [u0, w0, col] of [[0.12, 0.12, "rgba(255,236,198,0.05)"], [0.48, 0.10, "rgba(15,12,9,0.14)"],
+                                [0.76, 0.09, "rgba(255,236,198,0.04)"]]) {
+    const y0 = (b[1] + (r[1] - b[1]) * u0);
+    const y1 = y0 + (r[1] - b[1]) * w0;
+    poly2([P(r[0], y0, 0), P(r[0], y1, 0), P(r[0], y1 - 0.8, -T), P(r[0], y0 - 0.8, -T)], col, null, 0);
+  }
+  ctx.restore();
+}
+
+/* ---------------- plate specs ---------------- */
+const SPECS = {
+  floor_grass: {
+    name: "floor_grass",
+    variants: [
+      { label: "A · low printable turf clumps (blunt ribs >= 0.7 mm)",
+        leafBlobs: 12, mossBlobs: 8, soilPeeks: 5,
+        tufts: 54, minDist: 3.7, blades: 5, spread: 2.50, meanKind: "random",
+        hMin: 0.88, hMax: 1.80, wMin: 0.86, wMax: 1.12, tipMin: 0.62, tipMax: 0.76,
+        leanMin: 0.12, leanMax: 0.50,
+        moundRMin: 0.95, moundRMax: 1.25, moundHMin: 0.13, moundHMax: 0.22,
+        shadowR: 1.55, seed: 0 },
+      { label: "B · shaggy windswept tufts (fused blunt ribs)",
+        leafBlobs: 11, mossBlobs: 7, soilPeeks: 4,
+        tufts: 36, minDist: 4.0, blades: 5, spread: 1.15, meanKind: "wind",
+        hMin: 1.35, hMax: 2.45, wMin: 1.0, wMax: 1.32, tipMin: 0.68, tipMax: 0.86,
+        leanMin: 0.38, leanMax: 0.70,
+        moundRMin: 1.22, moundRMax: 1.62, moundHMin: 0.16, moundHMax: 0.26,
+        shadowR: 1.95, seed: 0, wind: true },
+      { label: "C · big fused tussocks + thick seed heads",
+        leafBlobs: 10, mossBlobs: 8, soilPeeks: 6,
+        tufts: 12, minDist: 3.3, blades: 6, spread: 2.35, meanKind: "random",
+        hMin: 2.0, hMax: 3.2, wMin: 1.25, wMax: 1.70, tipMin: 0.80, tipMax: 1.0,
+        leanMin: 0.18, leanMax: 0.55,
+        moundRMin: 1.85, moundRMax: 2.4, moundHMin: 0.22, moundHMax: 0.36,
+        shadowR: 2.9, seed: 9, darkMound: false }
+    ]
+  },
+  floor_dirt: {
+    name: "floor_dirt",
+    variants: [
+      { label: "A · packed earth + hairline cracks", patches: 10, darkPatches: 8,
+        cracks: 6, ruts: false, pebbles: "packed" },
+      { label: "B · stony dirt", patches: 9, darkPatches: 8,
+        cracks: 2, ruts: false, pebbles: "stony" },
+      { label: "C · twin wavy ruts (cut into the ground) + grit", patches: 9, darkPatches: 7,
+        cracks: 0, ruts: true, pebbles: "ruts" }
+    ]
+  },
+  floor_meadow: {
+    name: "floor_meadow",
+    variants: [
+      { label: "A · white daisy drifts (chunky printable tufts + thick stems)",
+        leafBlobs: 12, mossBlobs: 8, soilPeeks: 5,
+        tufts: 36, minDist: 3.7, blades: 4, spread: 2.0, meanKind: "random",
+        hMin: 0.95, hMax: 1.75, wMin: 0.86, wMax: 1.12, tipMin: 0.62, tipMax: 0.76,
+        leanMin: 0.14, leanMax: 0.42,
+        moundRMin: 1.0, moundRMax: 1.32, moundHMin: 0.13, moundHMax: 0.22,
+        shadowR: 1.55,
+        flowers: { kind: "daisy", count: 16,
+          drifts: [[-11, 9, 7, 5], [10, -8, 7, 5], [11, 12, 4.5, 3.5]] } },
+      { label: "B · golden buttercup drifts",
+        leafBlobs: 12, mossBlobs: 8, soilPeeks: 5,
+        tufts: 36, minDist: 3.7, blades: 4, spread: 2.0, meanKind: "random",
+        hMin: 0.95, hMax: 1.75, wMin: 0.86, wMax: 1.12, tipMin: 0.62, tipMax: 0.76,
+        leanMin: 0.14, leanMax: 0.42,
+        moundRMin: 1.0, moundRMax: 1.32, moundHMin: 0.13, moundHMax: 0.22,
+        shadowR: 1.55,
+        flowers: { kind: "buttercup", count: 22,
+          drifts: [[-10, -8, 7, 5], [9, 10, 7, 5], [11, -11, 4.5, 3.5]] } },
+      { label: "C · thick seed heads, clover + tiny white flowers",
+        leafBlobs: 11, mossBlobs: 8, soilPeeks: 5,
+        tufts: 36, minDist: 3.7, blades: 4, spread: 2.0, meanKind: "random",
+        hMin: 0.95, hMax: 1.75, wMin: 0.86, wMax: 1.12, tipMin: 0.62, tipMax: 0.76,
+        leanMin: 0.14, leanMax: 0.42,
+        moundRMin: 1.0, moundRMax: 1.32, moundHMin: 0.13, moundHMax: 0.22,
+        shadowR: 1.55, seed: 10, clover: 11,
+        flowers: { kind: "tiny", count: 20,
+          drifts: [[-9, 8, 6.5, 4.5], [10, 7, 6, 4.5], [0, -11, 7, 4]] } }
+    ]
+  }
+};
+
+function scatterPoints(rng, n, minDist, margin) {
+  const pts = [];
+  let tries = 0;
+  while (pts.length < n && tries < 6000) {
+    tries++;
+    const x = -25.4 + margin + rng() * (50.8 - 2 * margin);
+    const y = -25.4 + margin + rng() * (50.8 - 2 * margin);
+    let ok = true;
+    for (const q of pts) {
+      if ((q[0] - x) ** 2 + (q[1] - y) ** 2 < minDist * minDist) { ok = false; break; }
+    }
+    if (ok) pts.push([x, y]);
+  }
+  return pts;
+}
+
+function drawPlate(name, opts) {
+  opts = opts || {};
+  const spec = SPECS[name];
+  const V = (opts.variant | 0) % spec.variants.length;
+  const cfg = spec.variants[V];
+  const seed = (opts.seed || 7) + V * 131;
+  const rng = mulberry32(seed);
+  setScreen();
+  // paper backdrop
+  const bg = ctx.createRadialGradient(OX, OY - 20, 60, OX, OY, 620);
+  bg.addColorStop(0, "#F2EDE0");
+  bg.addColorStop(0.72, "#EAE4D5");
+  bg.addColorStop(1, "#DFD7C4");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  const isDirt = name === "floor_dirt";
+  drawSlab(isDirt ? "#5D4A38" : "#4C3E30", isDirt ? "#473729" : "#392E23");
+
+  const terrain = makeTerrain(name, cfg, rng, seed);
+  terrain.draw();
+
+  const items = [], shadows = [];
+  // cracks on dirt
+  if (isDirt && cfg.cracks) {
+    for (let k = 0; k < cfg.cracks; k++) {
+      addCrack(terrain, rng, -22 + rng() * 44, -22 + rng() * 44, 2.4);
+    }
+  }
+  // clover decals on meadow C
+  if (cfg.clover) {
+    for (let i = 0; i < cfg.clover; i++) {
+      const x = -21 + rng() * 42, y = -21 + rng() * 42;
+      const z0 = terrain.heightAt(x, y);
+      items.push(cloverItem(x, y, z0, rng() * Math.PI * 2, 1.15 + rng() * 0.45));
+    }
+  }
+
+  if (!isDirt) {
+    // ---- chunky fused tufts ----
+    const pts = scatterPoints(rng, cfg.tufts, cfg.minDist, 3.1);
+    for (const [x, y] of pts) {
+      const z0 = terrain.heightAt(x, y);
+      let meanDir = rng() * Math.PI * 2;
+      if (cfg.wind) {
+        meanDir = Math.PI / 2 + 0.30 * Math.sin((x + y) / 50.8 * Math.PI * 2 + 0.5)
+                  + (rng() - 0.5) * 0.24;
+      }
+      items.push(tuftItem(rng, x, y, z0, {
+        blades: cfg.blades, spread: cfg.spread, meanDir,
+        hMin: cfg.hMin, hMax: cfg.hMax, wMin: cfg.wMin, wMax: cfg.wMax,
+        tipMin: cfg.tipMin, tipMax: cfg.tipMax,
+        leanMin: cfg.leanMin, leanMax: cfg.leanMax,
+        moundRMin: cfg.moundRMin, moundRMax: cfg.moundRMax,
+        moundHMin: cfg.moundHMin, moundHMax: cfg.moundHMax,
+        shadowR: cfg.shadowR, darkMound: cfg.darkMound
+      }));
+    }
+    if (cfg.seed) {
+      const spts = scatterPoints(rng, cfg.seed, 4.5, 4.3);
+      for (const [x, y] of spts) {
+        const z0 = terrain.heightAt(x, y);
+        items.push(seedItem(rng, x, y, z0, {
+          hMin: name === "floor_meadow" ? 3.2 : 2.8,
+          hMax: name === "floor_meadow" ? 4.8 : 4.2,
+          meanDir: cfg.wind ? Math.PI / 2 : null,
+          goldP: name === "floor_meadow" ? 0.55 : 0.4
+        }));
+      }
+    }
+    if (cfg.flowers) {
+      const fl = cfg.flowers;
+      for (let i = 0; i < fl.count; i++) {
+        const d = fl.drifts[i % fl.drifts.length];
+        const u = (rng() + rng() + rng() - 1.5) / 1.5;
+        const v = (rng() + rng() + rng() - 1.5) / 1.5;
+        const x = Math.max(-22, Math.min(22, d[0] + u * d[2]));
+        const y = Math.max(-22, Math.min(22, d[1] + v * d[3]));
+        const z0 = terrain.heightAt(x, y);
+        let opt;
+        if (fl.kind === "daisy") {
+          opt = { rMin: 1.12, rMax: 1.46, petals: 8, petalKind: "pale", centreKind: "gold",
+                  hMin: 2.9, hMax: 4.2, leanMin: 0.12, leanMax: 0.40, stemW: 5.0 };
+        } else if (fl.kind === "buttercup") {
+          opt = { rMin: 0.86, rMax: 1.14, petals: 5, petalKind: "gold", centreKind: "pale",
+                  hMin: 2.7, hMax: 3.7, leanMin: 0.14, leanMax: 0.42, stemW: 4.7 };
+        } else {
+          opt = { rMin: 0.58, rMax: 0.78, petals: 5, petalKind: "pale", centreKind: "gold",
+                  hMin: 2.2, hMax: 3.1, leanMin: 0.14, leanMax: 0.42, stemW: 3.9 };
+        }
+        items.push(flowerItem(rng, x, y, z0, opt));
+      }
+    }
+  } else {
+    // ---- dirt: faceted stones & clods sitting on the relief ----
+    const addP = (x, y, rx, ry, h, cols, opt) => {
+      const z0 = terrain.heightAt(x, y);
+      const it = addPebble(rng, x, y, z0, rx, ry, h, cols, opt);
+      items.push(it);
+    };
+    const pebKind = cfg.pebbles;
+    if (pebKind === "packed") {
+      for (let i = 0; i < 9; i++) {
+        const x = -21 + rng() * 42, y = -21 + rng() * 42;
+        const r = 0.68 + rng() * 1.05;
+        addP(x, y, r, r * (0.68 + rng() * 0.3), 0.36 + rng() * 0.44,
+             rng() < 0.25 ? STONE_DARK : STONE_COLS);
+      }
+      for (let i = 0; i < 10; i++) {
+        const x = -21 + rng() * 42, y = -21 + rng() * 42;
+        const r = 0.95 + rng() * 1.5;
+        addP(x, y, r, r * (0.6 + rng() * 0.35), 0.30 + rng() * 0.38, CLOD_COLS, { n: 6 });
+      }
+    } else if (pebKind === "stony") {
+      const spots = scatterPoints(rng, 6, 9.5, 5.2);
+      for (const [x, y] of spots) {
+        const r = 2.0 + rng() * 2.2;
+        addP(x, y, r, r * (0.66 + rng() * 0.28), 0.9 + rng() * 0.95,
+             rng() < 0.3 ? STONE_DARK : STONE_COLS);
+      }
+      for (let i = 0; i < 11; i++) {
+        const x = -22 + rng() * 44, y = -22 + rng() * 44;
+        const r = 1.05 + rng() * 1.05;
+        addP(x, y, r, r * (0.64 + rng() * 0.32), 0.52 + rng() * 0.52,
+             rng() < 0.3 ? STONE_DARK : STONE_COLS);
+      }
+      for (let i = 0; i < 16; i++) {
+        const x = -23 + rng() * 46, y = -23 + rng() * 46;
+        const r = 0.52 + rng() * 0.62;
+        addP(x, y, r, r * (0.66 + rng() * 0.3), 0.30 + rng() * 0.34,
+             rng() < 0.3 ? STONE_DARK : STONE_COLS, { n: 6 });
+      }
+    } else {
+      // ruts cut in the terrain: keep stones/clods off the troughs
+      for (let i = 0; i < 14; i++) {
+        let x = -22 + rng() * 44, y = -22 + rng() * 44;
+        const ys = terrain.rutY(x);
+        if (Math.abs(y - ys[0]) < 1.75 || Math.abs(y - ys[1]) < 1.75) {
+          y += 4.6; if (y > 23) y -= 9.2;
+        }
+        const r = 0.64 + rng() * 1.05;
+        addP(x, y, r, r * (0.66 + rng() * 0.3), 0.34 + rng() * 0.46,
+             rng() < 0.3 ? STONE_DARK : STONE_COLS);
+      }
+      for (let i = 0; i < 8; i++) {
+        const x = -21 + rng() * 42, y = (rng() < 0.5 ? -1 : 1) * (12 + rng() * 9);
+        const r = 0.95 + rng() * 1.2;
+        addP(x, y, r, r * (0.6 + rng() * 0.3), 0.28 + rng() * 0.32, CLOD_COLS, { n: 6 });
+      }
+    }
+  }
+
+  // ground shadows on the terrain, then depth-sorted objects
+  for (const it of items) if (it.shadow) shadows.push(it.shadow);
+  drawShadows(shadows);
+  items.sort((a, b) => a.depth - b.depth);
+  for (const it of items) it.draw();
+
+  // crisp rim: top edge outline + sunlit far edges
+  setScreen();
+  ctx.lineJoin = "round";
+  const topPts = [P(-25.4, -25.4, 0), P(25.4, -25.4, 0), P(25.4, 25.4, 0), P(-25.4, 25.4, 0)];
+  ctx.beginPath();
+  ctx.moveTo(topPts[0][0], topPts[0][1]);
+  for (let i = 1; i < 4; i++) ctx.lineTo(topPts[i][0], topPts[i][1]);
+  ctx.closePath();
+  ctx.strokeStyle = "rgba(40,34,26,0.82)";
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(topPts[3][0], topPts[3][1]);
+  ctx.lineTo(topPts[0][0], topPts[0][1]);
+  ctx.lineTo(topPts[1][0], topPts[1][1]);
+  ctx.strokeStyle = "rgba(255,246,214,0.30)";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  window.__meta = { name, variant: V, label: cfg.label };
+  window.__done = true;
+  return window.__meta;
+}
+
+window.renderIso = function (name, opts) {
+  window.__done = false;
+  return drawPlate(name, opts || {});
+};
+window.__ready = true;
+drawPlate("floor_grass", { variant: 0, seed: 7 });
+</script>
+</body></html>

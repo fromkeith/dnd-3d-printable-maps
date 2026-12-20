@@ -60,9 +60,10 @@ the **1-inch grid**.
   magnets go in before gluing. A wall therefore cannot carry its own socket; its socket
   lives in the base underneath.
 - **Separate walls** (this project's choice): a **half-inch (12.7 mm) deep wall base**,
-  sockets on the floor-facing edge only, with a **slide-on dovetail** (4.0 mouth / 5.2
-  bottom / 2.2 deep, 0.15 mm/side) and an end stop. No end sockets: walls are held by the
-  floor they stand against.
+  sockets on the floor-facing edge only, **glued drop-on locating joint** (SPEC v2: two
+  Ø3.0 × 1.0 mm bosses on the base drop into Ø3.4 × 1.2 mm blind pockets in the wall foot,
+  0.2 mm/side clear) — no dovetail, no slide. Walls are held by the floor they stand
+  against and the glue.
 - **Materials:** print **clips in PETG** (needs flex); bases/floors in PLA is fine.
 
 ### Minimal compatible starter set (our target)

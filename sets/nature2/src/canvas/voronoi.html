@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>nature2 · voronoi concept painter</title>
+<style>
+  :root { --ink:#241f19; --paper:#f4f1ea; --muted:#6b6155; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; background:var(--paper); color:var(--ink);
+               font:14px/1.4 "Segoe UI", system-ui, sans-serif; }
+  #app { display:flex; flex-direction:column; height:100vh; }
+  #bar { display:flex; flex-wrap:wrap; gap:14px; align-items:flex-end;
+         padding:12px 16px; border-bottom:1px solid #ddd6c9; background:#faf8f3; }
+  #bar label { display:flex; flex-direction:column; gap:3px; font-size:12px;
+               color:var(--muted); }
+  #bar input[type=range] { width:120px; }
+  #bar .val { color:var(--ink); font-variant-numeric:tabular-nums; }
+  #bar button { padding:7px 12px; border:1px solid #cdc5b6; border-radius:6px;
+                background:#fff; color:var(--ink); cursor:pointer; }
+  #bar button:hover { background:#f1ece2; }
+  #stage { flex:1; display:grid; place-items:center; padding:16px;
+           min-height:0; background:
+           repeating-conic-gradient(#e9e4d9 0 25%, #f4f1ea 0 50%) 50%/22px 22px; }
+  #c { max-width:100%; max-height:100%; box-shadow:0 8px 28px rgba(40,30,15,.18);
+       background:#fff; }
+  #hint { color:var(--muted); }
+  body.bare #bar { display:none; }
+  body.bare #stage { padding:0; background:none; }
+  body.bare #c { box-shadow:none; max-width:none; max-height:none; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="bar">
+    <label>image <input id="file" type="file" accept="image/*"></label>
+    <label>cell <span class="val" id="v-cell">14</span>
+      <input id="cell" type="range" min="5" max="48" value="14" step="1"></label>
+    <label>jitter <span class="val" id="v-jitter">0.90</span>
+      <input id="jitter" type="range" min="0" max="1" value="0.90" step="0.02"></label>
+    <label>edge <span class="val" id="v-edge">0.55</span>
+      <input id="edge" type="range" min="0" max="1" value="0.55" step="0.02"></label>
+    <label>influence <span class="val" id="v-infl">0.60</span>
+      <input id="infl" type="range" min="0" max="1" value="0.60" step="0.02"></label>
+    <label>saturation <span class="val" id="v-sat">1.10</span>
+      <input id="sat" type="range" min="0" max="1.8" value="1.10" step="0.05"></label>
+    <label>grain <span class="val" id="v-grain">0.05</span>
+      <input id="grain" type="range" min="0" max="0.2" value="0.05" step="0.01"></label>
+    <label>posterize <span class="val" id="v-post">0</span>
+      <input id="post" type="range" min="0" max="12" value="0" step="1"></label>
+    <label>seed <input id="seed" type="number" value="7" min="1" step="1"
+                       style="width:70px"></label>
+    <label style="flex-direction:row; align-items:center; gap:6px">
+      <input id="lockpal" type="checkbox"> palette lock</label>
+    <button id="png">export png</button>
+    <span id="hint">drop an image, or use the file picker</span>
+  </div>
+  <div id="stage"><canvas id="c" width="8" height="8"></canvas></div>
+</div>
+<script>
+"use strict";
+/* ------------------------------------------------------------------ *
+ * Voronoi concept painter.
+ * Each pixel takes the colour of its nearest jittered-grid seed; the
+ * gap to the second-nearest seed becomes a soft edge/darkening term.
+ * Deterministic: same seed + options => same plate.
+ * ------------------------------------------------------------------ */
+
+const PALETTE = ["#6D5338", "#5A9738", "#708631", "#473E32", "#CCD2BE", "#8A8780"];
+
+const state = {
+  cell: 14, jitter: 0.90, edge: 0.55, infl: 0.60,
+  sat: 1.10, grain: 0.05, post: 0, seed: 7, lockpal: false,
+};
+
+const cv = document.getElementById("c");
+const ctx = cv.getContext("2d", { willReadFrequently: true });
+
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function hexToRgb(h) {
+  return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16),
+          parseInt(h.slice(5, 7), 16)];
+}
+const PAL = PALETTE.map(hexToRgb);
+
+function nearestPalette(r, g, b) {
+  let best = 0, bestD = Infinity;
+  for (let i = 0; i < PAL.length; i++) {
+    const p = PAL[i];
+    const d = (r - p[0]) ** 2 + (g - p[1]) ** 2 + (b - p[2]) ** 2;
+    if (d < bestD) { bestD = d; best = i; }
+  }
+  return PAL[best];
+}
+
+function render(img, opts) {
+  Object.assign(state, opts || {});
+  const MAX = 1100;
+  const s = Math.min(1, MAX / Math.max(img.width, img.height));
+  const W = Math.max(8, Math.round(img.width * s));
+  const H = Math.max(8, Math.round(img.height * s));
+
+  const srcCv = document.createElement("canvas");
+  srcCv.width = W; srcCv.height = H;
+  const sctx = srcCv.getContext("2d", { willReadFrequently: true });
+  sctx.drawImage(img, 0, 0, W, H);
+  const src = sctx.getImageData(0, 0, W, H).data;
+
+  const cell = Math.max(4, state.cell);
+  const cols = Math.max(1, Math.ceil(W / cell));
+  const rows = Math.max(1, Math.ceil(H / cell));
+  const cw = W / cols, ch = H / rows;
+
+  const rnd = mulberry32(state.seed * 2654435761 % 4294967296);
+  const sx = new Float32Array(cols * rows);
+  const sy = new Float32Array(cols * rows);
+  const sr = new Uint8ClampedArray(cols * rows);
+  const sg = new Uint8ClampedArray(cols * rows);
+  const sb = new Uint8ClampedArray(cols * rows);
+
+  const sampleAt = (x, y) => {
+    const xi = Math.min(W - 1, Math.max(0, x | 0));
+    const yi = Math.min(H - 1, Math.max(0, y | 0));
+    let r = 0, g = 0, b = 0, n = 0;
+    for (let dy = -2; dy <= 2; dy++) {
+      const yy = Math.min(H - 1, Math.max(0, yi + dy));
+      for (let dx = -2; dx <= 2; dx++) {
+        const xx = Math.min(W - 1, Math.max(0, xi + dx));
+        const o = (yy * W + xx) * 4;
+        r += src[o]; g += src[o + 1]; b += src[o + 2]; n++;
+      }
+    }
+    return [r / n, g / n, b / n];
+  };
+
+  for (let gy = 0; gy < rows; gy++) {
+    for (let gx = 0; gx < cols; gx++) {
+      const i = gy * cols + gx;
+      const jx = (rnd() - 0.5) * state.jitter;
+      const jy = (rnd() - 0.5) * state.jitter;
+      const x = (gx + 0.5 + jx) * cw;
+      const y = (gy + 0.5 + jy) * ch;
+      sx[i] = x; sy[i] = y;
+      let [r, g, b] = sampleAt(x, y);
+      if (state.lockpal) { [r, g, b] = nearestPalette(r, g, b); }
+      sr[i] = r; sg[i] = g; sb[i] = b;
+    }
+  }
+
+  const out = new ImageData(W, H);
+  const o = out.data;
+  const soft = Math.max(1.5, cell * state.infl);
+  const edgeAmt = state.edge;
+  const postN = state.post;
+  const q = postN > 0 ? 255 / (postN - 1) : 0;
+
+  for (let y = 0; y < H; y++) {
+    const gy = Math.min(rows - 1, Math.floor(y / ch));
+    for (let x = 0; x < W; x++) {
+      const gx = Math.min(cols - 1, Math.floor(x / cw));
+      let d1 = Infinity, d2 = Infinity, best = 0;
+      for (let ny = gy - 1; ny <= gy + 1; ny++) {
+        if (ny < 0 || ny >= rows) continue;
+        for (let nx = gx - 1; nx <= gx + 1; nx++) {
+          if (nx < 0 || nx >= cols) continue;
+          const i = ny * cols + nx;
+          const dx = x + 0.5 - sx[i], dy = y + 0.5 - sy[i];
+          const d = dx * dx + dy * dy;
+          if (d < d1) { d2 = d1; d1 = d; best = i; }
+          else if (d < d2) { d2 = d; }
+        }
+      }
+      // soft edge term: 0 on a border, 1 in the cell interior
+      const t = d2 === Infinity ? 1 : Math.min(1, Math.sqrt(d2 - d1) / soft);
+      const shade = (1 - edgeAmt) + edgeAmt * Math.pow(t, 0.7);
+
+      let r = sr[best] * shade, g = sg[best] * shade, b = sb[best] * shade;
+
+      // saturation around luma
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      r = lum + (r - lum) * state.sat;
+      g = lum + (g - lum) * state.sat;
+      b = lum + (b - lum) * state.sat;
+
+      // grain
+      if (state.grain > 0) {
+        const nz = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+        const n = ((nz - Math.floor(nz)) - 0.5) * state.grain * 255;
+        r += n; g += n; b += n;
+      }
+      if (q > 0) {
+        r = Math.round(r / q) * q;
+        g = Math.round(g / q) * q;
+        b = Math.round(b / q) * q;
+      }
+      const p = (y * W + x) * 4;
+      o[p] = r; o[p + 1] = g; o[p + 2] = b; o[p + 3] = 255;
+    }
+  }
+
+  cv.width = W; cv.height = H;
+  ctx.putImageData(out, 0, 0);
+  window.__meta = { W, H, cols, rows };
+}
+
+/* ------------------------------ UI ------------------------------ */
+const ids = ["cell", "jitter", "edge", "infl", "sat", "grain", "post", "seed"];
+const labels = { infl: "v-infl" };
+
+function syncLabels() {
+  for (const id of ids) {
+    const el = document.getElementById(id);
+    const lid = labels[id] || ("v-" + id);
+    const lab = document.getElementById(lid);
+    if (!lab) continue;
+    lab.textContent = id === "seed" ? el.value
+      : (id === "post" ? el.value : Number(el.value).toFixed(2));
+  }
+}
+
+let current = null;
+function rerender() {
+  if (current) render(current, state);
+}
+
+for (const id of ids) {
+  const el = document.getElementById(id);
+  el.addEventListener("input", () => {
+    state[id] = id === "seed" || id === "post" ? Number(el.value)
+                                                 : Number(el.value);
+    syncLabels();
+    requestAnimationFrame(rerender);
+  });
+}
+document.getElementById("lockpal").addEventListener("change", e => {
+  state.lockpal = e.target.checked; rerender();
+});
+
+document.getElementById("file").addEventListener("change", e => {
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  const img = new Image();
+  img.onload = () => { current = img; rerender(); };
+  img.src = URL.createObjectURL(f);
+  document.getElementById("hint").textContent = f.name;
+});
+
+document.getElementById("png").addEventListener("click", () => {
+  cv.toBlob(blob => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "voronoi.png";
+    a.click();
+  }, "image/png");
+});
+
+/* headless API: renderFromDataURL(dataURL, opts) -> Promise */
+window.renderFromDataURL = function (dataURL, opts) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        current = img;
+        render(img, opts);
+        current = img;
+        window.__done = true;
+        resolve(window.__meta);
+      } catch (err) { reject(err); }
+    };
+    img.onerror = () => reject(new Error("image decode failed"));
+    img.src = dataURL;
+  });
+};
+window.__ready = true;
+
+if (new URLSearchParams(location.search).get("bare")) {
+  document.body.classList.add("bare");
+}
+
+syncLabels();
+</script>
+</body>
+</html>

@@ -234,6 +234,14 @@ After purpose-cue refinements (vines, lamp, wood/metal door, leaf pile), second 
 
 ## 6. Discovery log
 
+- **Isometric concept plates beat top-down plates for floors/textures** (nature2
+  round 2): draw the top as a faceted heightfield so each colour blob carries
+  real relief, and draw only chunky printable objects on it (fused blunt-rib
+  tufts, thick stems, faceted stones). Thin grass blades look fine from above
+  but read as sprigs in iso and will not print. Template:
+  `sets/nature2/src/canvas/iso.html` + `render_iso.py`; standing rule in
+  `docs/SHAPE-GUIDE.md` §6.
+
 - **2026-12-08 (tooling)** — verified `revolve` profile is `(radius, z)` about Z; `cap`
   does not change a closed profile. `sweep_polygon` is watertight with `cap=True`.
   `cone` is base-at-z=0, not centered. `build123d` absent; no BREP fillets.

@@ -110,3 +110,22 @@ The same rules apply to themed pieces in `parts.glb` and to new props: a themed 
 still a wall (read), a statue must read as a dwarf, a door must read as a door. When a
 piece's *identity* matters, run the blind read on it; when only its *fit* matters, the
 geometry/spec gates are enough.
+
+### Concept art is drawn in isometric (standing rule)
+
+Flat top-down plates hide how a texture will actually build as 3D: a painted lawn reads
+fine from above, then becomes a flat coloured board with sprigs standing on it. From
+now on, new floor / surface concept art is drawn in **isometric** (axonometric) first or
+alongside the top-down plate, using the round-2 `nature2` painter as the template
+(`sets/nature2/src/canvas/iso.html` + `sets/nature2/src/render_iso.py`):
+
+- the top surface is a faceted **heightfield**, so every colour blob has a real height
+  (raised leaf/turf patches, raised moss cushions, recessed soil/damp hollows, compacted
+  earth raised, ruts cut into the ground) — not flat paint;
+- objects on top are drawn as **printable forms**: chunky fused tufts with blunt ribs
+  (≥ 0.6–0.7 mm tips), faceted stones/clods, stems ≥ ~0.7 mm thick with chunky petals.
+  No hair-thin grass blades or isolated leaf fans that a 0.4 mm nozzle cannot print;
+- cast shadows and depth sorting show occlusion and scale honestly before modelling.
+
+Example outputs: `docs/reference/nature2/concept/round2_iso_floors.png` (3 tiles × 3
+treatments) and `round2_iso_hero.png`.

@@ -42,7 +42,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SETS_DIR = os.path.join(ROOT, "sets")
 WEB_DIR = os.path.join(ROOT, "web")
 
-SET_ORDER = ("generic", "template", "dwarven", "nature")
+SET_ORDER = ("generic", "template", "dwarven", "nature", "nature2")
 
 SET_META = {
     "generic": {
@@ -53,12 +53,14 @@ SET_META = {
         "intro": (
             "One connector catalogue, no duplicates (docs/BASES.md). A **generated** "
             "row is a frame we build (`base_floor*`, `base_swall_*`, the curved "
-            "platform corner): envelope, flex sockets and the dovetail, nothing "
+            "platform corner): envelope, flex sockets and (for a wall base) the "
+            "two locating bosses, nothing "
             "else. An **imported** row is an OpenForge 2.0 reference base we do not "
             "generate, shipped unmodified and attributed in NOTICE.md. Every styled "
-            "piece is a **surface** that glues or slides onto one of these, so this "
+            "piece is a **surface** that glues onto one of these, so this "
             "is the set you print first and reuse. A 2x2 floor base is hollow with a "
-            "through-well; a wall base is solid with the dovetail rib on top. "
+            "through-well; a wall base is solid with two low locating bosses on top "
+            "that drop into blind pockets in the wall foot while glue sets. "
             "Magnets go in before the surface goes on (docs/OPENFORGE-SPEC.md). "
             "Where a size exists in both, it appears once: the two are the same "
             "connector by contract (measured, not assumed), so the imported twin is "
@@ -73,9 +75,9 @@ SET_META = {
         "intro": (
             "Plain surfaces with no theme relief (docs/OPENFORGE-SPEC.md). They "
             "are the reference geometry: a 2x2 floor top drops into the base well, "
-            "1-wide tops are flat and glued, and the wall bodies slide onto "
-            "`base_swall_<n>x1` over the rib. Make a themed piece by decorating a "
-            "template, never by adding a connector to a top."
+            "1-wide tops are flat and glued, and the wall bodies drop onto "
+            "`base_swall_<n>x1` over two locating bosses and are glued. Make a "
+            "themed piece by decorating a template, never by adding a connector to a top."
         ),
     },
     "dwarven": {
@@ -105,6 +107,27 @@ SET_META = {
             "and carry no connector."
         ),
     },
+    "nature2": {
+        "title": "Nature II (art-first woodland)",
+        "blurb": "A second temperate woodland set built art-first: leaf-litter, "
+                 "mossy bedrock, relief-turf grass, cracked packed earth and "
+                 "daisy meadow floors plus boulder, lashed-log and thicket "
+                 "walls, authored in `sets/nature2/src/nature2.py`.",
+        "intro": (
+            "The art-first woodland set (docs/reference/nature2/README.md). Its "
+            "floors are **surfaces** on `base_floor`, like every other floor: a dense "
+            "leaf-litter carpet, mossy bedrock with pebble chips and cushions, "
+            "round-2 low-relief textured turf (stitched comb grooves, quilted leaf "
+            "patches, crosshatch moss cushions), crisscross-crackled packed earth "
+            "with rippled damp hollows and low stones/clods, and a daisy meadow "
+            "with flat embossed flower medallions. Its three natural **wall "
+            "surfaces** ride `base_swall_2x1`: a mossy boulder outcrop on an "
+            "earth/rubble bank, a lashed stacked-log barricade with stakes and "
+            "sawn end grain, and a forest thicket on gnarled woody stems. Every "
+            "pattern is tileable across the 50.8 mm tile and carries the 5-ft "
+            "grid channel (R7.15)."
+        ),
+    },
 }
 
 # Genuine exceptions only. `base_stair` is a base by name but is a one-piece
@@ -129,6 +152,7 @@ PREFIX_RULES = (
 # rule (or overridden) or the build fails.
 MODULE_RULES = {
     "nature": "nature",
+    "nature2": "nature2",
     "geo": "dwarven",
 }
 
@@ -341,13 +365,16 @@ def kind_of(name, theme, mesh=None):
     """A short human label for the README table (presentation, not membership)."""
     if name in imported_labels():
         return "imported OpenForge base (unmodified)"
-    if theme == "nature":
+    if theme in ("nature", "nature2"):
+        tag = "nature2" if theme == "nature2" else "nature"
         if name.startswith("floor_"):
-            return ("nature floor surface" if _is_surface(mesh)
-                    else "one-piece nature floor tile")
+            return (f"{tag} floor surface" if _is_surface(mesh)
+                    else f"one-piece {tag} floor tile")
+        if tag == "nature2" and name.startswith("wall_"):
+            return "nature2 wall surface"
         if name.startswith("tree_"):
             return "tree part"
-        return "nature prop"
+        return f"{tag} prop"
     for prefix, label in _KINDS:
         if name.startswith(prefix):
             return label
@@ -399,12 +426,14 @@ def base_needed(name, mesh, theme):
             return bases.wall_base_name(ex[0])
         return _floor_base_for(ex[0], ex[1])
 
-    if theme == "nature":
+    if theme in ("nature", "nature2"):
         # floors are SURFACES on base_floor once they carry the locating skirt;
         # an unconverted one-piece tile carries its own connector and a prop
         # just stands on the floor (both derived, never listed).
         if name.startswith("floor_") and _is_surface(mesh):
             return _floor_base_for(ex[0], ex[1])
+        if theme == "nature2" and name.startswith("wall_"):
+            return bases.wall_base_name(ex[0])
         return None
 
     # ---- dwarven ---------------------------------------------------------
@@ -549,7 +578,7 @@ def write_all(parts, base_parts, export, builders=None):
         meshes[name] = base_parts[name] if name in base_parts else imported[name]
     for name in members["template"]:
         meshes[name] = (template_meshes.get(name) or parts[name])
-    for name in members["dwarven"] + members["nature"]:
+    for name in members["dwarven"] + members["nature"] + members["nature2"]:
         # a themed member can still be a base (base_stair ships with the stairs)
         meshes[name] = base_parts[name] if name in base_parts else parts[name]
 
@@ -807,8 +836,10 @@ def run_checks():
     canonical = {os.path.normcase(stlp(f"{n}.stl", create=False)): n
                  for s in SET_ORDER for n in _STATE["members"][s]
                  if n not in imported_labels()}
+    # `bulk/` holds generated plate runs (sets/<set>/bulk/<run>/): derived,
+    # gitignored plate files, not per-part canonical STLs.
     skip_dirs = {"tmp", "exports", ".git", ".venv", ".cache", "assets",
-                 "node_modules"}
+                 "node_modules", "bulk"}
     on_disk = []
     for dirpath, dirnames, filenames in os.walk(ROOT):
         dirnames[:] = [d for d in dirnames if d not in skip_dirs]

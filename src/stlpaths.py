@@ -21,7 +21,6 @@ SETS_DIR = os.path.join(ROOT, "sets")
 STL_DIR = os.path.join(ROOT, "stl")        # fallback only: stl/misc/
 FALLBACK_DIR = os.path.join(STL_DIR, "misc")
 WEB_DIR = os.path.join(ROOT, "web")        # serve.py can `from stlpaths import WEB_DIR`
-EXPORT_DIR = os.path.join(ROOT, "exports")
 
 _THEMES = {}
 
@@ -87,12 +86,6 @@ def webpath(name):
     """web/<name> (viewer_glb.html, assembly.glb, assembly_dims.json), creating web/."""
     os.makedirs(WEB_DIR, exist_ok=True)
     return os.path.join(WEB_DIR, name)
-
-
-def exportpath(name):
-    """exports/<name> (Bambu .3mf plates), creating exports/."""
-    os.makedirs(EXPORT_DIR, exist_ok=True)
-    return os.path.join(EXPORT_DIR, name)
 
 
 def rootpath(*parts):

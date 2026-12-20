@@ -8,7 +8,7 @@ __pycache__/
 .claude/renders/
 _t_*
 _test_*
-exports/
+sets/*/bulk/
 *.mp4
 *.mov
 web/lab_*.glb

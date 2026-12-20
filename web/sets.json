@@ -56,7 +56,7 @@
     {
      "name": "base_swall_1x1",
      "kind": "separate-wall connector base",
-     "size": "25.4 x 12.7 x 7.8",
+     "size": "25.4 x 12.7 x 7.0",
      "needs": null,
      "imported": false,
      "reference": null,
@@ -65,7 +65,7 @@
     {
      "name": "base_swall_2x1",
      "kind": "separate-wall connector base",
-     "size": "50.8 x 12.7 x 7.8",
+     "size": "50.8 x 12.7 x 7.0",
      "needs": null,
      "imported": false,
      "reference": null,
@@ -74,7 +74,7 @@
     {
      "name": "base_swall_3x1",
      "kind": "separate-wall connector base",
-     "size": "76.2 x 12.7 x 7.8",
+     "size": "76.2 x 12.7 x 7.0",
      "needs": null,
      "imported": false,
      "reference": null,
@@ -83,7 +83,7 @@
     {
      "name": "base_swall_4x1",
      "kind": "separate-wall connector base",
-     "size": "101.6 x 12.7 x 7.8",
+     "size": "101.6 x 12.7 x 7.0",
      "needs": null,
      "imported": false,
      "reference": null,
@@ -968,6 +968,99 @@
     "log": 1,
     "tree_canopy": 1,
     "tree_trunk": 1
+   }
+  },
+  "nature2": {
+   "title": "Nature II (art-first woodland)",
+   "blurb": "A second temperate woodland set built art-first: leaf-litter, mossy bedrock, relief-turf grass, cracked packed earth and daisy meadow floors plus boulder, lashed-log and thicket walls, authored in `sets/nature2/src/nature2.py`.",
+   "glb": "nature2.glb",
+   "readme": "../sets/nature2/README.md",
+   "thumbnail": "sets/nature2.png",
+   "members": [
+    {
+     "name": "floor_bedrock",
+     "kind": "nature2 floor surface",
+     "size": "50.5 x 50.5 x 4.4",
+     "needs": "base_floor",
+     "imported": false,
+     "reference": null,
+     "img": "img/floor_bedrock.png"
+    },
+    {
+     "name": "floor_earth",
+     "kind": "nature2 floor surface",
+     "size": "50.5 x 50.5 x 4.4",
+     "needs": "base_floor",
+     "imported": false,
+     "reference": null,
+     "img": "img/floor_earth.png"
+    },
+    {
+     "name": "floor_grass",
+     "kind": "nature2 floor surface",
+     "size": "50.5 x 50.5 x 4.4",
+     "needs": "base_floor",
+     "imported": false,
+     "reference": null,
+     "img": "img/floor_grass.png"
+    },
+    {
+     "name": "floor_litter",
+     "kind": "nature2 floor surface",
+     "size": "50.5 x 50.5 x 4.4",
+     "needs": "base_floor",
+     "imported": false,
+     "reference": null,
+     "img": "img/floor_litter.png"
+    },
+    {
+     "name": "floor_meadow",
+     "kind": "nature2 floor surface",
+     "size": "50.5 x 50.5 x 4.6",
+     "needs": "base_floor",
+     "imported": false,
+     "reference": null,
+     "img": "img/floor_meadow.png"
+    },
+    {
+     "name": "wall_boulder",
+     "kind": "nature2 wall surface",
+     "size": "50.8 x 19.9 x 30.4",
+     "needs": "base_swall_2x1",
+     "imported": false,
+     "reference": null,
+     "img": "img/wall_boulder.png"
+    },
+    {
+     "name": "wall_brush",
+     "kind": "nature2 wall surface",
+     "size": "50.8 x 16.6 x 30.4",
+     "needs": "base_swall_2x1",
+     "imported": false,
+     "reference": null,
+     "img": "img/wall_brush.png"
+    },
+    {
+     "name": "wall_log",
+     "kind": "nature2 wall surface",
+     "size": "50.8 x 13.4 x 30.4",
+     "needs": "base_swall_2x1",
+     "imported": false,
+     "reference": null,
+     "img": "img/wall_log.png"
+    }
+   ],
+   "bulk_preset": {
+    "base_floor": 5,
+    "base_swall_2x1": 3,
+    "floor_bedrock": 1,
+    "floor_earth": 1,
+    "floor_grass": 1,
+    "floor_litter": 1,
+    "floor_meadow": 1,
+    "wall_boulder": 1,
+    "wall_brush": 1,
+    "wall_log": 1
    }
   }
  }

@@ -29,7 +29,8 @@ Source of truth:
 | `base_platform_corner_round` | 50.8 × 50.8 | 6.0 | round-corner tile: filleted outer corner, 6 derived flex sockets on the straight edges |
 
 The **one-piece `base_wall` / `base_wall_long` / `base_wall_half` /
-`base_wall_end` frames are retired** (R8.1): a straight wall is a *surface* on
+`base_wall_end` frames are removed** (R8.1, and all dovetail variants with
+them): a straight wall is a *surface* on
 `base_swall_<n>x1`, so the old full-height wall bodies with the legacy
 horizontal Ø5 × 3 mm bore have no consumer and were removed with their builders,
 gates and STLs. `base_corner` went with the corner piece (a corner is two
@@ -154,7 +155,7 @@ import bases
 
 
 def wall_marble():
-    """A new wall theme: the plain slide-on surface + shallow face veining."""
+    """A new wall theme: the plain glued wall surface + shallow face veining."""
     m = bases.separate_wall(P.TILE)             # rides base_swall_2x1
     cuts = []
     # grooves only on the free face, above the plain floor-level foot band
@@ -209,27 +210,30 @@ def wall_arrow_slit():
 
 ### Two-part styled walls (migrated)
 
-Every straight styled wall is a **SURFACE**, not a whole tile: it slides onto
-`base_swall_<n>x1`, which carries the flex sockets and the dovetail rib. The
-surface has no connector or magnet bore of its own.
+Every straight styled wall is a **SURFACE**, not a whole tile: it drops onto
+`base_swall_<n>x1`, which carries the flex sockets and two low locating bosses,
+and is glued. The surface has no connector or magnet bore of its own.
 
 - **Frame:** the decoration is still authored in the old one-piece frame (base
   band 0..6, wall above). `geo.as_wall_surface()` lifts the decorated body one
   surface thickness (`SURFACE_H`) so its visible field starts at the **finished
   floor plane** (`TILE_TOTAL`), cuts the old base band away at `BASE_H`, and cuts
-  the shared locating groove. Nothing is retyped, so a style pass converts with a
+  the two blind locating pockets in its foot. Nothing is retyped, so a style pass converts with a
   two-line change (R8.1).
 - **Height:** foot at `BASE_H` (6.0), foot band 6→11 is plain (it sits beside the
   floor), decorated field 11→35.6, top **36.4** = `TILE_TOTAL + WALL_H`, level
   with `template_wall_*`.
-- **Joint:** the groove is cut by `geo.wall_surface_groove()`, the same cutter
-  `bases.separate_wall()` uses — open at +X, closed at the -X stop end. The
-  nominal pose overlaps the rib by 1.26 mm3 at the stop end (the groove closes
-  0.2 mm before the rib ends); that is the printed template's seat, budgeted as
-  `checks.STOP_SEAT_MM3`, so `assembly_check` needs
-  `--allow base_wall_<x>:wall_<x>` for a wall demo.
+- **Joint (SPEC v2):** the pockets are cut by `geo.wall_locate_pockets()`, the
+  same cutter `bases.separate_wall()` uses, and the matching Ø3.0 × 1.0 bosses
+  stand on `base_swall_<n>x1` at the same X/Y. The wall drops **straight down**
+  (no slide, no undercut, no tunnel) onto the base top; 0.2 mm/side radial and
+  0.2 mm vertical clearance locate it for gluing with zero interference at the
+  seat. `checks._wall_fit_gate` gates the seat, the straight drop path, and that
+  a 0.35 mm shift really digs into a boss — same for every template and styled
+  wall.
 - **Print pose:** exported in the assembled pose, standing on its 12.7 mm foot
-  (bottom at `z = BASE_H`), like `template_wall_*`; the slicer drops it.
+  (bottom at `z = BASE_H`), like `template_wall_*`; the slicer drops it. The
+  locating pockets are open to the bed, so they need no supports.
 - **Demos:** `build.place_wall()` stamps surface + base together (by origin, not
   bbox — decoration may bulge past the base) and derives the base from the
   as-built length. `web/walls.glb` shows every pair plus one exploded joint.
@@ -239,7 +243,7 @@ surface has no connector or magnet bore of its own.
 There is no corner piece. A corner is formed by **two straight walls meeting at
 90 degrees on the grid**: one 2 in base butts its end face against the other's
 side face (the inside corner becomes a small post), and both arms carry the
-normal `base_swall_2x1` slide-on joint. `geo.corner_arms()` owns that layout, so
+normal `base_swall_2x1` glued locating-boss joint. `geo.corner_arms()` owns that layout, so
 the demos (`web/wrap.glb`, `web/assembly.glb`) and `checks.py` cannot drift
 apart. The former one-piece `wall_corner` + `base_corner` are retired.
 

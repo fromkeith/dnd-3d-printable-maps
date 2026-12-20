@@ -76,8 +76,9 @@ A theme is only *done* when all of these exist:
 ## The connector spec is frozen
 
 The connector and envelope numbers in
-[`docs/OPENFORGE-SPEC.md`](OPENFORGE-SPEC.md) are **SPEC v1, frozen**: socket,
-band, dovetail, base/tile/wall dimensions and the default surface plate.
+[`docs/OPENFORGE-SPEC.md`](OPENFORGE-SPEC.md) are **SPEC v2, frozen**: socket,
+band, wall locating bosses, base/tile/wall dimensions and the default surface
+plate.
 `src/checks.py` holds the recorded values (`SPEC_FROZEN`) and fails the build
 if `src/params.py` drifts without a `SPEC_VERSION` bump.
 

@@ -18,10 +18,52 @@ from stlpaths import webpath
 
 _results = []
 
-# A wall surface bottoms out on the rib's -X end: its groove closes DT_STOP
-# before the rib does, so the designed contact is a 0.2 mm crush *inside the
-# seat* (1.26 mm3). Anything else touching the base is body dig (R2.2/R2.4).
-STOP_SEAT_MM3 = 1.5
+def _wall_locate_gates(name, m):
+    """The glue-alignment pockets every wall surface carries (SPEC v2).
+
+    Two blind round divots cut up from the foot's bottom face (`BASE_H`), where
+    the locating bosses on base_swall_<length> drop in: void at the pocket,
+    solid above its blind ceiling, and solid just outside its wall.
+    """
+    xs = geo.wall_locate_xs(m.extents[0])
+    zmid = P.BASE_H + P.WALL_LOCATE_POCKET_DEPTH * 0.5
+    r = P.WALL_LOCATE_POCKET_D / 2
+    void = all(not solid_at(m, [x, P.WALL_LOCATE_CY, zmid]) for x in xs)
+    blind = all(solid_at(m, [x, P.WALL_LOCATE_CY,
+                             P.BASE_H + P.WALL_LOCATE_POCKET_DEPTH + 0.4])
+                for x in xs)
+    walled = all(solid_at(m, [x + r + 0.3, P.WALL_LOCATE_CY, zmid])
+                 for x in xs)
+    check(f"{name} has two blind locating pockets in its foot",
+          void and blind and walled
+          and abs(m.bounds[0][2] - P.BASE_H) <= 0.05,
+          f"foot {m.bounds[0][2]:.2f}, d{P.WALL_LOCATE_POCKET_D:.1f} x "
+          f"{P.WALL_LOCATE_POCKET_DEPTH:.1f} deep at x={xs[0]:.1f},{xs[1]:.1f}")
+
+
+def _wall_fit_gate(name, m, base):
+    """Glue-joint fit, as built (R2.2/R2.4/R3.1/R2.10): the wall seats on the
+    base top with no dig, drops straight down over the bosses, and the pockets
+    really locate it (a shifted wall digs into a boss)."""
+    clash = geo.intersection([base, m], engine="manifold")
+    vol = 0.0 if clash is None else float(clash.volume)
+    check(f"{name} seats on its base with no dig (R2.2/R2.4)",
+          vol <= 1e-4, f"{vol:.4f} mm3")
+    worst = 0.0
+    for drop in (0.5, 1.0, 1.5):
+        moved = m.copy()
+        moved.apply_translation([0.0, 0.0, drop])
+        c = geo.intersection([base, moved], engine="manifold")
+        worst = max(worst, 0.0 if c is None else float(c.volume))
+    check(f"{name} drops straight onto its base (R3.1/R2.3)",
+          worst <= 1e-4, f"worst dig {worst:.4f} mm3 over 3 drop poses")
+    shifted = m.copy()
+    shift = P.WALL_LOCATE_CLEAR + 0.15
+    shifted.apply_translation([shift, 0.0, 0.0])
+    c = geo.intersection([base, shifted], engine="manifold")
+    off = 0.0 if c is None else float(c.volume)
+    check(f"{name} pockets locate the wall (a shift digs, R2.10)",
+          off > 1e-3, f"{shift:.2f} mm shift -> {off:.2f} mm3")
 
 
 def check(name, ok, detail=""):
@@ -77,44 +119,11 @@ def surface_height_ok(part, declared, ref_z):
     return abs(part.bounds[1][2] - (ref_z + declared)) <= 0.05
 
 
-def _wall_groove_gates(name, m):
-    """The slide-on joint every wall surface carries (template or styled).
-
-    A groove in the foot rides over the rib on base_swall_<length>: void where
-    the undercut rib sits, solid above it, and RUN OUT through the +X end (a
-    closed groove cannot go on; it must be closed at the -X stop end).
-    """
-    gz = P.BASE_H + P.DT_DEPTH * 0.5
-    half = m.extents[0] / 2
-    check(f"{name} has a locating groove in its foot",
-          not solid_at(m, [0.0, P.DT_CY, gz])
-          and solid_at(m, [0.0, P.DT_CY, P.BASE_H + P.DT_DEPTH + 1.0])
-          and abs(m.bounds[0][2] - P.BASE_H) <= 0.05,
-          f"foot {m.bounds[0][2]:.2f}, groove under the rib")
-    check(f"{name} groove is open at one end so the wall can slide on",
-          not solid_at(m, [half - 0.05, P.DT_CY, gz])
-          and solid_at(m, [-half + 0.1, P.DT_CY, gz]),
-          "open at +X, closed at the stop end")
-
-
-def _wall_seat_gate(name, m, base):
-    """No body dig into the connector base: only the stop-end seat may touch.
-
-    Volume, not just a boolean (R2.2): the designed seat is a 1.26 mm3 crush,
-    while a groove cut 0.05 mm narrow or a foot 0.05 mm low is already 10s of
-    mm3, so the cap is sharp. Coplanar faces at BASE_H add no volume.
-    """
-    clash = geo.intersection([base, m], engine="manifold")
-    vol = 0.0 if clash is None else float(clash.volume)
-    check(f"{name} touches its base only at the stop-end seat (R2.2/R2.4)",
-          vol <= STOP_SEAT_MM3, f"{vol:.2f} mm3 (seat budget {STOP_SEAT_MM3})")
-
-
 def _socket_stats(m, z=None):
     """Count and mean plan area of the flex sockets in a horizontal section.
 
-    A socket is 32.14 mm2 at mid-height; the dovetail groove (~10 mm2) and the
-    hollowed centre (>100 mm2) are excluded by the area window.
+    A socket is 32.14 mm2 at mid-height; the hollowed centre (>100 mm2) is
+    excluded by the area window.
     """
     from shapely.geometry import Polygon
     z = P.BASE_H / 2 if z is None else z
@@ -136,28 +145,32 @@ def _socket_stats(m, z=None):
 
 
 # ---- FROZEN SPEC (docs/OPENFORGE-SPEC.md) --------------------------------
-# SPEC v1 is a fixed standard, not tuned parameters. Each table is the RECORDED
-# standard for one SPEC_VERSION: the gate compares params to these literals and
-# fails on any drift. A deliberate change to the connector or envelope is a
-# spec bump -- bump P.SPEC_VERSION and add a new table -- never a silent edit.
-# Keep this table and docs/OPENFORGE-SPEC.md in step (R7.3, R8.1).
+# Each table is the RECORDED standard for one SPEC_VERSION: the gate compares
+# params to these literals and fails on any drift. A deliberate change to the
+# connector or envelope is a spec bump -- bump P.SPEC_VERSION and add a new
+# table -- never a silent edit. Keep this table and docs/OPENFORGE-SPEC.md in
+# step (R7.3, R8.1).  SPEC v1 (the old slide-on dovetail) is retired and
+# removed: no dovetail base or legacy DT_* parameter exists in the codebase.
 SPEC_FROZEN = {
-    "v1": {
-        "SOCKET_W": 6.0,        # socket width along the edge
-        "SOCKET_DEPTH": 6.0,    # 3 straight + 3 half round into the tile
-        "SOCKET_ROUND": 3.0,    # half-round end radius
-        "SOCKET_WALL": 1.0,     # flex wall to the tile face
-        "SOCKET_FLOOR": 1.0,    # material under the pocket
-        "SOCKET_PITCH": 25.4,   # one socket per inch of edge
-        "SOCKET_WIN_W": 1.8,    # push-out window width
-        "SOCKET_WIN_L": 3.9,    # push-out window length
-        "BASE_BAND": 13.7,      # perimeter band on hollow 2x2+ bases
-        "DT_MOUTH": 3.0,        # dovetail groove mouth width
-        "DT_BOTTOM": 4.0,       # dovetail width at the undercut
-        "DT_DEPTH": 1.8,        # groove depth / rib height
-        "DT_CY": 3.3,           # dovetail centre, toward the wall
-        "DT_CLEAR": 0.15,       # sliding clearance per side (R2.9)
-        "DT_STOP": 1.2,         # end stop
+    # v2 replaces the undercut slide-on dovetail with the glued drop-on
+    # locating bosses: no undercut, no slide, no tunnel, bulk-print friendly.
+    "v2": {
+        "SOCKET_W": 6.0,
+        "SOCKET_DEPTH": 6.0,
+        "SOCKET_ROUND": 3.0,
+        "SOCKET_WALL": 1.0,
+        "SOCKET_FLOOR": 1.0,
+        "SOCKET_PITCH": 25.4,
+        "SOCKET_WIN_W": 1.8,
+        "SOCKET_WIN_L": 3.9,
+        "BASE_BAND": 13.7,
+        "WALL_LOCATE_D": 3.0,        # aligning boss diameter on the wall base
+        "WALL_LOCATE_H": 1.0,        # boss height above the base top
+        "WALL_LOCATE_CY": 3.4,       # boss centre toward the wall face
+        "WALL_LOCATE_INSET": 5.0,    # boss centre from each wall end
+        "WALL_LOCATE_CLEAR": 0.2,    # radial + depth clearance per side
+        "WALL_LOCATE_POCKET_D": 3.4,     # wall pocket diameter
+        "WALL_LOCATE_POCKET_DEPTH": 1.2, # blind pocket depth
         "BASE_H": 6.0,          # connector base height
         "TILE": 50.8,           # 2x2 tile footprint
         "WALL_T": 12.7,         # wall thickness / wall-base depth
@@ -204,10 +217,10 @@ def _check_bases(bases, parts=None):
         "base_floor_4x1": (4 * P.GRID, P.GRID, P.BASE_H),
         # the straight wall base is now the separate frame (the retired
         # one-piece base_wall* envelope moved here): bed + height, as built
-        "base_swall_1x1": (P.GRID, P.WALL_BASE_D, P.BASE_H + P.DT_DEPTH),
-        "base_swall_2x1": (P.TILE, P.WALL_BASE_D, P.BASE_H + P.DT_DEPTH),
-        "base_swall_3x1": (3 * P.GRID, P.WALL_BASE_D, P.BASE_H + P.DT_DEPTH),
-        "base_swall_4x1": (4 * P.GRID, P.WALL_BASE_D, P.BASE_H + P.DT_DEPTH),
+        "base_swall_1x1": (P.GRID, P.WALL_BASE_D, P.BASE_H + P.WALL_LOCATE_H),
+        "base_swall_2x1": (P.TILE, P.WALL_BASE_D, P.BASE_H + P.WALL_LOCATE_H),
+        "base_swall_3x1": (3 * P.GRID, P.WALL_BASE_D, P.BASE_H + P.WALL_LOCATE_H),
+        "base_swall_4x1": (4 * P.GRID, P.WALL_BASE_D, P.BASE_H + P.WALL_LOCATE_H),
         "base_stair": (P.TILE, P.TILE, P.BASE_H + P.STAIR_H),
         "base_platform_corner_round": (P.TILE, P.TILE, P.BASE_H),
     }
@@ -247,7 +260,7 @@ def _check_bases(bases, parts=None):
               solid_at(m, [u, y_floor, P.SOCKET_FLOOR / 2]),
               "1 mm of material under the pocket, clear of the push-out window")
 
-    # -- separate wall: base depth, socket, dovetail fit ----------------------
+    # -- separate wall: base depth, socket, glue-alignment bosses (SPEC v2) ----
     for name, length in (("base_swall_1x1", P.GRID), ("base_swall_2x1", P.TILE),
                          ("base_swall_3x1", 3 * P.GRID), ("base_swall_4x1", 4 * P.GRID)):
         m = bases[name]
@@ -272,23 +285,33 @@ def _check_bases(bases, parts=None):
         check(f"{name} socket floor is {P.SOCKET_FLOOR:.1f} mm thick",
               solid_at(m, [u, y_floor, P.SOCKET_FLOOR / 2]),
               "1 mm of material under the pocket")
-        # inverted joint: a rib stands proud on the base's top face
-        gy = P.DT_CY
-        check(f"{name} dovetail rib stands on the top face",
-              solid_at(m, [0.0, gy, P.BASE_H + P.DT_DEPTH * 0.5]))
-        check(f"{name} rib is clear above (wall drops over it)",
-              not solid_at(m, [0.0, gy, P.BASE_H + P.DT_DEPTH + 0.6]))
-        check(f"{name} rib leaves >=0.8 mm to the outer face",
-              (P.WALL_BASE_D / 2) - (gy + P.DT_BOTTOM / 2) >= 0.8,
-              f"{(P.WALL_BASE_D / 2) - (gy + P.DT_BOTTOM / 2):.2f} mm")
+        # glued drop-on joint: two low locating bosses stand proud on the top face
+        xs = geo.wall_locate_xs(length)
+        tops = [top_z(m, x, P.WALL_LOCATE_CY) for x in xs]
+        check(f"{name} has two locating bosses "
+              f"(d{P.WALL_LOCATE_D:.1f} x {P.WALL_LOCATE_H:.1f}) on the top face",
+              all(abs(h - (P.BASE_H + P.WALL_LOCATE_H)) <= 0.05 for h in tops),
+              f"top z {min(tops):.2f}..{max(tops):.2f}")
+        check(f"{name} locating bosses are clear above (wall drops on)",
+              all(not solid_at(m, [x, P.WALL_LOCATE_CY,
+                                   P.BASE_H + P.WALL_LOCATE_H + 0.5])
+                  for x in xs),
+              "no overhang above the boss")
+        edge_gap = (P.WALL_BASE_D / 2
+                    - (P.WALL_LOCATE_CY + P.WALL_LOCATE_D / 2))
+        sock_gap = ((P.WALL_LOCATE_CY - P.WALL_LOCATE_D / 2)
+                    - (P.SOCKET_WALL + P.SOCKET_DEPTH - P.WALL_BASE_D / 2))
+        check(f"{name} bosses keep >=0.6 mm to the face and socket band (R1.1)",
+              edge_gap >= 0.6 and sock_gap >= 0.6,
+              f"outer face {edge_gap:.2f} mm, socket band {sock_gap:.2f} mm")
 
-    # The plain wall surfaces are `template_wall_*` (the former `swall_*`
-    # duplicate is retired). They are run through the same wall-surface gates as
-    # the styled walls by run_checks() (top, groove open at one end, foot on the
-    # base, no body dig into the seat).
-    check("wall tenon has sliding clearance per side (R2.9 >= 0.1)",
-          P.DT_CLEAR >= P.CLEAR_MIN and P.DT_MOUTH - P.DT_BOTTOM < 0,
-          f"clear {P.DT_CLEAR} mm/side, undercut {P.DT_BOTTOM - P.DT_MOUTH:.1f} mm")
+    check("wall locating bosses clear the pockets per side (R2.1/R2.10)",
+          P.WALL_LOCATE_CLEAR >= P.CLEAR_MIN
+          and P.WALL_LOCATE_POCKET_D - P.WALL_LOCATE_D
+          >= 2 * P.WALL_LOCATE_CLEAR - 1e-6
+          and P.WALL_LOCATE_POCKET_DEPTH > P.WALL_LOCATE_H,
+          f"radial {P.WALL_LOCATE_CLEAR} mm/side, depth "
+          f"+{P.WALL_LOCATE_POCKET_DEPTH - P.WALL_LOCATE_H:.2f} mm")
 
     # -- bridge kit: deck at the floor plane, kerbs, sockets, shore posts ----
     # A deck is a floor tile with kerbs (docs/BASES.md), so the span joins are
@@ -369,12 +392,21 @@ def _check_bases(bases, parts=None):
                                    width / 2 + P.BRIDGE_WING * 0.5,
                                    P.TILE_TOTAL + 0.6]),
               "wings at the shore end only, overhanging the base (R1.2)")
-    # a doorway/window is a wall surface on base_swall_2x1 (no full-height
-    # door or window base); their opening/slot gates live in run_checks().
-    # The one-piece base_wall* frames (legacy horizontal bore) are retired:
-    # every straight wall is now a surface on base_swall_<n>x1, gated above.
-    # A corner is two straight walls meeting at 90 degrees, so there is no
-    # base_corner either, and the hearth is a wall surface (no base_fireplace).
+    # -- remove the old one-piece / dovetail wall-base family ----------------
+    # A wall is a SURFACE on base_swall_<n>x1; no full-height wall base (legacy
+    # horizontal bore) and no dovetail base may be registered or exported.
+    retired_bases = sorted(
+        n for n in bases
+        if n.startswith(("base_wall", "base_corner", "base_fireplace",
+                         "base_door", "base_window", "base_vault")))
+    check("no retired dovetail/full-height wall bases are registered",
+          not retired_bases, ", ".join(retired_bases) or "none")
+    non_swall_wall_bases = sorted(
+        n for n in bases
+        if "wall" in n and not n.startswith("base_swall_"))
+    check("every wall base is a base_swall_* glued locating-boss frame",
+          not non_swall_wall_bases, ", ".join(non_swall_wall_bases) or
+          f"{sum(n.startswith('base_swall_') for n in bases)} base_swall frames")
 
     # -- raised platform set + dais: the one different connector --------------
     # The platform and the dais are raised FLOOR replacements, so they ride
@@ -575,6 +607,12 @@ def run_checks(parts, bases=None, wall_surfaces=()):
         "floor_moss": P.NATURE_MOSS_H,
         "floor_maple": P.NATURE_MAPLE_H,
         "floor_gravel": P.NATURE_GRAVEL_H,
+        # nature2 ground cover (art-first woodland set)
+        "floor_litter": P.NATURE2_LITTER_H,
+        "floor_bedrock": P.NATURE2_BEDROCK_H,
+        "floor_grass": P.NATURE2_GRASS_H,
+        "floor_earth": P.NATURE2_EARTH_H,
+        "floor_meadow": P.NATURE2_MEADOW_H,
     }
     well = P.TILE - 2 * P.BASE_BAND
     band_probes = ((20.0, 0.0), (-20.0, 0.0), (0.0, 20.0), (0.0, -20.0))
@@ -609,9 +647,10 @@ def run_checks(parts, bases=None, wall_surfaces=()):
     _check_floor_grid(parts)
 
     # -- two-part walls: every styled wall is a SURFACE on base_swall_<n>x1 --
-    # (docs/OPENFORGE-SPEC.md: the base carries the rib + flex sockets, so the
-    # surface has no bore of its own. It covers the base's top face and its foot
-    # lands exactly on BASE_H, so it closes the sockets without entering them.)
+    # (docs/OPENFORGE-SPEC.md: the base carries the locating bosses + flex
+    # sockets, so the surface has no bore of its own. It covers the base's top
+    # face and its foot lands exactly on BASE_H, so it closes the sockets
+    # without entering them and drops straight over the bosses.)
     wall_top = P.TILE_TOTAL + P.WALL_H
     for name in wall_surfaces:
         m = parts[name]
@@ -635,9 +674,9 @@ def run_checks(parts, bases=None, wall_surfaces=()):
               m.bounds[0][2] >= P.BASE_H - 1e-3
               and not solid_at(m, [0.0, -P.WALL_T / 2, P.BASE_H - 0.5]),
               "surface is void below the base top")
-        _wall_groove_gates(name, m)
+        _wall_locate_gates(name, m)
         if bases is not None:
-            _wall_seat_gate(name, m, bases[base_key])
+            _wall_fit_gate(name, m, bases[base_key])
 
     # No one-piece straight wall may creep back in. A corner is not exempt:
     # it is two straight surfaces meeting at 90 degrees (docs/BASES.md).
@@ -760,9 +799,9 @@ def run_checks(parts, bases=None, wall_surfaces=()):
     check("door slot leaves >=0.6 mm to the jamb faces (R1.1)",
           P.WALL_T / 2 - P.DOOR_GROOVE_W / 2 >= 0.6,
           f"{P.WALL_T / 2 - P.DOOR_GROOVE_W / 2:.2f} mm")
-    check("door sill keeps >=0.6 mm over the base rib (R1.1)",
-          P.DOOR_GROOVE_FLOOR - (P.BASE_H + P.DT_DEPTH) >= 0.6,
-          f"{P.DOOR_GROOVE_FLOOR - (P.BASE_H + P.DT_DEPTH):.2f} mm")
+    check("door sill keeps >=0.6 mm over the base locating boss (R1.1)",
+          P.DOOR_GROOVE_FLOOR - (P.BASE_H + P.WALL_LOCATE_H) >= 0.6,
+          f"{P.DOOR_GROOVE_FLOOR - (P.BASE_H + P.WALL_LOCATE_H):.2f} mm")
     # as-built seat: the leaf bottom is AT the floor plane, not sunk in the base
     seated = geo.upright_leaf(leaf, 0.0, 0.0, P.DOOR_GROOVE_FLOOR)
     check("door leaf stands on the finished floor plane (R7.9)",
@@ -919,8 +958,8 @@ def run_checks(parts, bases=None, wall_surfaces=()):
           solid_at(vf, [(P.VAULT_LIP + P.VAULT_BORE) / 4, -5.0, zc]))
     check("vault frame is solid outside the bore",
           solid_at(vf, [P.VAULT_BORE / 2 + 3, 0, zc]))
-    groove_top = P.BASE_H + P.DT_DEPTH + 0.2
-    check("vault bore clears the wall-surface foot groove (R1.1)",
+    groove_top = P.BASE_H + P.WALL_LOCATE_POCKET_DEPTH
+    check("vault bore clears the wall-surface foot locating pockets (R1.1)",
           (zc - P.VAULT_BORE / 2) - groove_top >= P.CLEAR_MIN,
           f"{(zc - P.VAULT_BORE / 2) - groove_top:.2f} mm of material")
     check("vault lintel above the bore is as authored (2.4 mm)",
@@ -933,7 +972,7 @@ def run_checks(parts, bases=None, wall_surfaces=()):
     check("wheel disc fits the bore depth under the lip (R2.7)",
           P.VAULT_DISC_T <= P.WALL_T - P.VAULT_LIP_D,
           f"{P.VAULT_DISC_T:.1f} <= {P.WALL_T - P.VAULT_LIP_D:.1f} mm")
-    check("wheel bottom clears the foot groove (R2.7)",
+    check("wheel bottom clears the foot locating pockets (R2.7)",
           (zc - (P.VAULT_BORE / 2 - P.VAULT_CLEAR)) > groove_top,
           f"{zc - (P.VAULT_BORE / 2 - P.VAULT_CLEAR) - groove_top:.2f} mm")
     if bases is not None:
@@ -1078,7 +1117,9 @@ def run_checks(parts, bases=None, wall_surfaces=()):
     # and a plate so thin the slicer eats it. Both are probed on the as-built
     # mesh (R7.9): the deepest hollow must leave NATURE_PLATE_MIN of material
     # above the surface underside.
-    for name in ("floor_dirt", "floor_moss", "floor_maple", "floor_gravel"):
+    for name in ("floor_dirt", "floor_moss", "floor_maple", "floor_gravel",
+                 "floor_litter", "floor_bedrock",
+                 "floor_grass", "floor_earth", "floor_meadow"):
         m = parts[name]
         half = (P.TILE - 2 * P.LOCATE_CLEAR) / 2 - 0.2
         tops = [top_z(m, x, y) for x in np.linspace(-half, half, 9)

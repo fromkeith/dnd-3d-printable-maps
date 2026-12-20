@@ -23,6 +23,7 @@ import build_templates      # noqa: E402
 import checks               # noqa: E402
 import materials            # noqa: E402
 import nature               # noqa: E402
+import nature2              # noqa: E402
 import sets                 # noqa: E402
 from stlpaths import ROOT, stlp, webpath  # noqa: E402
 
@@ -82,6 +83,16 @@ PARTS = {
     "log": nature.log,
     "tree_trunk": nature.tree_trunk,
     "tree_canopy": nature.tree_canopy,
+    # ---- nature2 floors (art-first woodland set) ----
+    "floor_litter": nature2.floor_litter,
+    "floor_bedrock": nature2.floor_bedrock,
+    "floor_grass": nature2.floor_grass,
+    "floor_earth": nature2.floor_earth,
+    "floor_meadow": nature2.floor_meadow,
+    # ---- nature2 walls (natural barrier SURFACES on base_swall_2x1) ----
+    "wall_boulder": nature2.wall_boulder,
+    "wall_log": nature2.wall_log,
+    "wall_brush": nature2.wall_brush,
     # bridge decks: FLOOR TILE + kerbs, glued to a standard floor base
     "bridge_mid_5": bases.bridge_mid_5,
     "bridge_mid_10": bases.bridge_mid_10,
@@ -102,7 +113,7 @@ BASES = {
     "base_platform_corner_round": bases.platform_corner_round_base,
     # bridge decks are surfaces on base_floor_small / base_floor_half (a deck is
     # a floor tile with kerbs), so there is no bridge base any more.
-    # separate walls: half-inch base + slide-on wall (two parts, dovetail)
+    # separate walls: half-inch base + glued drop-on wall (two parts, locating bosses)
     "base_swall_1x1": lambda: bases.separate_wall_base(P.GRID),
     "base_swall_2x1": lambda: bases.separate_wall_base(P.TILE),
     "base_swall_3x1": lambda: bases.separate_wall_base(3 * P.GRID),
@@ -113,7 +124,8 @@ BASES = {
 # only (the GLB/demo pose is unchanged). The vault frame is a wall surface like
 # any other, but its round bore would be a horizontal hole (a >45 deg overhang at
 # the top of the circle), so it prints lying on its back with the bore vertical;
-# in that pose the foot groove is a side pocket, not a ceiling. Every other wall
+# in that pose the foot locating pockets are side pockets, not ceilings. Every
+# other wall
 # surface (gabled doorways, square windows) prints standing.
 PRINT_ROT = {"vault_frame": (90.0, [1, 0, 0])}
 
@@ -137,6 +149,12 @@ STYLED_FLOORS = (
     "floor_moss",
     "floor_maple",
     "floor_gravel",
+    # nature2 ground cover: the same pairing, authored in sets/nature2/src/nature2.py
+    "floor_litter",
+    "floor_bedrock",
+    "floor_grass",
+    "floor_earth",
+    "floor_meadow",
 )
 assert all(n in PARTS for n in STYLED_FLOORS)
 
@@ -168,10 +186,11 @@ def place_floor(scene, key, parts, bases, name, x, y, z=0.0, deg=0.0):
 
 # ---- two-part styled walls ---------------------------------------------------
 # Same architecture as the floors: a styled `wall_*` builder is the SURFACE; the
-# connector (rib + flex sockets) lives in `base_swall_<n>x1` underneath. Which
+# connector (locating bosses + flex sockets) lives in `base_swall_<n>x1`
+# underneath. Which
 # base a surface rides is derived from its as-built length, never a table
 # (R8.1). A corner is not a piece: two straight walls meet at 90 degrees (see
-# `place_corner`), so every wall part is a slide-on surface.
+# `place_corner`), so every wall part is a glued drop-on surface.
 
 
 def wall_surfaces(parts):
@@ -203,7 +222,7 @@ def template_walls():
 
     The former `swall_*` duplicate retired; `template_wall_*` is the surviving
     catalogue name. They are gated and demoed with the styled surfaces so the
-    plain walls keep the same slide-on joint checks (R8.1).
+    plain walls keep the same locating-pocket joint checks (R8.1).
     """
     return {n: m for n, m in build_templates.templates().items()
             if n.startswith("template_wall_")}
@@ -300,8 +319,9 @@ def floors_demo(parts, base_parts):
 def walls_demo(parts, base_parts):
     """Every wall SURFACE assembled on its base_swall_* (the pairing).
 
-    The last cell shows one pair exploded (surface lifted clear) so the rib on
-    the base and the groove in the wall's foot can be read. Cells are derived
+    The last cell shows one pair exploded (surface lifted clear) so the locating
+    bosses on the base and the pockets in the wall's foot can be read. Cells are
+    derived
     from the widest/deepest piece (a 4 in wall and the projecting hearth do not
     fit a fixed 90 mm cell), so adding a surface cannot overlap its neighbour.
     """

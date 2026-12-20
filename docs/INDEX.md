@@ -21,6 +21,7 @@ agent is most likely to make.
 | [`VERIFY-NATURE.md`](VERIFY-NATURE.md) | How to run `verify_nature.py` and read its report. | You need the Phase-4 render/metrics/rubric gate. |
 | [`RESEARCH.md`](RESEARCH.md) | Background research (mini scales, OpenForge conventions). | You need scale or convention context. |
 | [`reference/nature/`](reference/nature/) | Nature palette JSON (source of truth) and photo slots. | You change nature colour families. |
+| [`reference/nature2/`](reference/nature2/) | The art-first set: licensed photo board, measured palette, generated concept sheets (incl. the **isometric concept painter**, now the standard for new surface/floor art — `sets/nature2/src/canvas/iso.html`), and `PROPS.md` (art → part spec). | You work on the second nature/woodland set, or on the art-first method itself. |
 
 ## File map
 
@@ -36,9 +37,9 @@ agent is most likely to make.
 | `sets.py` | Theme sets: membership derivation, one GLB + README per set, `web/sets.json`, generated `web/index.html`, completeness gate. |
 | `build_templates.py` | Shim: the plain template surfaces + their fit gate live at [`sets/template/src/build_templates.py`](../sets/template/src/build_templates.py) (`web/template.glb` via `sets.py`). |
 | `build_openforge.py` | Imports the measured OpenForge STLs, measures socket layouts, gates our compatibility (the pieces are catalogued inside `web/generic.glb` by `sets.py`, never a second catalogue). |
-| `bulk.py` | A1 mini plate packer → `exports/bulk/<run>/` + `web/bulk_*.glb`. Owned by the bulk session. |
+| `bulk.py` | A1 mini plate packer → `sets/<set>/bulk/<run>/<item>.stl` (+ `.3mf`, manifest, README) + `web/bulk_<run>_<set>.glb`. Owned by the bulk session. |
 | `materials.py` | Colour families and per-vertex albedo baked into every GLB; writes `web/materials.json`. |
-| `stlpaths.py` | Routes a bare STL name to its set's folder — `sets/<set>/stl/<name>.stl` — using the `src/sets.py` derivation; also `webpath()` / `exportpath()`. Unscoped names fall back to `stl/misc/`. |
+| `stlpaths.py` | Routes a bare STL name to its set's folder — `sets/<set>/stl/<name>.stl` — using the `src/sets.py` derivation; also `webpath()`. Unscoped names fall back to `stl/misc/`. |
 | `serve.py` | Per-project static server for `web/` (port derived from the folder name; answers `/__project__`). |
 | `shoot.py` | Multi-angle headless renders of a GLB/STL through the viewer (`.claude/renders/`). |
 | `shoot_sets.py` | One isolated screenshot per set member + set thumbnails + labelled contact sheets. |
@@ -57,16 +58,17 @@ agent is most likely to make.
 | `sets/<set>/` | The set's home: generated `README.md` part table, `img/<part>.png` screenshots and `stl/<part>.stl` print files, plus `src/` when the set owns Python that exists only for it (`sets/nature/src/nature.py`, `sets/template/src/build_templates.py`). Committed, so a human can see every file. |
 | `stl/misc/` | Fallback only, created on demand: an STL for a name that is not a set member (demo/one-off). The build gate reports its contents as non-canonical. |
 | `web/` | Set GLBs (`generic.glb` — the one connector catalogue — `template.glb`, `dwarven.glb`, `nature.glb`), demo GLBs (`assembly`, `parts`, `floors`, `walls`, `platform`, `bridge`, `crypt`, `wrap`, `nature_field`, `nature_repeat`, `tree`, `single_door`, `tiny_wall`), viewers, generated `index.html` + `sets.json` + `materials.json`, set thumbnails in `web/sets/`. |
-| `exports/` | Generated bulk print runs (`exports/bulk/<run>/`), gitignored. |
+| `sets/<set>/bulk/<run>/` | Generated bulk print runs, one folder per set, files named after the item (`<item>.stl` / `<item>.3mf`), gitignored. No root `exports/`. |
 | `assets/openforge/` | The 21 measured OpenForge reference STLs (imported, never edited). |
 | `tmp/` | **All** scratch work (gitignored): build logs, render kits, contact sheets, probes. Never the OS temp dir. |
 | `docs/` | The documents above. |
+| `docs/reference/nature2/` | The `nature2` art package: `refs/` (12 licensed photos), `board.jpg`, `palette.json` (photo-sampled), `concept/` (concept sheets), `SOURCES.md`. |
 
 ## How to do X
 
 ### Add a connector base
 
-1. Build it in `src/bases.py` from `geo` primitives; keep every socket/rib cut
+1. Build it in `src/bases.py` from `geo` primitives; keep every socket/boss cut
    intact (clone the closest base, do not redraw the connector).
 2. Register it in `BASES` in `src/build.py` (it then exports to
    `sets/generic/stl/` and joins the `generic` set automatically).

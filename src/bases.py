@@ -44,33 +44,35 @@ def floor_small_base():
 def separate_wall_base(length=P.TILE):
     """Base for a SEPARATE wall: half-inch deep, sockets on the floor edge only.
 
-    The locating joint is INVERTED (rib on the base, groove in the wall): a rib
-    standing on the solid top face is attached along its whole length, so
-    nothing is left as a thin wall against the outer face. The wall covers this
-    base's whole top face, so its face is flush with the floor edge and the
-    magnets are trapped. See docs/OPENFORGE-SPEC.md.
+    The joint is GLUED (SPEC v2): two low round locating bosses stand on the
+    solid top face, clear of the socket band. The wall drops straight down over
+    them, its foot pockets locate it while the CA cures, and the bosses add
+    glue area. No undercut, no slide, no rib to stall the bulk stack. The wall
+    covers this base's whole top face, so its face is flush with the floor edge
+    and the magnets are trapped. See docs/OPENFORGE-SPEC.md.
     """
     d = P.WALL_BASE_D
     body = geo.box(-length / 2, length / 2, -d / 2, d / 2, 0, P.BASE_H)
-    rib = geo.prism_x(
-        geo.trapezoid(P.DT_BOTTOM, P.DT_MOUTH, P.DT_DEPTH, P.DT_CY,
-                      P.BASE_H + P.DT_DEPTH),
-        -length / 2 + P.DT_STOP, length / 2 - 0.4)
-    body = union([body, rib], engine="manifold")
+    bosses = [geo.cyl(P.WALL_LOCATE_D / 2, P.BASE_H,
+                      P.BASE_H + P.WALL_LOCATE_H,
+                      center=(x, P.WALL_LOCATE_CY))
+              for x in geo.wall_locate_xs(length)]
+    body = union([body] + bosses, engine="manifold")
     cuts = geo.flex_sockets((length, d), edges=("-y",))
     return _clean(body, cuts)
 
 
 def separate_wall(length=P.TILE, height=P.WALL_SURFACE_H):
-    """The wall itself: slides onto a wall_base over the rib.
+    """The wall itself: drops onto a wall_base over the two locating bosses.
 
-    Its foot carries the matching groove, so the wall can't lift (the rib is
-    wider at the top than at its root) and can't shift sideways. Top lands
+    Its foot carries the matching blind pockets, so the wall is located in X,
+    Y and rotation while glue sets (it is glued, not locked: the bosses are
+    straight-sided so there is nothing to slide, lift or break off). Top lands
     level with a finished floor tile (TILE_TOTAL + WALL_H).
     """
     d = P.WALL_BASE_D
     body = geo.box(-length / 2, length / 2, -d / 2, d / 2, P.BASE_H, P.BASE_H + height)
-    return _clean(body, [geo.wall_surface_groove(length)])
+    return _clean(body, geo.wall_locate_pockets(length))
 
 
 def wall_base_name(length):
@@ -91,8 +93,8 @@ def wall_base_name(length):
 
 # -------------------------------------------------------------------- doors
 # A doorway is a WALL: its connector is base_swall_2x1 (flex sockets on the
-# floor-facing edge + dovetail rib), and `geo.door_jamb` /
-# `geo.door_single_jamb` are the surfaces that slide onto it. There is no
+# floor-facing edge + glue-alignment bosses), and `geo.door_jamb` /
+# `geo.door_single_jamb` are the surfaces that drop onto it. There is no
 # separate door base: a base is a 6 mm connector frame, so a full-height door
 # body cannot live in one (docs/OPENFORGE-SPEC.md, "a wall cannot carry a
 # socket").

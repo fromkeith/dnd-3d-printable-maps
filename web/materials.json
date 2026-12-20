@@ -30,6 +30,42 @@
       "tint": 0.1
     },
     {
+      "name": "wall_boulder",
+      "match": [
+        "wall_boulder"
+      ],
+      "color": "#3E403A",
+      "roughness": 0.86,
+      "metalness": 0.0,
+      "variation": 0.22,
+      "dirt": 0.1,
+      "up_moss": 0.0
+    },
+    {
+      "name": "wall_log",
+      "match": [
+        "wall_log"
+      ],
+      "color": "#6D5338",
+      "roughness": 0.86,
+      "metalness": 0.0,
+      "variation": 0.24,
+      "dirt": 0.12,
+      "up_moss": 0.0
+    },
+    {
+      "name": "wall_brush",
+      "match": [
+        "wall_brush"
+      ],
+      "color": "#2E5128",
+      "roughness": 0.9,
+      "metalness": 0.0,
+      "variation": 0.26,
+      "dirt": 0.1,
+      "up_moss": 0.0
+    },
+    {
       "name": "tree_trunk",
       "match": [
         "tree_trunk"
@@ -75,6 +111,66 @@
       "raise": 0.75,
       "tint_color": "#A04020",
       "tint": 0.35
+    },
+    {
+      "name": "floor_litter",
+      "match": [
+        "floor_litter"
+      ],
+      "color": "#473E32",
+      "roughness": 0.92,
+      "metalness": 0.0,
+      "variation": 0.26,
+      "dirt": 0.08,
+      "up_moss": 0.0
+    },
+    {
+      "name": "floor_bedrock",
+      "match": [
+        "floor_bedrock"
+      ],
+      "color": "#8A8780",
+      "roughness": 0.86,
+      "metalness": 0.0,
+      "variation": 0.2,
+      "dirt": 0.1,
+      "up_moss": 0.0
+    },
+    {
+      "name": "floor_grass",
+      "match": [
+        "floor_grass"
+      ],
+      "color": "#708631",
+      "roughness": 0.92,
+      "metalness": 0.0,
+      "variation": 0.24,
+      "dirt": 0.08,
+      "up_moss": 0.0
+    },
+    {
+      "name": "floor_earth",
+      "match": [
+        "floor_earth"
+      ],
+      "color": "#473E32",
+      "roughness": 0.92,
+      "metalness": 0.0,
+      "variation": 0.24,
+      "dirt": 0.08,
+      "up_moss": 0.0
+    },
+    {
+      "name": "floor_meadow",
+      "match": [
+        "floor_meadow"
+      ],
+      "color": "#708631",
+      "roughness": 0.92,
+      "metalness": 0.0,
+      "variation": 0.24,
+      "dirt": 0.08,
+      "up_moss": 0.0
     },
     {
       "name": "door_leaf",
@@ -273,5 +369,45 @@
     "variation": 0.0,
     "dirt": 0.0,
     "up_moss": 0.0
+  },
+  "regions": {
+    "tokens": [
+      "soil",
+      "wood",
+      "leaf",
+      "moss",
+      "stone",
+      "pebble",
+      "pale",
+      "vein",
+      "moss_dark",
+      "gold",
+      "damp",
+      "earth",
+      "clay",
+      "cliff",
+      "moss_wall",
+      "bush",
+      "bush_dark"
+    ],
+    "palette": {
+      "soil": "#473E32",
+      "wood": "#6D5338",
+      "leaf": "#5A9738",
+      "moss": "#708631",
+      "stone": "#8A8780",
+      "pebble": "#3A2E20",
+      "pale": "#D8D2C0",
+      "vein": "#3B3424",
+      "moss_dark": "#5E6D2C",
+      "gold": "#D2AC58",
+      "damp": "#3A3026",
+      "earth": "#514133",
+      "clay": "#7A5F3F",
+      "cliff": "#3E403A",
+      "moss_wall": "#2F3D19",
+      "bush": "#2E5128",
+      "bush_dark": "#1D341B"
+    }
   }
 }

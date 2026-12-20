@@ -1,6 +1,6 @@
 # Template surfaces set (`template`)
 
-Plain surfaces with no theme relief (docs/OPENFORGE-SPEC.md). They are the reference geometry: a 2x2 floor top drops into the base well, 1-wide tops are flat and glued, and the wall bodies slide onto `base_swall_<n>x1` over the rib. Make a themed piece by decorating a template, never by adding a connector to a top.
+Plain surfaces with no theme relief (docs/OPENFORGE-SPEC.md). They are the reference geometry: a 2x2 floor top drops into the base well, 1-wide tops are flat and glued, and the wall bodies drop onto `base_swall_<n>x1` over two locating bosses and are glued. Make a themed piece by decorating a template, never by adding a connector to a top.
 
 **7 members.** One GLB: `web/template.glb`. The screenshots below are isolated renders of that GLB; the print files sit beside them in `sets/template/stl/`. Bulk preset `template-set` (mapping in `web/sets.json`).
 
